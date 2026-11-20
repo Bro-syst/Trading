@@ -1,0 +1,238 @@
+/* Рабочее пространство Trading: оформление по образцу прежнего кабинета (web_static)
+   на токенах палитры PyCharm из src/index.css. Логику и разметку компонентов не меняет. */
+
+.trading-page { width: min(100%, 1180px); display: grid; gap: 1rem; align-content: start; }
+.trading-page > * { min-width: 0; }
+.trading-page h1 { margin: .15rem 0 .35rem; font-size: clamp(1.7rem, 3vw, 2.3rem); letter-spacing: -.03em; line-height: 1.15; }
+.trading-page h2 { margin: 0 0 .35rem; font-size: 1.25rem; letter-spacing: -.01em; }
+.trading-page h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.trading-page p { margin: 0; }
+.trading-page ul { margin: 0; padding-left: 1.2rem; }
+.trading-page label { margin: 0; gap: .3rem; font-size: .85rem; font-weight: 650; }
+.trading-page .subheading, .trading-page .muted { color: var(--muted); }
+
+/* Заголовок рабочего пространства */
+.page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.date-control { display: grid; gap: .3rem; min-width: 170px; }
+.date-control input { min-height: 42px; }
+.context-note { padding: .6rem .9rem; border: 1px solid var(--border); border-radius: 10px; background: var(--soft); font-size: .85rem; color: var(--muted); }
+.context-note strong { color: inherit; font-weight: 800; }
+
+/* Вкладки разделов */
+.trading-page .trading-workspace-nav { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin: .25rem 0 0; border-bottom: 1px solid var(--border); }
+.trading-page .trading-workspace-nav button { min-height: 42px; padding: .5rem .1rem; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 650; }
+.trading-page .trading-workspace-nav button:hover:not(:disabled) { background: transparent; color: var(--text, inherit); }
+.trading-page .trading-workspace-nav button[aria-current="page"] { border: 0; border-bottom: 2px solid var(--link); color: var(--link); font-weight: 700; }
+
+/* Кнопки: по умолчанию нейтральные, основные действия выделены */
+.trading-page button { min-height: 38px; padding: .4rem .85rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--link); font-weight: 650; font-size: .88rem; }
+.trading-page button:hover:not(:disabled) { background: var(--hover); }
+.trading-page button.primary, .trading-page button[type="submit"] { border-color: var(--primary); background: var(--primary); color: #fff; }
+.trading-page button.primary:hover:not(:disabled), .trading-page button[type="submit"]:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.trading-page button.danger { background: var(--surface); border-color: var(--err-border); color: var(--danger-text); }
+.trading-page button.danger:hover:not(:disabled) { background: var(--err-bg); }
+.trading-page button.secondary { background: var(--surface); color: var(--link); }
+.trading-page button:disabled { opacity: .5; }
+
+/* Поля */
+.trading-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .trading-page select, .trading-page textarea { min-height: 40px; padding: .45rem .65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--field); color: inherit; font-size: .9rem; }
+.trading-page textarea { min-height: 5rem; resize: vertical; }
+.trading-page input::placeholder, .trading-page textarea::placeholder { color: var(--muted); opacity: .8; }
+.trading-page input[type="checkbox"], .trading-page input[type="radio"] { width: 17px; height: 17px; min-height: 0; margin: 0; padding: 0; accent-color: var(--primary); flex: none; }
+.trading-page input[type="file"] { width: 100%; padding: .4rem; border: 1px dashed var(--border); border-radius: 8px; background: var(--soft); font-size: .85rem; }
+.trading-page input[type="file"]::file-selector-button { margin-right: .75rem; padding: .35rem .7rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--link); font-weight: 650; cursor: pointer; }
+.trading-page fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.trading-page legend { padding: 0; margin-bottom: .4rem; font-size: .85rem; font-weight: 700; }
+
+/* Подсказки, сообщения */
+.trading-page [role="status"], .trading-page [role="alert"] { padding: .55rem .8rem; border: 1px solid var(--warn-border); border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); font-size: .88rem; font-weight: 600; }
+.trading-page [role="alert"] { border-color: var(--err-border); background: var(--err-bg); color: var(--danger-text); }
+.trading-page .card[role="status"] { color: inherit; }
+.trading-page li > [role="status"], .trading-page li > [role="alert"] { margin-top: .4rem; }
+.trading-page details > summary { cursor: pointer; color: var(--link); font-weight: 650; }
+
+/* Карточки и панели */
+.trading-page .card { padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.trading-page .card.offer-card { padding: 0; }
+.trading-page .card h2 { margin-top: 0; }
+
+/* Светофор */
+.tl { display: inline-block; width: .8em; height: .8em; margin: 0 .35em 0 .15em; border-radius: 50%; background: var(--tl-none); vertical-align: -.08em; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+.tl-green { background: var(--tl-green); }
+.tl-yellow { background: var(--tl-yellow); }
+.tl-red { background: var(--tl-red); }
+
+/* Источники: панель фильтров */
+.trading-filters.card { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.trading-filters { display: grid; grid-template-columns: minmax(220px, 1.3fr) minmax(150px, .7fr) minmax(260px, 1.6fr); gap: .6rem .9rem; align-items: start; }
+.trading-filters > label { display: grid; align-content: start; }
+.trading-filters .filter-source { order: 1; }
+.trading-filters .filter-type { order: 2; }
+.trading-filters .filter-search { order: 3; }
+.trading-filters .filter-search-row { display: flex; gap: .5rem; }
+.trading-filters .filter-search-row input { flex: 1; min-width: 0; }
+.trading-filters > [role="alert"] { order: 4; grid-column: 1 / -1; }
+.trading-filters .trading-extra-filters { order: 5; grid-column: 1 / -1; padding: .65rem .9rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.trading-extra-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1rem; align-items: end; margin-top: .9rem; }
+.trading-extra-grid > label { display: grid; }
+.trading-extra-grid > p { grid-column: 1 / -1; color: var(--muted); font-size: .82rem; }
+.trading-extra-grid > [role="alert"] { grid-column: 1 / -1; }
+.trading-filters .filter-actions { order: 6; grid-column: 1 / -1; display: flex; gap: .5rem; }
+
+/* Действия над списком */
+.trading-source-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0; }
+.trading-source-actions > section { margin: 0; }
+.trading-source-actions > section > button { margin-right: 0; }
+.trading-source-actions > section:has(> [role="status"]) { flex: 1 1 100%; }
+.trading-selection-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; }
+.trading-selection-toolbar > p:first-child { flex: 1 1 240px; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: .82rem; font-weight: 500; }
+.coverage-note { color: var(--muted); font-size: .85rem; }
+.trading-applied-filters { color: var(--muted); font-size: .85rem; }
+.trading-applied-filters > summary { color: var(--muted); font-weight: 600; font-size: .82rem; }
+
+/* Группы результатов */
+.trading-list { display: grid; gap: .75rem; padding: 0; list-style: none; }
+.trading-page ul.trading-list, .trading-page ul.offer-list { padding: 0; list-style: none; display: grid; gap: .75rem; }
+.trading-page section > h2 { margin-bottom: .6rem; }
+
+/* Карточка предложения */
+.offer-card { position: relative; overflow-wrap: anywhere; }
+.offer-card:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.trading-page .offer-selection { position: absolute; left: 1rem; top: .95rem; z-index: 1; display: block; margin: 0; font-size: 0; line-height: 0; }
+.trading-page .offer-selection input { width: 18px; height: 18px; }
+.offer-disclosure > summary.offer-summary { color: inherit; position: relative; display: grid; gap: .35rem; padding: .8rem 3.6rem .85rem 2.9rem; list-style: none; cursor: pointer; border-radius: 12px; }
+.offer-summary::-webkit-details-marker { display: none; }
+.offer-summary:hover { background: var(--hover); }
+.offer-summary::after { content: "+"; position: absolute; right: .9rem; top: .7rem; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--link); font-size: 1.3rem; font-weight: 600; line-height: 1; }
+.offer-disclosure[open] > .offer-summary::after { content: "−"; }
+.offer-disclosure[open] > .offer-summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.offer-title { display: flex; align-items: baseline; gap: .2rem .7rem; flex-wrap: wrap; }
+.offer-title strong { font-size: 1.05rem; color: var(--link); font-weight: 750; }
+.offer-title > span { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.offer-source { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.offer-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .15rem 1.5rem; font-size: .85rem; color: var(--muted); }
+.offer-facts > span { min-width: 0; }
+.offer-facts b { color: inherit; font-weight: 650; }
+.offer-client-text { padding: .4rem .6rem; border-left: 3px solid var(--border); background: var(--soft); border-radius: 0 6px 6px 0; font-size: .83rem; white-space: pre-wrap; }
+.offer-unknown { padding: .4rem .65rem; border: 1px solid var(--warn-border); border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); font-size: .83rem; font-weight: 600; }
+.offer-invoice { font-size: .85rem; font-weight: 650; }
+.offer-toggle-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.offer-body { display: grid; gap: 1rem; min-width: 0; padding: 1rem 1.1rem 1.2rem; border-top: 1px solid var(--border); }
+.offer-body > fieldset { display: grid; gap: 1rem; min-width: 0; }
+.offer-body section, .offer-body dl, .offer-body ul { min-width: 0; }
+
+/* Раздел внутри раскрытой карточки */
+.offer-body section { padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--soft); }
+.offer-body section > h2, .offer-body section > h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.offer-body section section { padding: 0; border: 0; background: transparent; }
+.offer-body label { display: grid; }
+.offer-body textarea { width: 100%; }
+.offer-body fieldset > section > label:has(> input[type="checkbox"]), .offer-body label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+
+/* Детали карточки (dl) */
+.trading-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .1rem 1.5rem; margin: .6rem 0 0; }
+.trading-details > div { padding: .35rem 0; border-top: 1px solid var(--border); }
+.trading-details dt { color: var(--muted); font-size: .78rem; font-weight: 650; }
+.trading-details dd { margin: .1rem 0 0; font-size: .88rem; }
+.trading-text { white-space: pre-wrap; }
+
+/* Скрытие сообщения «не найдено» и пустые состояния */
+.trading-page .empty { padding: 1.4rem; border: 1px dashed var(--border); border-radius: 12px; text-align: center; color: var(--muted); }
+
+/* Диалог общего текста */
+.trading-page .trading-common-dialog { width: min(100%, 760px); max-height: min(90vh, 900px); overflow: auto; }
+.trading-page .trading-common-dialog textarea { min-height: 14rem; }
+.trading-page .trading-dialog-close { float: right; }
+
+@media (max-width: 900px) {
+  .trading-filters { grid-template-columns: 1fr 1fr; }
+  .trading-filters .filter-search { grid-column: 1 / -1; }
+  .trading-extra-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .page-heading { align-items: stretch; }
+  .date-control { min-width: 0; }
+  .trading-filters { grid-template-columns: 1fr; }
+  .trading-extra-grid { grid-template-columns: 1fr; }
+  .trading-page .trading-workspace-nav { gap: 0 1rem; overflow-x: auto; flex-wrap: nowrap; }
+  .trading-page .trading-workspace-nav button { white-space: nowrap; }
+  .offer-disclosure > summary.offer-summary { padding-left: 2.6rem; padding-right: 3.2rem; }
+  .offer-facts { grid-template-columns: 1fr; }
+  .offer-body { padding: .8rem; }
+  .trading-details { grid-template-columns: 1fr; }
+}
+
+/* Тело карточки: кнопки по размеру содержимого, редактор в две колонки */
+:is(.offer-body, .create-offer-dialog) button { justify-self: start; }
+:is(.offer-body, .create-offer-dialog) form { display: grid; gap: .8rem; }
+:is(.offer-body, .create-offer-dialog) form > fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: .7rem 1rem; align-items: start; }
+:is(.offer-body, .create-offer-dialog) form > fieldset > * { min-width: 0; }
+:is(.offer-body, .create-offer-dialog) form > fieldset > p, :is(.offer-body, .create-offer-dialog) form > fieldset > fieldset, :is(.offer-body, .create-offer-dialog) form > fieldset > button, :is(.offer-body, .create-offer-dialog) form > fieldset > legend,
+:is(.offer-body, .create-offer-dialog) form > fieldset > label:has(textarea), :is(.offer-body, .create-offer-dialog) form > fieldset > label:has(> input[type="checkbox"]) { grid-column: 1 / -1; }
+:is(.offer-body, .create-offer-dialog) form > fieldset > p { color: var(--muted); font-size: .82rem; font-weight: 500; }
+:is(.offer-body, .create-offer-dialog) form > fieldset > fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .45rem 1rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+:is(.offer-body, .create-offer-dialog) form > fieldset > fieldset > legend, :is(.offer-body, .create-offer-dialog) form > fieldset > fieldset > p { grid-column: 1 / -1; }
+:is(.offer-body, .create-offer-dialog) form > fieldset > fieldset > label { display: flex; align-items: center; gap: .5rem; font-weight: 550; }
+:is(.offer-body, .create-offer-dialog) form > button[type="submit"] { justify-self: start; }
+@media (max-width: 700px) { :is(.offer-body, .create-offer-dialog) form > fieldset { grid-template-columns: 1fr; } }
+
+/* Создание предложения: модальное окно */
+.trading-page .create-offer-backdrop { align-items: start; overflow: auto; padding: 2rem 1rem; background: rgba(8, 10, 16, .6); }
+.create-offer-dialog { width: min(100%, 860px); }
+.create-offer-dialog > section.card { box-shadow: var(--shadow-dialog); }
+.create-offer-dialog input[type="file"] { grid-column: 1 / -1; }
+@media (max-width: 600px) { .trading-page .create-offer-backdrop { padding: .5rem; } }
+
+/* Чаты-получатели */
+.queue-panel, .review-panel, .history-panel { display: grid; gap: .9rem; align-content: start; }
+.queue-panel > h2, .review-panel > h2, .history-panel > h3 { margin: 0; font-size: 1.4rem; letter-spacing: -.02em; }
+.queue-panel > p:first-of-type, .review-panel > p:first-of-type { color: var(--muted); font-size: .9rem; }
+.queue-panel > button, .review-panel > button, .history-panel > button { justify-self: start; }
+.queue-panel > label { display: grid; max-width: 220px; }
+.trading-page ul.chat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .8rem; padding: 0; list-style: none; }
+.chat-card { position: relative; display: flex; gap: .75rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+.chat-card:hover, .chat-card.selected { border-color: var(--primary); }
+.chat-card.selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent); }
+.chat-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--soft); color: var(--link); font-weight: 800; }
+.chat-card-body { display: grid; gap: .2rem; min-width: 0; }
+.trading-page .chat-open { justify-self: start; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--text, inherit); font-size: 1rem; font-weight: 750; text-align: left; }
+.trading-page .chat-open::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.trading-page .chat-open:hover:not(:disabled) { background: transparent; color: var(--link); }
+.chat-meta { color: var(--muted); font-size: .8rem; }
+.chat-counts { color: var(--muted); font-size: .8rem; font-weight: 650; }
+
+/* Статусы очереди — чипы */
+.trading-page [role="tablist"] { display: flex; flex-wrap: wrap; gap: .4rem; }
+.trading-page [role="tablist"] button { min-height: 32px; padding: .25rem .8rem; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: .82rem; }
+.trading-page [role="tablist"] button[aria-selected="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, var(--surface)); color: var(--link); }
+
+/* Задачи очереди */
+.queue-panel section > h3 { font-size: 1.15rem; margin: 0; }
+.queue-panel section { display: grid; gap: .7rem; align-content: start; }
+.queue-panel section > button { justify-self: start; }
+.queue-panel section > label { display: grid; max-width: 260px; }
+.queue-panel ul { padding: 0; list-style: none; display: grid; gap: .6rem; }
+.trading-page li.queue-task { position: relative; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.queue-task > details > summary { position: relative; display: block; padding: .8rem 3.4rem .8rem 2.9rem; list-style: none; border-radius: 12px; color: var(--link); font-weight: 700; }
+.queue-task > details > summary::-webkit-details-marker { display: none; }
+.queue-task > details > summary:hover { background: var(--hover); }
+.queue-task > details > summary::after { content: "+"; position: absolute; right: .9rem; top: .65rem; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); font-size: 1.3rem; font-weight: 600; line-height: 1; }
+.queue-task > details[open] > summary::after { content: "−"; }
+.queue-task > details > :not(summary) { margin: .2rem 1rem 1rem; }
+.queue-task:not(:has(> .offer-selection)) > details > summary { padding-left: 1rem; }
+.queue-task .offer-selection { left: 1rem; top: .95rem; }
+
+/* Проверка файлов, история */
+.review-panel ul, .history-panel ul { padding: 0; list-style: none; display: grid; gap: .6rem; }
+.review-panel li, .history-panel li { display: grid; gap: .25rem; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: .9rem; }
+.review-panel li > strong, .history-panel li > strong { color: var(--link); }
+.review-panel li p, .history-panel li p { color: var(--muted); font-size: .85rem; }
+.review-panel li p:has(+ *)::selection { background: var(--selection); }
+.review-panel h3, .history-panel h4 { margin: .4rem 0 0; font-size: 1rem; }
+.review-panel > section, .history-panel > section { display: grid; gap: .5rem; }
+
+/* Подготовка текста: кнопки в ряд, остальное на всю ширину */
+.queue-panel section.prep-panel { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.prep-panel > :not(button) { flex: 1 1 100%; }
+.prep-panel > h3 { margin: 0 0 .1rem; }
+.prep-panel > p { color: var(--muted); font-size: .88rem; }

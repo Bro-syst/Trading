@@ -2,6 +2,7 @@ export const CLIENT_STORAGE_PREFIX = 'otc_client_portal:'
 
 export type ClientLocale = 'en' | 'ru'
 export type ClientTheme = 'light' | 'dark'
+export type ThemeChoice = 'system' | 'light' | 'dark'
 
 function read(key: string) {
   try {
@@ -31,6 +32,13 @@ export const preferences = {
   },
   setTheme(theme: ClientTheme) {
     write('theme', theme)
+  },
+  getThemeChoice(): ThemeChoice {
+    const stored = read('theme')
+    return stored === 'dark' || stored === 'light' ? stored : 'system'
+  },
+  setThemeChoice(choice: ThemeChoice) {
+    write('theme', choice)
   },
   getLastLoginEmail() {
     return read('last_login_email')

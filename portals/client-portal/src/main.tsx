@@ -1,10 +1,11 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { App } from '@/app/App'
-import { preferences } from '@/core/preferences'
+import { applyTheme, watchSystemTheme } from '@/core/theme'
 import './index.css'
 
-document.documentElement.dataset.theme = preferences.getTheme()
+applyTheme()
+watchSystemTheme()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>,

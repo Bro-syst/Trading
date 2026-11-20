@@ -19,7 +19,7 @@ test('opens and closes chats while retaining offer search filters', async () => 
  await userEvent.selectOptions(screen.getAllByLabelText('Светофор')[0], 'yellow')
  await userEvent.click(screen.getByRole('button', { name: 'Найти' }))
  await waitFor(() => expect(api.get.mock.calls.some(([url]: unknown[]) => typeof url === 'string' && url.includes('/search?') && url.includes('category=') && url.includes('color=yellow'))).toBe(true))
- await userEvent.click(screen.getByRole('button', { name: 'Чаты и очередь' }))
+ await userEvent.click(screen.getByRole('button', { name: 'Чаты-получатели' }))
  expect(await screen.findByText('Активных чатов нет.')).toBeInTheDocument()
  await userEvent.click(screen.getByRole('button', { name: 'Предложения по источникам' }))
  expect(screen.getByText('Активных чатов нет.')).not.toBeVisible()

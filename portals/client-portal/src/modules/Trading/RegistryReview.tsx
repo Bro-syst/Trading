@@ -34,7 +34,7 @@ function ReviewDownload({ id, name }: { id: number; name: string }) {
 }
 export function RegistryReview({ owner }: { owner: string }) {
  const query = useQuery({ queryKey: ['registry-review', owner], refetchOnMount: 'always', queryFn: async ({ signal }) => { const response = await apiClient.get('/api/client/v1/trading/review', { signal }); return decodeApiResponse(response, (data) => schema.parse(data)) } })
- return <section className="card"><h2>Вопросы для проверки</h2><p>Список относится к загруженным данным и не подтверждает полноту истории. Даты указаны по источникам.</p>
+ return <section className="review-panel"><div className="eyebrow">Открытые вопросы</div><h2>Вопросы для проверки</h2><p>Список относится к загруженным данным и не подтверждает полноту истории. Даты указаны по источникам.</p>
  <button type="button" disabled={query.isFetching} onClick={() => { void query.refetch() }}>Обновить список проверки</button>
  {query.isFetching ? <p role="status">Загружаем вопросы…</p> : query.isError ? <p role="alert">Не удалось загрузить список проверки. Повторите запрос.</p> : query.data && <>
  {Object.values(query.data).every((items) => items.length === 0) && <p>Открытых вопросов в загруженных данных нет.</p>}

@@ -10,7 +10,10 @@ const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: { get, post } }))
 const card = { term_id: 1, company: 'Пример', inn: null, source_chat: 'Чат', date: '2026-11-20', offer_type: 'invoice', terms: { category: 'Запчасти', rate: '10', rate_unit: '%', rate_text: '10% по исходнику', conditions: 'Без предоплаты', restrictions: 'Только Москва', rate_type: 'комиссия', rate_basis: 'от суммы', color: 'green', color_source: 'сообщение', color_date: '2026-11-20', vat: '10%', payment: 'перевод' }, client_fields: {bik: '123456789', account: '12345678901234567890'}, client_comment: {text: 'Уточнить сроки'}, source_platform: 'telegram', final_rate: '12', markup: '2', vat_condition: {value: 'НДС 10%', status: 'explicit'}, company_vat: {value: null, conflict: true}, invoice: {number: '42', date: '2026-11-19', due_date: '2026-11-30', subject: 'Материалы', vat: 'НДС 10%', description: 'Счёт на материалы', amount: '500', currency: 'RUB', field_provenance: {amount: {document_id: 4, operator_text: 'Напечатанная сумма', share_url: 'secret-provenance'}}, discrepancies: ['Несовпадение суммы']}, public_text: {stale: true, preview: 'Проверяемый текст'}, source_path: '/secret/path', documents: [{share_url: 'secret-token'}], unknown: ['category'], match: 'possible' }
 function mount() { return render(<QueryClientProvider client={createPortalQueryClient()}><TradingPage /></QueryClientProvider>) }
+afterEach(() => { vi.useRealTimers() })
 beforeEach(() => {
+  // Fixtures use 2026-11-20 as "today"; pin only Date so timers and waitFor keep working.
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-20T12:00:00'))
   identity.userId = 'user-a'; identity.clientAccountId = 'account-a'; get.mockReset(); post.mockReset(); sessionStorage.clear()
   get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [{ id: 2, name: 'Чат', count: 1 }] } : { results: [card], coverage_warning: 'История неполная' } }))
 })

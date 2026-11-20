@@ -4,6 +4,7 @@ import { clientApi } from '@/core/api/clientApi'
 import { projectApiError, safeErrorMessage } from '@/core/api/errors'
 import { useAuth } from '@/core/auth/useAuth'
 import { preferences, type ClientLocale, type ClientTheme } from '@/core/preferences'
+import { applyTheme, resolveTheme } from '@/core/theme'
 import { useI18n } from '@/core/i18n/useI18n'
 import { ClientTotpPanel } from '@/modules/ClientSecurity'
 import { ConfirmDialog } from '@/shared/ConfirmDialog'
@@ -11,7 +12,7 @@ import { ConfirmDialog } from '@/shared/ConfirmDialog'
 export function SettingsPage() {
   const { user, logoutAll } = useAuth()
   const { locale, setLocale, t } = useI18n()
-  const [theme, setTheme] = useState<ClientTheme>(preferences.getTheme())
+  const [theme, setTheme] = useState<ClientTheme>(resolveTheme())
   const [sessionsError, setSessionsError] = useState('')
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -41,8 +42,8 @@ export function SettingsPage() {
   const changeTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark'
     setTheme(next)
-    preferences.setTheme(next)
-    document.documentElement.dataset.theme = next
+    preferences.setThemeChoice(next)
+    applyTheme(next)
   }
   const revoke = async () => {
     if (!revokeId) return
