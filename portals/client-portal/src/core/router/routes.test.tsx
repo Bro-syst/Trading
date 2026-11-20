@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   setupPassword: vi.fn(), requestPasswordReset: vi.fn(), confirmPasswordReset: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
+vi.mock('@/modules/Trading/TradingPage', () => ({ TradingPage: () => <h1>Trading workspace</h1> }))
 
 const authenticated = { kind: 'authenticated', user: { userId: 'u1', clientAccountId: 'a1', email: 'client@example.test', roleCode: 'client_admin' }, csrfCookieName: 'runtime_csrf' }
 
@@ -43,10 +44,32 @@ describe('frozen client route tree and shell', () => {
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
   })
 
-  test('protected root replace-redirects to the only protected page', async () => {
+  test('protected root replace-redirects to the Trading home page', async () => {
     api.current.mockResolvedValue(authenticated)
     route('/')
+    expect(await screen.findByRole('heading', { name: 'Trading workspace' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Offers' })).toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveClass('active')
+  })
+
+  test('anonymous user lands on Trading after login when no deep link was requested', async () => {
+    api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
+    api.login.mockResolvedValue(authenticated)
+    route('/login')
+    await userEvent.type(await screen.findByLabelText('Email'), 'client@example.test')
+    await userEvent.type(screen.getByLabelText('Password'), 'strong-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Trading workspace' })).toBeInTheDocument()
+  })
+
+  test('protected pages share one layout: navigating keeps the single navigation landmark', async () => {
+    api.current.mockResolvedValue(authenticated)
+    route('/trading')
+    await screen.findByRole('heading', { name: 'Trading workspace' })
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getAllByRole('navigation')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveClass('active')
   })
 
   test('authenticated shell menu contains Trading, Settings and Logout', async () => {
@@ -54,7 +77,7 @@ describe('frozen client route tree and shell', () => {
     route('/settings')
     const navigation = await screen.findByRole('navigation', { name: 'Client navigation' })
     expect(navigation.querySelectorAll('a,button')).toHaveLength(3)
-    expect(screen.getByRole('link', { name: 'Предложения' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Offers' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument()
     expect(navigation).not.toHaveTextContent(/dashboard|admins|clients|requests|files|finance/i)

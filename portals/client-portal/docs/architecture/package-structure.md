@@ -14,8 +14,8 @@ client-portal/
   .env.example
   docs/architecture/
   src/
-    main.tsx            # theme bootstrap + React root
-    index.css           # light/dark tokens (PyCharm Int UI Light/Dark palette) and layout
+    main.tsx            # applies the theme, renders the React root
+    index.css           # tokens (PyCharm Int UI Light/Dark palette), shell and base styles
     setupTests.ts       # jest-dom, cleanup, localStorage/cookie reset
     securityBoundary.test.ts
     app/
@@ -29,14 +29,18 @@ client-portal/
       errors/           # AppErrorBoundary
       i18n/             # I18nProvider, typed en/ru catalog, useI18n
       query/            # createPortalQueryClient
-      router/           # routes.tsx (route table + RequireAuth)
+      router/           # routes.tsx (route table + layout route), RequireAuth, paths
+      theme.ts          # resolve/apply light|dark|system, follow OS changes
       security/         # passwordPolicy (Zod)
       preferences.ts    # theme/locale/last-email in localStorage
     modules/
+      Trading/          # TradingPage (offers, chats/queue, review, history) + trading.css
       Settings/         # SettingsPage: profile, sessions, theme/locale
       ClientSecurity/   # ClientTotpPanel: TOTP status/enroll/disable
     shared/
-      AppShell.tsx      # authenticated layout: Settings link + Logout
+      AppShell.tsx      # authenticated layout: header + one responsive <nav>
+      navigation.tsx    # navRoutes: single source of the menu
+      ThemeSelect.tsx   # system/light/dark selector
       PublicShell.tsx   # public card layout
       ConfirmDialog.tsx # accessible modal confirmation
       NotFoundPage.tsx

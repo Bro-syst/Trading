@@ -27,10 +27,11 @@ system boundaries live in [portal contours](../../../docs/architecture/portal-co
 ## Current scope
 
 Implemented: login (with TOTP second step), password reset and setup pages,
+`/trading` (offers, recipient chats and queue, file review, transfer history),
 `/settings` (profile, sessions, TOTP, theme/locale), logout.
 
 Not implemented: self-registration, change-own-password, social login,
-dashboard, and all OTC business features (quotes/RFQ, orders, deals,
+dashboard, and further OTC business features (quotes/RFQ, orders, deals,
 balances). Whether administrators may use the Client Portal is an open
 decision: [ADR-0002](../../../docs/adr/0002-admin-access-to-client-portal.md).
 

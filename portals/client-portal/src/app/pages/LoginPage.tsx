@@ -5,6 +5,7 @@ import type { TotpChallenge } from '@/core/api/clientApi'
 import { projectApiError, safeErrorMessage } from '@/core/api/errors'
 import { preferences } from '@/core/preferences'
 import { useI18n } from '@/core/i18n/useI18n'
+import { HOME_PATH } from '@/core/router/paths'
 import { PublicShell } from '@/shared/PublicShell'
 
 const terminalChallengeCodes = new Set([
@@ -24,7 +25,7 @@ export function LoginPage() {
   const [challenge, setChallenge] = useState<TotpChallenge | null>(null)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const destination = ((location.state as { from?: string } | null)?.from) || '/settings'
+  const destination = ((location.state as { from?: string } | null)?.from) || HOME_PATH
 
   if (status === 'authenticated') return <Navigate to={destination} replace />
   if (status === 'loading' && !submitting) {

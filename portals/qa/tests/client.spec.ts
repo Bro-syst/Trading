@@ -20,7 +20,7 @@ test('Client TOTP login reaches Settings and shows the employee profile', async 
   await page.goto('/login')
 
   await page.getByLabel('Email').fill('client@example.test')
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   const code = page.getByLabel('Authenticator code')
   await expect(code).toBeFocused()
@@ -29,6 +29,8 @@ test('Client TOTP login reaches Settings and shows the employee profile', async 
   await code.fill(api.totpCode)
   await page.getByRole('button', { name: 'Verify' }).click()
 
+  await expect(page).toHaveURL(/\/trading$/)
+  await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByText('client@example.test')).toBeVisible()
   await expect(page.getByText('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')).toHaveCount(0)
@@ -56,10 +58,11 @@ test('Client confirmation dialog traps keyboard focus, restores it, and logs out
   const api = await installClientApi(page)
   await page.goto('/login')
   await page.getByLabel('Email').fill('client@example.test')
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByLabel('Authenticator code').fill(api.totpCode)
   await page.getByRole('button', { name: 'Verify' }).click()
+  await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 
   const trigger = page.getByRole('button', { name: 'Log out all sessions' })

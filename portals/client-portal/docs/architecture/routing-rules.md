@@ -10,13 +10,24 @@ rendered inside one `Suspense` with a localized loading status.
 
 | Path | Access | Element | Notes |
 | --- | --- | --- | --- |
-| `/login` | public | `LoginPage` | Redirects an authenticated user to `state.from` or `/settings`. TOTP is an inline second step, not a route. |
+| `/login` | public | `LoginPage` | Redirects an authenticated user to `state.from` or `HOME_PATH` (`/trading`). TOTP is an inline second step, not a route. |
 | `/password/reset` | public | `PasswordResetRequestPage` | Email form; neutral "if the account exists" response. Not linked from the login page. |
 | `/password/reset/confirm` | public | `PasswordResetConfirmPage` | Reads `#reset_token=`. |
 | `/password/setup` | public | `PasswordSetupPage` | Reads `#setup_token=`. Links are not issued on client creation today. |
-| `/` | protected | redirect | → `/settings`. |
-| `/settings` | protected | `AppShell` + `SettingsPage` | The only protected page. |
+| `/` | protected | redirect | → `HOME_PATH` (`/trading`). |
+| `/trading` | protected | `TradingPage` | Offers workspace (sources, recipient chats and queue, file review, transfer history). |
+| `/settings` | protected | `SettingsPage` | Profile, sessions, TOTP, theme and locale. |
 | `*` | public | `NotFoundPage` | Link back to `/login`. |
+
+Route paths used by more than one file (`HOME_PATH`, `SETTINGS_PATH`) live in
+`src/core/router/paths.ts`.
+
+## Layout route
+
+All protected pages are children of one pathless layout route,
+`ProtectedLayout` = `RequireAuth` + `AppShell` + `<Outlet />`. A page never
+wraps itself in the guard or the shell, so the guard cannot be forgotten and
+the shell stays mounted while navigating between protected pages.
 
 Password pages do not redirect authenticated users.
 
@@ -45,26 +56,35 @@ and scrubbed. `index.html` sets `referrer` to `no-referrer`.
 
 ## Navigation
 
-`AppShell` renders the brand header and a nav with a `Settings` link and a
-`Logout` button (logout → `/login`). It is the layout for every protected page.
+The authenticated menu is defined once, in `src/shared/navigation.tsx`
+(`navRoutes`: path, catalog key, icon). `AppShell` renders it as **one**
+`<nav aria-label>` landmark plus a logout button; CSS decides the presentation:
 
-## Adding a protected page (future OTC modules)
+| Viewport | Presentation |
+| --- | --- |
+| > 900 px | Sticky left sidebar (icon + label rows) below the header. |
+| ≤ 900 px | Floating bottom bar (icon above label), fixed, safe-area aware; `.app-main` reserves bottom padding so content is never covered. |
+
+One markup for both layouts means no duplicated landmarks, no duplicated tests
+and no JS viewport detection. The active item uses `NavLink`'s `isActive`
+(`.app-nav-item.active`). The header carries the brand and the theme selector
+(`system` / `light` / `dark`).
+
+## Adding a protected page
 
 1. Create the module (`src/modules/<Feature>`) and export the page from its
    `index.ts`.
-2. Lazy-import it in `routes.tsx` and add a route wrapped as
-   `<RequireAuth><AppShell><FeaturePage /></AppShell></RequireAuth>`. Prefer a
-   small helper (e.g. `protectedPage(element)`) over copying
-   `ProtectedSettings` per page.
+2. Lazy-import it in `routes.tsx` with `lazyPage(...)` and add one child to the
+   `ProtectedLayout` route. Do not wrap the page in `RequireAuth` or `AppShell`.
 3. Use resource-oriented paths: `/quotes`, `/orders`, `/orders/:orderId`,
    `/deals`, `/balances`. IDs in paths are opaque; tenant scope is never in the
    URL — the backend derives it from the session.
-4. Add a `NavLink` to `AppShell` with a catalog key in both `en` and `ru`.
-5. Decide whether `/` should still redirect to `/settings` or to the new
-   primary page; update `RootRedirect` and the login default destination
-   together.
+4. Add one entry to `navRoutes` with a catalog key in both `en` and `ru`. Keep
+   the bottom bar to at most 5 items; move secondary links into the page.
+5. If the new page becomes the primary one, change `HOME_PATH`; the root
+   redirect and the post-login default follow it.
 6. If the page is role-specific (`client_admin` only), hide the link via
    `useAuth().user.roleCode`, but rely on the backend for enforcement and
    handle `forbidden` errors in the page.
-7. Extend `routes.test.tsx` (anonymous redirect, authenticated render, nav
-   link) and update this document.
+7. Extend `routes.test.tsx` (anonymous redirect, authenticated render, active
+   nav item) and update this document.

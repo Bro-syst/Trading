@@ -4,6 +4,7 @@
 const tokenColor = (name) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`
 
 // Status palettes taken from the JetBrains PyCharm New UI palette (Int UI Light / Dark).
+// Light-mode text shades (600-800) are darkened to keep WCAG AA contrast on tinted badges.
 // Convention in components: light mode uses 200/300 borders and 700 text,
 // dark mode uses 500 tinted borders/backgrounds and 300 text.
 const success = {
@@ -12,9 +13,9 @@ const success = {
   300: '#73bd79',
   400: '#5fad65',
   500: '#57965c',
-  600: '#208a3c',
-  700: '#1f7536',
-  800: '#1e6b33',
+  600: '#1a6a31',
+  700: '#155a29',
+  800: '#124d24',
 }
 
 const danger = {
@@ -23,9 +24,9 @@ const danger = {
   300: '#eb938d',
   400: '#e37774',
   500: '#db5c5c',
-  600: '#cc3645',
-  700: '#bc303e',
-  800: '#ad2b38',
+  600: '#b02a38',
+  700: '#9d2431',
+  800: '#8a1f2b',
 }
 
 const warning = {
@@ -34,9 +35,9 @@ const warning = {
   300: '#e8c25f',
   400: '#e0a93e',
   500: '#d6ae58',
-  600: '#c27d04',
-  700: '#a46704',
-  800: '#8f5a03',
+  600: '#8a5503',
+  700: '#7d4f02',
+  800: '#6b4302',
 }
 
 const neutral = {

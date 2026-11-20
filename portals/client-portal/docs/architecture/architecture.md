@@ -33,8 +33,8 @@ imports from modules; modules import other modules only through `index.ts`.
 
 ## Provider tree
 
-`src/main.tsx` applies the stored theme to `<html data-theme>` and renders
-`App`:
+`src/main.tsx` applies the theme to `<html data-theme>` (`core/theme.ts`) and
+renders `App`:
 
 ```text
 QueryClientProvider (createPortalQueryClient)
@@ -77,11 +77,25 @@ a typed app-local catalog (`src/core/i18n/i18nContext.ts`) with `en` and `ru`;
 `Record<ClientLocale, Record<MessageKey, string>>`). All UI copy goes through
 `t`. The locale is also sent to the backend as `X-Locale`.
 
+## Theme and styling
+
+- Two palettes (PyCharm New UI Light / Dark) are CSS custom properties in
+  `src/index.css`; `<html data-theme="light|dark">` selects one. Components use
+  tokens (`var(--surface)`, `var(--link)`, `--tl-*` for the traffic light), never
+  raw colours.
+- The user picks `system` (default), `light` or `dark` in the header
+  (`ThemeSelect`) or on `/settings`. `core/theme.ts` resolves `system` through
+  `prefers-color-scheme` and follows OS changes while the choice is `system`.
+- Plain CSS, no CSS-in-JS or utility framework. Shell/base rules are in
+  `index.css`; the Trading workspace has its own `modules/Trading/trading.css`.
+  Responsive behaviour is CSS-only (single breakpoint at 900 px for the shell,
+  600 px for forms).
+
 ## Storage policy
 
 | Data | Where |
 | --- | --- |
-| Theme, locale, last login email | `localStorage`, keys prefixed `otc_client_portal:` (`src/core/preferences.ts`) |
+| Theme choice (`system`/`light`/`dark`), locale, last login email | `localStorage`, keys prefixed `otc_client_portal:` (`src/core/preferences.ts`) |
 | Access / refresh / CSRF tokens | Browser-managed cookies set by the backend |
 | CSRF cookie name | Module memory (`authRuntime.ts`) |
 | Server data (sessions, TOTP status) | TanStack Query cache, cleared on logout, unauthorized and identity change |

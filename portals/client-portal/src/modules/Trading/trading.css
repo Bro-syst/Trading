@@ -236,3 +236,56 @@
 .prep-panel > :not(button) { flex: 1 1 100%; }
 .prep-panel > h3 { margin: 0 0 .1rem; }
 .prep-panel > p { color: var(--muted); font-size: .88rem; }
+
+/* Управление чатами: модальное окно со строками */
+.trading-page .chat-manage-backdrop { align-items: start; overflow: auto; padding: 3rem 1rem; background: rgba(8, 10, 16, .6); }
+.chat-manage-dialog { position: relative; width: min(100%, 700px); padding: 1.1rem 1.2rem 1.3rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-dialog); }
+.chat-manage { display: grid; gap: .8rem; }
+.chat-manage > h3 { margin: 0; font-size: 1.3rem; }
+.chat-manage > p { color: var(--muted); font-size: .88rem; }
+.chat-manage > button { justify-self: start; }
+.chat-manage > ul { display: grid; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.chat-manage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem 1rem; align-items: center; padding: .8rem 0; border-bottom: 1px solid var(--border); }
+.chat-row-info { grid-column: 1 / -1; color: var(--muted); font-size: .82rem; }
+.chat-row-info strong { display: block; color: inherit; font-size: .95rem; }
+.chat-manage-row > label { grid-column: 1; max-width: 260px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.chat-row-actions { grid-column: 2; grid-row: 2; display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; align-self: end; }
+.chat-row-actions button { font-size: .8rem; min-height: 34px; }
+.chat-create { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; align-items: end; }
+.chat-create > button { grid-column: 1 / -1; justify-self: start; }
+.trading-page .chat-manage-close { position: absolute; top: .9rem; right: 1rem; }
+@media (max-width: 600px) { .chat-manage-row { grid-template-columns: 1fr; } .chat-row-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; } .chat-create { grid-template-columns: 1fr; } .trading-page .chat-manage-backdrop { padding: .5rem; } }
+
+/* Подготовленный блок и фиксация передачи: окно поверх страницы, как «Текст для передачи» */
+.queue-panel section.block-attempt { position: fixed; z-index: 21; top: 2.5rem; left: 50%; transform: translateX(-50%); display: grid; gap: .8rem; align-content: start; width: min(94vw, 740px); max-height: calc(100vh - 5rem); overflow: auto; padding: 1.1rem 1.3rem 1.3rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 100vmax rgba(8, 10, 16, .6), var(--shadow-dialog); }
+.block-attempt > p, .block-attempt p { color: var(--muted); font-size: .88rem; }
+.block-attempt > button, .block-attempt section > button { justify-self: start; }
+.block-attempt label { display: grid; }
+.block-attempt textarea { width: 100%; min-height: 11rem; font-size: .9rem; }
+.block-attempt label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.block-attempt section { display: grid; gap: .7rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.block-attempt h4 { margin: 0; font-size: 1.1rem; }
+.block-attempt section [role="status"] { margin: 0; }
+@media (max-width: 600px) { .queue-panel section.block-attempt { top: .5rem; width: calc(100vw - 1rem); max-height: calc(100vh - 1rem); padding: .9rem; } }
+
+/* История: запись отправки — заголовок, факты, действия в ряд */
+.history-panel li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
+.history-panel li > p, .history-panel li > strong, .history-panel li > section, .history-panel li > form, .history-panel li > div { flex: 1 1 100%; }
+.history-panel li > button { min-height: 32px; padding: .2rem .7rem; font-size: .82rem; }
+.history-panel li > p:first-child { color: var(--text, inherit); font-weight: 700; font-size: .92rem; }
+.history-panel form.history-correction { position: fixed; z-index: 21; top: 3rem; left: 50%; transform: translateX(-50%); display: grid; gap: .8rem; width: min(94vw, 560px); max-height: calc(100vh - 6rem); overflow: auto; padding: 1.1rem 1.3rem 1.3rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 100vmax rgba(8, 10, 16, .6), var(--shadow-dialog); }
+.history-correction label { display: grid; }
+.history-correction label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.history-correction > div:last-child, .history-correction > button { justify-self: start; }
+
+/* Снятые предложения и причина снятия/восстановления — окна поверх страницы */
+.trading-source-actions section.withdrawn-dialog, .trading-source-actions form.lifecycle-form { position: fixed; z-index: 21; top: 3rem; left: 50%; transform: translateX(-50%); display: grid; gap: .8rem; align-content: start; width: min(94vw, 620px); max-height: calc(100vh - 6rem); overflow: auto; padding: 1.1rem 1.3rem 1.3rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 100vmax rgba(8, 10, 16, .6), var(--shadow-dialog); }
+.withdrawn-dialog > h2 { margin: 0; font-size: 1.3rem; }
+.withdrawn-dialog > ul { padding: 0; list-style: none; display: grid; gap: .5rem; }
+.withdrawn-dialog > ul > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 10px; font-size: .88rem; }
+.trading-page .withdrawn-close { position: absolute; top: .9rem; right: 1rem; }
+.lifecycle-form label { display: grid; }
+.lifecycle-form > button { justify-self: start; }
+.trading-page .trading-dialog-close { min-width: 34px; min-height: 34px; padding: .1rem .55rem; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.trading-common-dialog { display: grid; gap: .7rem; }
+.trading-common-dialog > p { color: var(--muted); font-size: .88rem; }

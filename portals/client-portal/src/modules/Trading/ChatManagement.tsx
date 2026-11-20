@@ -66,17 +66,17 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
   sessionStorage.removeItem(key); setRaw(null); setCompared(false); setName(''); setPlatform(''); setMessage(''); onUpdated()
  }
  const disabled = busy || !!raw || !directory || !date
- return <section><h3>Управление чатами</h3><p>Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.</p>
+ return <section className="chat-manage"><div className="eyebrow">Передачи</div><h3>Управление чатами</h3><p>Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.</p>
  {raw && <section role="status"><p>{pending ? `Незавершённая операция: ${describe(pending.operation)} (дата очереди ${pending.date}).` : 'Сведения о попытке повреждены; требуется сверка каталога.'}</p><p>Сравните намерение с текущими данными. Запрос не повторяется автоматически.</p></section>}
  {message && <p role="alert">{message}</p>}
  <button type="button" disabled={busy || inFlight.has(key)} onClick={() => { void load() }}>{raw ? 'Сверить каталог чатов' : 'Обновить каталог чатов'}</button>
  {raw && pending && compared && <button type="button" disabled={busy || inFlight.has(key)} onClick={finish}>Сверил каталог и продолжить</button>}
- {directory && <ul>{directory.map((chat) => <li key={chat.id}><strong>{chat.name}</strong> · {platformName(chat.platform)} · {chat.recipient ? 'получатель' : 'не получатель'} · {chat.hidden ? 'скрыт' : 'видим'}
+ {directory && <ul>{directory.map((chat) => <li key={chat.id} className="chat-manage-row"><span className="chat-row-info"><strong>{chat.name}</strong> · {platformName(chat.platform)} · {chat.recipient ? 'получатель' : 'не получатель'} · {chat.hidden ? 'скрыт' : 'видим'}</span>
  <label>Мессенджер {chat.name}<select value={chat.platform === 'telegram' || chat.platform === 'whatsapp' ? chat.platform : ''} disabled={disabled} onChange={(event) => { const value = event.target.value; if (value === 'telegram' || value === 'whatsapp') void write({ kind: 'platform', chat_id: chat.id, platform: value, reason: 'Уточнение пользователя в интерфейсе' }) }}><option value="" disabled>Не указан</option><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option></select></label>
- <button type="button" disabled={disabled} onClick={() => { void write({ kind: 'recipient', chat_id: chat.id, enabled: !chat.recipient, reason: 'Решение пользователя в интерфейсе' }) }}>{chat.recipient ? `Снять получателя: ${chat.name}` : `Назначить получателя: ${chat.name}`}</button>
- <button type="button" disabled={disabled} onClick={() => { void write({ kind: 'visibility', chat_id: chat.id, hidden: !chat.hidden, reason: 'Решение пользователя в интерфейсе' }) }}>{chat.hidden ? `Показать чат: ${chat.name}` : `Скрыть чат: ${chat.name}`}</button></li>)}</ul>}
- <label>Название нового чата<input value={name} disabled={disabled} onChange={(event) => setName(event.target.value)} /></label>
+ <span className="chat-row-actions"><button type="button" disabled={disabled} onClick={() => { void write({ kind: 'recipient', chat_id: chat.id, enabled: !chat.recipient, reason: 'Решение пользователя в интерфейсе' }) }}>{chat.recipient ? `Снять получателя: ${chat.name}` : `Назначить получателя: ${chat.name}`}</button>
+ <button type="button" disabled={disabled} onClick={() => { void write({ kind: 'visibility', chat_id: chat.id, hidden: !chat.hidden, reason: 'Решение пользователя в интерфейсе' }) }}>{chat.hidden ? `Показать чат: ${chat.name}` : `Скрыть чат: ${chat.name}`}</button></span></li>)}</ul>}
+ <div className="chat-create"><label>Название нового чата<input value={name} disabled={disabled} onChange={(event) => setName(event.target.value)} /></label>
  <label>Мессенджер нового чата<select value={platform} disabled={disabled} onChange={(event) => { const value = event.target.value; setPlatform(value === 'telegram' || value === 'whatsapp' ? value : '') }}><option value="">Выберите</option><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option></select></label>
- <button type="button" disabled={disabled || !name.trim() || !platform} onClick={() => { if (platform) void write({ kind: 'create', name: name.trim(), platform }) }}>Добавить чат</button>
+ <button type="button" disabled={disabled || !name.trim() || !platform} onClick={() => { if (platform) void write({ kind: 'create', name: name.trim(), platform }) }}>Добавить чат</button></div>
  </section>
 }

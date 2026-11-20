@@ -37,6 +37,23 @@ a mocked frontend.
   effect of a feature; such changes need their own TZ.
 - No new dependencies without a stated reason.
 
+## Conventions (keep it simple)
+
+- **Routing:** pages are children of `ProtectedLayout`; never wrap a page in the
+  guard or shell yourself. Shared paths live in `core/router/paths.ts`.
+- **Navigation:** one menu definition (`shared/navigation.tsx`), one `<nav>`;
+  responsive layout is CSS, not duplicated markup or viewport hooks.
+- **State:** server data in TanStack Query; UI state local to the component;
+  context only for app-wide concerns (auth, i18n). No global store.
+- **Styling:** design tokens only; add a token before adding a colour.
+- **Size:** split a component when it mixes data loading, state machines and
+  markup, or grows beyond a screenful. `modules/Trading` still has dense
+  files (`TradingPage`, `RecipientQueue`, `CardEditor`); new code there should
+  extract hooks/components instead of extending them, and existing behaviour is
+  guarded by its tests.
+- **Copy:** `Trading` UI text is Russian-only today; the rest of the app uses
+  the typed `en`/`ru` catalog.
+
 ## Adding a feature module (example: Orders)
 
 1. **Backend first**: endpoints under `/api/client/v1/orders`, scoped to the
