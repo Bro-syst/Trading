@@ -59,7 +59,7 @@ class OfferReview(unittest.TestCase):
 
     def test_legacy_version_and_reapproval_invalidates_block(self):
         task=self.task()
-        old={k:v for k,v in task.items() if k not in ('version','operator_review','acknowledged_reasons')}
+        old={k:v for k,v in task.items() if k not in ('version','operator_review','acknowledged_reasons','bank_key_status')}
         self.assertEqual(task['version'],trading.sha(trading.canonical(old).encode()))
         self.decision(); task=self.task()
         block=core.prepare(self.db,self.f.root,{'chat_id':self.f.b,'date':DAY,'task_ids':[task['id']],'versions':{str(task['id']):task['version']}})

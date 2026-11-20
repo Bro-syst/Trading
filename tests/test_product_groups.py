@@ -69,7 +69,7 @@ class ProductGroups(unittest.TestCase):
 
     def test_legacy_snapshot_and_stale_groups(self):
         task=self.fixture.tasks()[0]
-        legacy_version=core.t.sha(core.t.canonical({k:v for k,v in task.items() if k not in ('version','operator_review','acknowledged_reasons')}).encode())
+        legacy_version=core.t.sha(core.t.canonical({k:v for k,v in task.items() if k not in ('version','operator_review','acknowledged_reasons','bank_key_status')}).encode())
         self.assertEqual(task['version'],legacy_version)
         block=self.fixture.prepare(task)
         # Exercise a synthetic snapshot without review and preview metadata;
@@ -156,11 +156,12 @@ class ProductGroups(unittest.TestCase):
         self.assertEqual(changed['public_text']['text'],'Условия\nСветофор: не указан')
         self.assertTrue(changed['public_text']['stale'])
 
-    def test_group_change_does_not_confirm_text_and_failure_rolls_back(self):
+    def test_group_and_color_update_text_and_failure_rolls_back(self):
         saved=self.public_save('Условия\nСветофор: не указан')
         changed=self.save(self.item(),self.groups[:1],'green',True,True)
-        self.assertTrue(changed['public_text']['stale'])
-        self.assertEqual(changed['public_text']['revision'],saved['revision'])
+        self.assertFalse(changed['public_text']['stale'])
+        self.assertNotEqual(changed['public_text']['revision'],saved['revision'])
+        self.assertEqual(changed['public_text']['text'],'Условия\nСветофор: 🟢 зелёный')
         self.public_save('Условия\nСветофор: 🟢 зелёный')
         before=self.item()
         with patch.object(core,'save_public_text',side_effect=ValueError('ошибка записи')):

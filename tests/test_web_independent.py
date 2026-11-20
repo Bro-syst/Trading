@@ -69,6 +69,27 @@ class LocalWebIndependent(unittest.TestCase):
         with sqlite3.connect(self.db) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM history WHERE entity='chat' AND entity_id=? AND action='platform'",(self.a,)).fetchone()[0],2)
 
+    def test_chat_visibility_preserves_roles_history_and_matching(self):
+        _, own=self.offer(source=self.b)
+        self.offer(source=self.a,company_id=own['company_ids'][0])
+        before=self.tasks()
+        self.assertTrue(all(item['status']=='excluded' for item in before))
+        self.cli('chat-visibility',{'chat_id':self.b,'hidden':True})
+        self.cli('chat-visibility',{'chat_id':self.b,'hidden':True})
+        self.cli('chat-visibility',{'chat_id':self.b,'hidden':'true'},ok=False)
+        self.assertEqual([item['status'] for item in self.tasks()], [item['status'] for item in before])
+        with web_core.connect(self.root) as db:
+            self.assertTrue(web_core.t.chat_hidden(db,self.b))
+            self.assertEqual(db.execute('SELECT recipient FROM chats WHERE id=?',(self.b,)).fetchone()[0],1)
+            self.assertNotIn(self.b,[source['id'] for source in web_core.sources(db,DAY)])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM history WHERE entity='chat' AND entity_id=? AND action='visibility'",(self.b,)).fetchone()[0],1)
+        self.cli('chat-visibility',{'chat_id':self.b,'hidden':False})
+        with web_core.connect(self.root) as db:
+            self.assertFalse(web_core.t.chat_hidden(db,self.b))
+            self.assertIn(self.b,[source['id'] for source in web_core.sources(db,DAY)])
+            self.assertEqual(db.execute('SELECT recipient FROM chats WHERE id=?',(self.b,)).fetchone()[0],1)
+        self.assertEqual([item['status'] for item in self.tasks()], [item['status'] for item in before])
+
     def test_markup_own_company_snapshot_and_idempotency(self):
         _, offer = self.offer(); tid=offer['term_ids'][0]
         item=self.tasks()[0]; self.assertEqual(item['status'],'review'); self.assertIn('markup_not_agreed', item['reasons'])
@@ -196,6 +217,63 @@ class LocalWebIndependent(unittest.TestCase):
             db=web_core.connect(self.root)
             db.close()
 
+    def test_http_chats_get_creates_tasks_once(self):
+        import http.client
+        import web
+
+        _, offer = self.offer()
+        term_id = offer['term_ids'][0]
+        salt = b'test-salt-123456'
+        password = 'temporary test pass'
+        (self.root/'local-auth.json').write_text(json.dumps({
+            'salt': salt.hex(), 'hash': web.password_hash(password, salt),
+        }))
+        server = web.ThreadingHTTPServer(('127.0.0.1', 0), web.Handler)
+        server.root = self.root
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        host = f'127.0.0.1:{server.server_port}'
+
+        def request(method, path, payload=None, headers=None):
+            conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+            try:
+                body = json.dumps(payload) if payload is not None else None
+                request_headers = {'Host': host, **(headers or {})}
+                if body is not None:
+                    request_headers['Content-Type'] = 'application/json'
+                conn.request(method, path, body, request_headers)
+                response = conn.getresponse()
+                return response.status, dict(response.getheaders()), json.loads(response.read())
+            finally:
+                conn.close()
+
+        def task_rows():
+            db = sqlite3.connect(self.db)
+            try:
+                return db.execute('SELECT id, chat_id, date, term_id FROM tasks ORDER BY id').fetchall()
+            finally:
+                db.close()
+
+        self.assertEqual(task_rows(), [])
+        status, headers, _ = request('POST', '/api/login', {'password': password}, {'Origin': 'http://'+host})
+        self.assertEqual(status, 200)
+        cookie = headers['Set-Cookie'].split(';')[0]
+        status, _, first = request('GET', '/api/chats?date='+DAY, headers={'Cookie': cookie})
+        self.assertEqual(status, 200, first)
+        rows = task_rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1:], (self.b, DAY, term_id))
+        recipient = next(chat for chat in first['chats'] if chat['id'] == self.b)
+        self.assertEqual(sum(recipient['counts'].values()), 1)
+
+        status, _, second = request('GET', '/api/chats?date='+DAY, headers={'Cookie': cookie})
+        self.assertEqual(status, 200, second)
+        self.assertEqual(task_rows(), rows)
+        self.assertEqual(next(chat for chat in second['chats'] if chat['id'] == self.b)['counts'], recipient['counts'])
+
     def test_http_session_origin_and_csrf(self):
         import http.client
         import web
@@ -222,10 +300,18 @@ class LocalWebIndependent(unittest.TestCase):
         self.assertEqual(req('GET','/api/tasks?chat_id=%d&date=%s' % (self.b,DAY),headers={'Cookie':cookie,'Host':'evil.invalid'})[0],403)
         auth1={'Origin':'http://'+host,'Cookie':cookie,'X-CSRF-Token':csrf}
         status,_,created=req('POST','/api/chat',{'name':'ТЕСТ Новый источник'},auth1); self.assertEqual(status,200,created)
+        self.assertTrue(created['created'])
         new_chat=created['chat_id']
         status,_,listing=req('GET','/api/chats?date='+DAY,headers={'Cookie':cookie})
         self.assertFalse(next(x for x in listing['chats'] if x['id']==new_chat)['recipient'])
         self.assertEqual(req('POST','/api/recipient',{'chat_id':new_chat,'enabled':True,'reason':'ТЕСТ решение'},auth1)[0],200)
+        self.assertEqual(req('POST','/api/chat-visibility',{'chat_id':new_chat,'hidden':True},auth1)[0],200)
+        _,_,listing=req('GET','/api/chats?date='+DAY,headers={'Cookie':cookie})
+        self.assertTrue(next(x for x in listing['chats'] if x['id']==new_chat)['hidden'])
+        _,_,duplicate=req('POST','/api/chat',{'name':'ТЕСТ Новый источник','platform':'whatsapp'},auth1)
+        self.assertFalse(duplicate['created']); self.assertTrue(duplicate['hidden'])
+        self.assertIsNone(next(x for x in self.cli('status')['chats'] if x['id']==new_chat)['platform'])
+        self.assertEqual(req('POST','/api/chat-visibility',{'chat_id':new_chat,'hidden':False},auth1)[0],200)
         self.assertEqual(self.cli('status')['chats'][-1]['id'],new_chat)
         self.assertTrue(next(x for x in self.cli('status')['chats'] if x['id']==new_chat)['recipient'])
         self.assertEqual(req('POST','/api/recipient',{'chat_id':new_chat,'enabled':False,'reason':'ТЕСТ решение'},auth1)[0],200)

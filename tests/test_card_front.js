@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync('web_static/app.js','utf8').split("$('password-toggle').onclick=")[0];
 const context=vm.createContext({console,URLSearchParams,document:{getElementById:()=>({hidden:true}),querySelectorAll:()=>[]}});
-vm.runInContext(source+`\nglobalThis.test={state,commentEditor,cardSaveEditor,bindCardEditors,taskCard,classificationEditor,clientFieldsEditor,warnUnsavedCards,bankKeyStatus}; bindOfferFiles=()=>{}; refreshCards=async()=>true; savedNotice=()=>{}; notice=()=>{};`,context);
+vm.runInContext(source+`\nglobalThis.test={actualRefreshCards:refreshCards,state,commentEditor,cardSaveEditor,bindCardEditors,taskCard,classificationEditor,clientFieldsEditor,warnUnsavedCards,bankKeyStatus}; bindOfferFiles=()=>{}; refreshCards=async()=>true; savedNotice=()=>{}; notice=()=>{};`,context);
 const {state,commentEditor,cardSaveEditor,bindCardEditors,taskCard,classificationEditor,clientFieldsEditor,warnUnsavedCards,bankKeyStatus}=context.test;
 const item={term_id:1,date:'2026-11-18',version:3,public_text:{revision:4},client_comment:{revision:5,text:'старое'},operator_review:{revision:6},terms:{groups:[]}};
 assert.match(commentEditor(item),/<textarea/);
@@ -14,6 +14,16 @@ assert.match(cardSaveEditor(item),/data-card-save="1" disabled/);
 assert.match(classificationEditor(item,'search'),/🟢 Зелёный/);assert.match(classificationEditor(item,'search'),/<legend>Выберите группы<\/legend>/);assert.doesNotMatch(classificationEditor(item,'search'),/<details class="classification-details"/);
 let prevented=false;const leave={preventDefault(){prevented=true},returnValue:undefined};warnUnsavedCards(leave);assert.equal(prevented,false);state.commentDrafts.set('draft','ввод');warnUnsavedCards(leave);assert.equal(prevented,true);assert.equal(leave.returnValue,'');state.commentDrafts.clear();
 const displayItem={...item,company:'Пример',inn:'123',source_chat:'Источник',company_vat:{value:'без НДС'},terms:{groups:[],color:'green'},public_text:{revision:1,preview:'Сохранённые условия'},client_comment:{text:'Комментарий'},documents:[{name:'счёт.pdf',share_selected:true}]};
+const unpriced={...displayItem,final_rate:null,markup:null,terms:{...displayItem.terms,price:'8',markup:'1'}};assert.match(taskCard(unpriced,true).split('</summary>')[0],/Цена для передачи:<\/b> не согласована/);assert.match(taskCard(unpriced,true).split('</summary>')[0],/Наценка:<\/b> не согласована/);
+const vatCard={...displayItem,final_rate:'12.5',vat_condition:{value:'НДС 10%',status:'explicit'}};assert.match(taskCard(vatCard,true).split('</summary>')[0],/НДС предложения:<\/b> НДС 10%/);assert.match(taskCard(vatCard,true).split('</summary>')[0],/Цена для передачи:<\/b> 12.5/);
+const duplicateHeader={...displayItem,public_text:{revision:1,preview:'Пример — ИНН 123\nЦена: 12%'}};const duplicateSummary=taskCard(duplicateHeader,true).split('</summary>')[0];assert.doesNotMatch(duplicateSummary,/Пример — ИНН 123|Сохранённый текст для клиента/);assert.match(duplicateSummary,/Цена: 12%/);assert.equal(duplicateHeader.public_text.preview,'Пример — ИНН 123\nЦена: 12%');
+const dedupeCard={...displayItem,final_rate:'12.5',terms:{...displayItem.terms,rate_unit:'%',duration_text:'3 – 4 дня'},company_vat:{value:null},vat_condition:{value:'НДС 10%',status:'explicit'},public_text:{revision:1,preview:'Пример — ИНН 123\nНДС: 10%\nНазначение: любые\nЦена: 12,5%\nВыдача: 3–4 дня\nБанк: ВТБ'}};
+const dedupeSummary=taskCard(dedupeCard,true).split('</summary>')[0];assert.doesNotMatch(dedupeSummary,/НДС: 10%|Цена: 12,5%|Выдача: 3–4 дня/);assert.match(dedupeSummary,/Назначение: любые/);assert.match(dedupeSummary,/Банк: ВТБ/);assert.match(dedupeCard.public_text.preview,/НДС: 10%/);
+const disagree={...dedupeCard,public_text:{revision:1,preview:'НДС: 20%\nЦена: 15%\nВыдача: через день'}};const disagreeSummary=taskCard(disagree,true).split('</summary>')[0];assert.match(disagreeSummary,/НДС: 20%/);assert.match(disagreeSummary,/Цена: 15%/);assert.match(disagreeSummary,/Выдача: через день/);
+const vatConflict={...dedupeCard,company_vat:{value:'10%'},vat_condition:{status:'conflict'},public_text:{revision:1,preview:'НДС: 10%'}};assert.match(taskCard(vatConflict,true).split('</summary>')[0],/НДС: 10%/);
+const commentPreserved={...dedupeCard,public_text:{revision:1,preview:'Комментарий: уточнить\nНДС: 10%'}};assert.match(taskCard(commentPreserved,true).split('</summary>')[0],/НДС: 10%/);
+const companyConflict={...dedupeCard,company_vat:{conflict:true},public_text:{revision:1,preview:'НДС: 10%'}};assert.match(taskCard(companyConflict,true).split('</summary>')[0],/НДС: 10%/);
+const signalComment={...displayItem,public_text:{revision:1,preview:'Комментарий: текст\nСветофор: 🟢 зелёный'}};assert.match(taskCard(signalComment,true).split('</summary>')[0],/Комментарий: текст\nСветофор: 🟢 зелёный/);
 const collapsed=taskCard(displayItem,true);assert.match(collapsed,/Сохранённые условия/);assert.match(collapsed,/Комментарий/);assert.match(collapsed,/счёт.pdf \(ссылка пока недоступна\)/);assert.match(collapsed,/🟢 зелёный/);assert.match(collapsed,/data-card-details="search:2026-11-18:1"\s*>/);
 assert.match(taskCard({...displayItem,public_text:{},client_fields:{subject:'Поставка'}},true),/Назначение:<\/b> Поставка/);assert.match(collapsed,/<summary class="card-summary">/);
 // Only the saved comment appears in the summary; editing and saving stay inside the disclosure.
@@ -60,7 +70,7 @@ for(const searchable of [true,false]){
  assert.equal(input.public_text.preview,'Начало\nСветофор: 🟢 зелёный\nКомментарий: текст в клиентском тексте');
  const manual={...input,public_text:{revision:1,preview:'Комментарий: первая строка\nСветофор: 🟢 зелёный'}};
  state.queueCards.set('1',manual);
- const manualHtml=taskCard(manual,searchable);assert.doesNotMatch(manualHtml,/Светофор: 🟢 зелёный/);assert.match(manualHtml,/Комментарий: первая строка/);assert.doesNotMatch(manualHtml,/Светофор в тексте отличается/);
+ const manualHtml=taskCard(manual,searchable);assert.match(manualHtml,/Комментарий: первая строка\nСветофор: 🟢 зелёный/);assert.doesNotMatch(manualHtml,/Светофор в тексте отличается/);
  const auto={...input,public_text:{revision:null,generated_signal:true,preview:'Условия\nСветофор: 🟢 зелёный'}};
  state.queueCards.set('1',auto);
  const autoHtml=taskCard(auto,searchable);assert.doesNotMatch(autoHtml,/Светофор: 🟢 зелёный/);assert.equal(auto.public_text.preview,'Условия\nСветофор: 🟢 зелёный');
@@ -81,18 +91,18 @@ for(const searchable of [true,false]){
  const bank={...displayItem,client_fields:{bik:'044525225',account:'40702810200044525225'}};
  state.queueCards.set('1',bank);
  const html=taskCard(bank,searchable),summary=html.split('</summary>')[0];
- assert.match(summary,/БИК \(внутренние сведения\):<\/b> 044525225/);
- assert.match(summary,/Р\/С \(внутренние сведения\):<\/b> 40702810200044525225/);
- assert.match(summary,/Ключ счёта кредитной организации:<\/b> сошёлся/);
+ assert.doesNotMatch(summary,/БИК/);assert.match(html,/БИК:<\/b> 044525225/);
+ assert.match(html,/Р\/С:<\/b> 40702810200044525225/);
+ assert.match(html,/Ключ счёта кредитной организации:<\/b> сошёлся/);
  assert.match(html,/Ключ счёта кредитной организации: сошёлся/);
  assert.match(html,/data-client-field="bik"[^>]*value="044525225"/);
  assert.match(html,/data-client-field="account"[^>]*value="40702810200044525225"/);
  state.clientFieldsDrafts.set('2026-11-18:1',{account:'40702810200000000002'});
- const draft=taskCard(bank,searchable);assert.match(draft.split('</summary>')[0],/Ключ счёта кредитной организации:<\/b> не сошёлся/);assert.match(draft,/Ключ счёта кредитной организации: не сошёлся/);
+ const draft=taskCard(bank,searchable);assert.match(draft,/Ключ счёта кредитной организации:<\/b> не сошёлся/);assert.match(draft,/Ключ счёта кредитной организации: не сошёлся/);
  state.clientFieldsDrafts.clear();
  const noBank={...bank,client_fields:{}};state.queueCards.set('1',noBank);
- const empty=taskCard(noBank,searchable).split('</summary>')[0];
- assert.doesNotMatch(empty,/БИК \(внутренние сведения\)|Р\/С \(внутренние сведения\)/);assert.match(empty,/Ключ счёта кредитной организации:<\/b> не проверен/);
+ const empty=taskCard(noBank,searchable);
+ assert.doesNotMatch(empty,/<b>БИК:<\/b>|<b>Р\/С:<\/b>/);assert.match(empty,/Ключ счёта кредитной организации:<\/b> не проверен/);
 }
 state.queueCards.clear();
 const missingCard=taskCard(displayItem,false);
@@ -118,6 +128,11 @@ function setup(){
  return {save,status,summary,error,refresh,vat,comment,review,field,bik,account,classification,color,colorConfirm,group,groupConfirm,editor,bankBrief,bankStatus};
 }
 (async()=>{
+ const post=vm.runInContext('post',context);
+ for(const path of ['/api/offers/create','/api/blocks/1/send','/api/terms/1/documents']){
+  context.fetch=async()=>({ok:true,status:200,json:async()=>({unexpected:true})});
+  await assert.rejects(post(path,{}),error=>error.unknownWrite===true);
+ }
  const invalid=setup();let calls=0;context.fetch=()=>{calls++;throw Error('request should not be sent');};
  for(const [field,value] of [[invalid.bik,'123'],[invalid.bik,'１２３４５６７８９'],[invalid.account,'0'.repeat(19)],[invalid.account,'0'.repeat(19)+'x']]){
   field.value=value;field.oninput();await invalid.save.onclick();assert.equal(calls,0);assert.match(invalid.error.textContent,/БИК должен содержать 9 цифр, расчётный счёт — 20 цифр/);assert.equal(invalid.error.hidden,false);assert.equal(invalid.save.disabled,false);assert.equal(state.cardConflicts.has(item.date+':1'),false);assert.equal(state.clientFieldsDrafts.get(item.date+':1')[field.dataset.clientField],value);field.value='';field.oninput();
@@ -129,18 +144,41 @@ function setup(){
  const pending=a.save.onclick();assert.equal(a.comment.disabled,true);assert.equal(a.save.disabled,true);assert.deepEqual(JSON.parse(JSON.stringify(payload)),{date:item.date,version:3,public_revision:4,comment_revision:5,review_revision:6,changes:{client_fields:{subject:'Новое',bik:'044525225',account:'40702810200044525225'},vat_condition:'без НДС',client_comment:'текст',review:true}});
  resolve({ok:false,status:409,json:async()=>({error:'конфликт'})});await pending;
  assert.equal(state.clientFieldsDrafts.get(item.date+':1').bik,'044525225');assert.equal(state.clientFieldsDrafts.get(item.date+':1').account,'40702810200044525225');assert.equal(state.commentDrafts.get(item.date+':1'),'текст');assert.equal(a.save.disabled,true);assert.equal(a.refresh.hidden,false);assert.match(a.summary.textContent,/Данные изменились/);a.comment.value='новый ввод';a.comment.oninput({target:a.comment});assert.match(a.summary.textContent,/Данные изменились/);assert.equal(a.save.disabled,true);
- state.cardConflicts.clear();const b=setup();let resolve2;context.fetch=()=>new Promise(r=>resolve2=r);const pending2=b.save.onclick();state.commentDrafts.set(item.date+':1','новее');resolve2({ok:true,json:async()=>({})});await pending2;assert.equal(state.commentDrafts.get(item.date+':1'),'новее');assert.equal(state.vatDrafts.has(item.date+':1'),false);
+ state.cardConflicts.clear();const b=setup();let resolve2;context.fetch=()=>new Promise(r=>resolve2=r);const pending2=b.save.onclick();state.commentDrafts.set(item.date+':1','новее');resolve2({ok:true,json:async()=>({item:{term_id:1,version:'saved'}})});await pending2;assert.equal(state.commentDrafts.get(item.date+':1'),'новее');assert.equal(state.vatDrafts.has(item.date+':1'),false);
 
  state.commentDrafts.clear();state.cardSaved.clear();const c=setup(),key=item.date+':1';
  c.field.value='изменено';c.field.oninput();assert.equal(c.save.disabled,false);c.field.value='';c.field.oninput();assert.equal(c.save.disabled,true);assert.equal(state.clientFieldsDrafts.has(key),false);
  c.vat.value='без НДС';c.vat.onchange({target:c.vat});c.vat.value='';c.vat.onchange({target:c.vat});assert.equal(state.vatDrafts.has(key),false);
  c.comment.value='новый';c.comment.oninput({target:c.comment});c.comment.value='старое';c.comment.oninput({target:c.comment});assert.equal(state.commentDrafts.has(key),false);
  c.review.checked=true;c.review.onchange();c.review.checked=false;c.review.onchange();assert.equal(state.reviewDrafts.has(key),false);
+ for(const json of [async()=>{throw new SyntaxError('truncated');},async()=>({item:{term_id:1}})]){
+  const broken=setup();
+  broken.comment.value='черновик';broken.comment.oninput({target:broken.comment});
+  context.fetch=async()=>({ok:true,status:200,json});
+  await broken.save.onclick();
+  assert.equal(state.commentDrafts.get(key),'черновик');
+  assert.equal(broken.save.disabled,true);
+  assert.equal(broken.refresh.hidden,false);
+  assert.match(broken.error.textContent,/Результат записи неизвестен/);
+  state.cardConflicts.clear();state.commentDrafts.clear();state.cardErrors.clear();
+ }
  c.color.value='green';c.classification.onchange();c.color.value='';c.classification.onchange();assert.equal(state.classificationDrafts.has(key),false);
  c.group.checked=true;c.classification.onchange();c.group.checked=false;c.classification.onchange();assert.equal(state.classificationDrafts.has(key),false);
  c.colorConfirm.onclick();c.groupConfirm.onclick();assert.equal(state.classificationDrafts.get(key).color_changed,true);assert.equal(state.classificationDrafts.get(key).groups_changed,true);
  state.classificationDrafts.clear();state.classificationConfirms.clear();c.comment.value='ошибка';c.comment.oninput({target:c.comment});
  let rejectResponse;context.fetch=()=>new Promise(r=>rejectResponse=r);let output='';context.document.getElementById=id=>({hidden:id!=='search-view'});context.capture=s=>{output=s};vm.runInContext("renderSearch=()=>capture(cardSaveEditor("+JSON.stringify(item)+"));",context);
  const pending3=c.save.onclick();c.editor.isConnected=false;rejectResponse({ok:false,status:409,json:async()=>({error:'конфликт'})});await pending3;assert.match(output,/data-card-refresh(?! hidden)/);assert.match(output,/конфликт/);assert.match(output,/data-card-save="1" disabled/);
+ context.document.getElementById=id=>({value:id==='date'?item.date:'',hidden:true});
+ state.searchResults={results:[item]};
+ state.searchQuery='date='+item.date;
+ state.searchControls='outdated filters';
+ context.fetch=async()=>{throw new Error('Unexpected request');};
+ assert.equal(await context.test.actualRefreshCards(item),false);
+ state.searchControls=vm.runInContext('searchControls()',context);
+ vm.runInContext('renderSearch=()=>{}',context);
+ context.fetch=async()=>({ok:true,json:async()=>({results:[]})});
+ assert.equal(await context.test.actualRefreshCards(item),false);
+ context.fetch=async()=>({ok:true,json:async()=>({results:[{...item,version:'current'}]})});
+ assert.equal(await context.test.actualRefreshCards(item),true);
  console.log('card frontend tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

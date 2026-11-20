@@ -3,6 +3,10 @@ __pycache__/
 *.py[cod]
 .claude/
 .local-data/
+.env
+.env.*
+!.env.example
+.venv/
 local-auth.json
 *.sqlite
 *.sqlite3
@@ -13,3 +17,6 @@ local-auth.json
 *.sqlite3-shm
 *.db-wal
 *.db-shm
+
+.coverage
+.coverage.*

@@ -1,0 +1,14 @@
+[run]
+branch = True
+include =
+    */fastapi*.py
+    */search_service.py
+    */read_service.py
+    */write_service.py
+    */file_service.py
+    */agent_api.py
+
+[report]
+fail_under = 90
+precision = 2
+show_missing = True

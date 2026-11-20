@@ -1,11 +1,15 @@
 """End-to-end tests of the trading CLI; no external services or project data changes."""
 import json
 import hashlib
+import importlib.util
+import shutil
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 CLI = Path(__file__).resolve().parents[1] / 'trading.py'
@@ -689,6 +693,95 @@ class TradingWorkflow(unittest.TestCase):
         (self.root / document['path']).write_bytes(b'changed')
         self.assertFalse(self.run_cli('verify')['valid'])
         self.run_cli('backup', {'directory': 'invalid-backup'}, ok=False)
+
+    def test_interrupted_backup_and_restore_can_be_retried(self):
+        message, result = self.offer(self.a)
+        attachment = self.root / 'original.pdf'
+        attachment.write_bytes(b'%PDF synthetic attachment')
+        document = self.run_cli('document', {
+            'message_id': message['message_id'], 'company_id': result['company_ids'][0],
+            'path': str(attachment),
+        })
+        child = """
+import os, sys, trading
+command, *args = sys.argv[1:]
+if command == 'backup':
+    trading.os.replace = lambda *_: os._exit(91)
+else:
+    copyfile = trading.shutil.copyfile
+    def stop_after_copy(src, dst):
+        result = copyfile(src, dst)
+        if dst.name != 'registry.sqlite':
+            os._exit(91)
+        return result
+    trading.shutil.copyfile = stop_after_copy
+sys.argv = ['trading.py', *args, command]
+trading.main()
+"""
+        def interrupt(command, payload):
+            process = subprocess.run(
+                [sys.executable, '-c', child, command, '--root', str(self.root),
+                 '--db', self.db.name], cwd=PROJECT, input=json.dumps(payload),
+                text=True, capture_output=True,
+            )
+            self.assertEqual(process.returncode, 91, process.stderr)
+
+        interrupt('backup', {'directory': 'interrupted'})
+        self.assertTrue((self.root / 'interrupted/manifest.pending').is_file())
+        self.assertFalse((self.root / 'interrupted/manifest.json').exists())
+        self.run_cli('restore', {'backup_directory': 'interrupted', 'destination': 'restored'}, ok=False)
+        self.assertFalse((self.root / 'restored').exists())
+
+        self.run_cli('backup', {'directory': 'complete'})
+        payload = {'backup_directory': 'complete', 'destination': 'restored'}
+        interrupt('restore', payload)
+        self.assertFalse((self.root / 'restored').exists())
+        restored = self.root / self.run_cli('restore', payload)['path']
+        self.assertEqual((restored / document['path']).read_bytes(), attachment.read_bytes())
+        self.assertEqual((restored / message['path']).read_bytes(),
+                         (self.root / message['path']).read_bytes())
+        with closing(sqlite3.connect(restored / 'registry.sqlite')) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+            self.assertEqual(db.execute('SELECT path FROM documents').fetchone()[0], document['path'])
+
+    def test_backup_rejects_invalid_foreign_keys_without_manifest(self):
+        with sqlite3.connect(self.db) as db:
+            db.execute('PRAGMA foreign_keys=OFF')
+            db.execute("INSERT INTO offers(company_id,message_id) VALUES(99999,99999)")
+        self.run_cli('backup', {'directory': 'invalid-foreign-keys'}, ok=False)
+        self.assertFalse((self.root / 'invalid-foreign-keys' / 'manifest.json').exists())
+
+    def test_backup_rejects_source_changed_during_copy(self):
+        message = self.ingest(self.a, 'original content')
+        original = (self.root / message['path']).resolve()
+        spec = importlib.util.spec_from_file_location('trading_backup_test', CLI)
+        trading = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trading)
+        copyfile = shutil.copyfile
+
+        def change_then_copy(src, dst):
+            self.assertEqual(src, original)
+            src.write_bytes(b'changed during copy')
+            return copyfile(src, dst)
+
+        with closing(sqlite3.connect(self.db)) as db:
+            db.row_factory = sqlite3.Row
+            with mock.patch.object(trading.shutil, 'copyfile', side_effect=change_then_copy):
+                with self.assertRaisesRegex(ValueError, 'copied file hash mismatch'):
+                    trading.execute(db, self.root.resolve(), 'backup', {'directory': 'raced-backup'})
+        self.assertEqual((self.root / 'raced-backup' / 'files' / message['path']).read_bytes(),
+                         b'changed during copy')
+        self.assertFalse((self.root / 'raced-backup' / 'manifest.json').exists())
+        self.run_cli('restore', {'backup_directory': 'raced-backup',
+                                 'destination': 'raced-restore'}, ok=False)
+        self.assertFalse((self.root / 'raced-restore').exists())
+
+        original.write_text('original content', encoding='utf-8')
+        backup = self.run_cli('backup', {'directory': 'valid-after-race'})
+        restored = self.run_cli('restore', {'backup_directory': backup['path'],
+                                             'destination': 'restored-after-race'})
+        self.assertEqual((self.root / restored['path'] / message['path']).read_bytes(),
+                         b'original content')
 
     def test_field_provenance_checks_quotes_and_original_integrity(self):
         message = self.ingest(self.a, 'Условия: ставка 15,5%; срок два дня. Служебная цитата.')

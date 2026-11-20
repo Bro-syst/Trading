@@ -2,6 +2,7 @@
 """Local registry CLI. JSON input on stdin, JSON result on stdout."""
 import argparse
 import datetime as dt
+import contextvars
 import hashlib
 import json
 import os
@@ -39,6 +40,34 @@ def valid_date(x):
     require(isinstance(x,str), 'date must be YYYY-MM-DD')
     try: require(dt.date.fromisoformat(x).isoformat()==x, 'date must be YYYY-MM-DD')
     except ValueError: raise ValueError('date must be YYYY-MM-DD')
+def normalize_invoice_data(data):
+    require(isinstance(data, dict), 'invoice data required')
+    allowed = {'number', 'date', 'amount', 'currency', 'due_date', 'subject', 'vat',
+               'description', 'field_provenance', 'discrepancies'}
+    require(not set(data) - allowed, 'unknown invoice field')
+    for key in ('number', 'currency', 'subject', 'vat', 'description'):
+        require(data.get(key) is None or isinstance(data[key], str), 'invalid invoice field ' + key)
+    for key in ('date', 'due_date'):
+        if data.get(key) is not None:
+            valid_date(data[key])
+    if data.get('amount') is not None:
+        require(isinstance(data['amount'], str), 'amount must be an exact decimal string')
+        try:
+            amount = Decimal(data['amount'].replace(',', '.'))
+        except InvalidOperation:
+            raise ValueError('invalid invoice amount') from None
+        require(amount.is_finite() and amount >= 0, 'invalid invoice amount')
+        data = dict(data, amount=str(amount))
+    require(isinstance(data.get('field_provenance', {}), dict), 'field_provenance must be an object')
+    return data
+
+
+def validate_invoice_discrepancies(data):
+    values = data.get('discrepancies', [])
+    require(isinstance(values, list) and all(isinstance(value, str) and value.strip() for value in values),
+            'invalid discrepancies')
+
+
 def valid_inn(s):
     if not isinstance(s,str) or not s.isascii() or not s.isdigit(): return False
     n=list(map(int,s))
@@ -46,11 +75,47 @@ def valid_inn(s):
     if len(n)==12: return sum(a*b for a,b in zip(n,[7,2,4,10,3,5,9,4,6,8]))%11%10==n[10] and sum(a*b for a,b in zip(n,[3,7,2,4,10,3,5,9,4,6,8]))%11%10==n[11]
     return False
 
+def pricing_markup(payload, terms):
+    try:
+        markup = Decimal(str(payload['markup']).replace(',', '.'))
+        require(markup.is_finite(), 'invalid markup')
+        for term in terms:
+            rate = term.get('rate')
+            final = Decimal(str(rate)) + markup if rate is not None else None
+            require(final is not None and final.is_finite() and final >= 0, 'invalid final rate')
+    except (KeyError, InvalidOperation, ValueError):
+        raise ValueError('invalid markup or rate')
+    return markup
+
+
+def company_create_identity(payload):
+    company = payload.get('company')
+    require(isinstance(company, dict) and isinstance(company.get('name'), str) and company['name'].strip(),
+            'company name required')
+    inn = company.get('inn')
+    status = company.get('inn_status', 'unverified' if inn else 'missing')
+    require(status in ('verified', 'missing', 'unverified', 'conflict') and (inn is None or isinstance(inn, str)),
+            'invalid company identity')
+    if status == 'verified':
+        require(valid_inn(inn), 'invalid verified INN')
+        source = company.get('confirmation_source')
+        require(company.get('confirmation_kind') in ('user', 'document_or_external') and
+                isinstance(source, str) and source.strip(), 'confirmation kind and source required')
+    if status == 'missing':
+        require(not inn, 'missing INN must be empty')
+    return company, inn, status
+
+
 def identity_needs_review(company):
     return company['inn_status'] not in ('verified', 'unverified') or not valid_inn(company['inn'])
 
 def identity_conflict(db, company):
-    for other in db.execute('SELECT id,name,inn,inn_status FROM companies WHERE id!=?', (company['company_id'],)):
+    return identity_conflict_against(company, db.execute(
+        'SELECT id,name,inn,inn_status FROM companies WHERE id!=?', (company['company_id'],)
+    ))
+
+def identity_conflict_against(company, others):
+    for other in others:
         same_name=other['name'].strip().casefold()==company['name'].strip().casefold()
         same_inn=bool(company['inn']) and other['inn']==company['inn']
         safe_pair=(same_inn and same_name and valid_inn(company['inn']) and
@@ -69,6 +134,9 @@ def safe(root, rel):
     require(p.is_relative_to(root), 'path outside project root')
     return p
 
+# Tracks newly-created files within an agent API transaction, per request thread.
+AGENT_FILE_TRACKER = contextvars.ContextVar('agent_file_tracker', default=None)
+
 def save_file(root, directory, suffix, data):
     folder=safe(root, directory); folder.mkdir(parents=True,exist_ok=True)
     dest=folder/(uuid.uuid4().hex+suffix)
@@ -78,7 +146,15 @@ def save_file(root, directory, suffix, data):
         os.replace(tmp,dest)
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
-    return str(dest.relative_to(root))
+    relative=str(dest.relative_to(root))
+    tracker=AGENT_FILE_TRACKER.get()
+    if tracker is not None: tracker.append(relative)
+    return relative
+
+def validate_correction(payload):
+    require(isinstance(payload.get('reason'), str) and payload['reason'].strip()
+            and isinstance(payload.get('cancels'), bool), 'reason and cancels required')
+
 
 def row(db, table, id):
     require(isinstance(id,int) and not isinstance(id,bool), f'{table} id required')
@@ -93,6 +169,22 @@ def registered_files(db):
             issue=json.loads(record['data'])
             if issue.get('path'): files.append((issue['path'],issue['sha256']))
     return files
+
+def verify_files(root, files, errors):
+    registered=set()
+    for path,digest in files:
+        registered.add(path)
+        try:
+            f=safe(root,path); require(f.is_file() and sha(f.read_bytes())==digest,f"missing or changed: {path}")
+        except (ValueError,OSError) as e: errors.append(str(e))
+    orphans=[]
+    for directory in ('дни','компании'):
+        base=root/directory
+        if base.exists():
+            for f in base.rglob('*'):
+                if f.is_file() and len(f.stem)==32 and all(c in '0123456789abcdef' for c in f.stem) and str(f.relative_to(root)) not in registered: orphans.append(str(f.relative_to(root)))
+    if orphans: errors.extend('orphan: '+x for x in orphans)
+    return {'valid':not errors,'errors':errors,'registered_files':len(registered),'orphans':orphans}
 
 def hist(db, entity, id, action, data): db.execute('INSERT INTO history(entity,entity_id,action,data,at) VALUES(?,?,?,?,?)',(entity,id,action,canonical(data),now()))
 def context_hash(db, exclude_block=None):
@@ -130,18 +222,29 @@ def validate_provenance(db, root, term):
         if 'quote' in evidence:
             quote=evidence['quote']; require(isinstance(quote,str) and quote.strip() and quote in message['text'],'quote must be an exact substring of source')
 
-def provenance_sources(db, term):
+def provenance_candidates(term):
     result={}
     provenance=term.get('field_provenance',{})
     if not isinstance(provenance,dict): return result
     for field, evidence in provenance.items():
         if not isinstance(evidence,dict) or set(evidence)-{'message_id','quote'} or field not in term or field=='field_provenance': continue
-        mid=evidence.get('message_id')
-        if not isinstance(mid,int) or isinstance(mid,bool): continue
-        message=db.execute('SELECT * FROM messages WHERE id=?',(mid,)).fetchone()
+        if type(evidence.get('message_id')) is int:
+            result[field]=evidence
+    return result
+
+def provenance_projection(candidates, messages):
+    result={}
+    for field, evidence in candidates.items():
+        message=messages.get(evidence['message_id'])
         if not message or ('quote' in evidence and (not isinstance(evidence['quote'],str) or not evidence['quote'].strip() or evidence['quote'] not in message['text'])): continue
         result[field]={**evidence,'source_path':message['path'],'source_chat_id':message['chat_id'],'source_date':message['date'],'attribution':'указано оператором'}
     return result
+
+def provenance_sources(db, term):
+    candidates=provenance_candidates(term)
+    messages={item['message_id']: db.execute('SELECT * FROM messages WHERE id=?',(item['message_id'],)).fetchone()
+              for item in candidates.values()}
+    return provenance_projection(candidates,messages)
 
 def invalid_provenance(db, term, root=None):
     if 'field_provenance' not in term: return False
@@ -182,13 +285,89 @@ def readable_fields(value, indent=0, field=None):
     if field=='color' and isinstance(value,str): value={'green':'зелёная','yellow':'жёлтая','red':'красная'}.get(value,value)
     return pad+str(value)+'\n'
 
+def review_reasons(record, term, *, multiple_sources, has_identity_conflict, version_conflict,
+                   invalid_source, price=None, vat_conflict=False, source_intact=True):
+    reasons = [reason for present, reason in (
+        (identity_needs_review(record), 'identity_review'),
+        (term.get('review') or not term.get('scope_confirmed'), 'terms_review'),
+        (term.get('rate') is None, 'rate_unknown'),
+        (multiple_sources, 'multiple_sources_review'),
+        (has_identity_conflict, 'possible_identity_conflict_review'),
+        (version_conflict, 'message_versions_review'),
+    ) if present]
+    supported = {'category', 'rate', 'duration', 'duration_unit', 'vat', 'color', 'conditions',
+                 'scope_confirmed', 'review', 'amount', 'minimum', 'currency', 'restrictions',
+                 'field_provenance', 'groups', 'vat_classification'}
+    if price is not None:
+        supported |= {'rate_unit', 'rate_type', 'rate_basis', 'rate_text', 'duration_text',
+                      'duration_max', 'duration_day_type', 'payment', 'color_source', 'color_date'}
+        reasons.extend(reason for present, reason in (
+            (price['markup'] is None, 'markup_not_agreed'),
+            (price['markup'] is not None and price['pricing_source'] is None, 'pricing_source_unknown'),
+            (term.get('rate_unit') not in ('%', 'percent'), 'rate_unit_unknown'),
+            (term.get('duration_text') and term.get('duration') is None, 'duration_unit_unknown'),
+            (term.get('duration_max') is not None and term.get('duration_max') != term.get('duration')
+             and not term.get('duration_text'), 'duration_range_review'),
+            (term.get('color') and (not term.get('color_source') or term.get('color_date') != record['date']),
+             'color_provenance_review'),
+            (term.get('duration_day_type') not in (None, 'calendar', 'working'), 'duration_day_type_review'),
+            (vat_conflict, 'company_vat_conflict'),
+            (any(isinstance(term.get(key), (dict, list, bool)) for key in (
+                'vat', 'payment', 'duration_text', 'conditions', 'restrictions', 'amount',
+                'minimum', 'currency', 'rate_type', 'rate_basis')), 'unsupported_structured_condition'),
+            (not source_intact, 'source_missing_or_changed'),
+        ) if present)
+    if set(term) - supported:
+        reasons.append('unrendered_fields_review')
+    if invalid_source:
+        reasons.append('invalid_field_provenance_review')
+    return reasons
+
+
+def plan_risk_reasons(record, term, *, version2, own, own_invoice_company, possible_invoice_matches,
+                      reclassified_issue, sent, suspicious, sent_before, identity_conflict,
+                      version_conflict, multiple_sources, past, mentions, negotiation,
+                      invalid_source, client_fields):
+    # Ordering is part of the legacy plan contract and the card's deterministic version.
+    supported = {'category','rate','duration','duration_unit','vat','color','conditions','scope_confirmed','review','amount','minimum','currency','restrictions','field_provenance','groups','vat_classification'}
+    if version2: supported |= {'rate_unit','rate_type','rate_basis','rate_text','duration_text','duration_max','duration_day_type','payment','color_source','color_date'}
+
+    flags = (
+        (not record['active'], 'inactive'),
+        (own, 'recipient_source_today'),
+        (own_invoice_company, 'recipient_company_invoice_review'),
+        (possible_invoice_matches, 'possible_invoice_match_review'),
+        (reclassified_issue, 'reclassified_invoice_document_review'),
+        (sent, 'already_sent'),
+        (suspicious, 'possible_recipient_company_review'),
+        (sent_before, 'company_previously_sent_review'),
+        (identity_needs_review(record), 'identity_review'),
+        (identity_conflict, 'possible_identity_conflict_review'),
+        (version_conflict, 'message_versions_review'),
+        (not term.get('scope_confirmed', False) or term.get('review', False), 'terms_review'),
+        (term.get('rate') is None, 'rate_unknown'),
+        (set(term) - supported, 'unrendered_fields_review'),
+        (multiple_sources, 'multiple_sources_review'),
+        (past, 'past_recipient_source_review'),
+        (mentions, 'recipient_mention_review'),
+        (negotiation, 'negotiation_review'),
+        (invalid_source, 'invalid_field_provenance_review'),
+        (version2 and client_fields, 'client_fields_web_only'),
+    )
+    return [reason for present, reason in flags if present]
+
+def plan_risk_overridable(risk):
+    return risk.endswith('_review') and risk not in (
+        'identity_review', 'terms_review', 'unrendered_fields_review', 'message_versions_review',
+        'invalid_field_provenance_review', 'reclassified_invoice_document_review',
+    )
+
+
 def plan(db, chat_id, date, apply_decisions=True, exclude_block=None, root=None):
     row(db,'chats',chat_id); valid_date(date)
     result=[]; context=context_hash(db,exclude_block) if apply_decisions else None
     version2 = db.execute('PRAGMA user_version').fetchone()[0]>=2
     factual = ' AND NOT EXISTS (SELECT 1 FROM corrections corr WHERE corr.send_id=s.id AND corr.cancels=1)' if version2 else ''
-    supported = {'category','rate','duration','duration_unit','vat','color','conditions','scope_confirmed','review','amount','minimum','currency','restrictions','field_provenance','groups','vat_classification'}
-    if version2: supported |= {'rate_unit','rate_type','rate_basis','rate_text','duration_text','duration_max','duration_day_type','payment','color_source','color_date'}
     records=db.execute('''SELECT t.id term_id,t.data,t.active,o.company_id,o.message_id,c.name,c.inn,c.inn_status,m.chat_id source_chat,m.date,m.path source_path,ch.name source_chat_name FROM terms t JOIN offers o ON o.id=t.offer_id JOIN companies c ON c.id=o.company_id JOIN messages m ON m.id=o.message_id JOIN chats ch ON ch.id=m.chat_id WHERE m.date=? ORDER BY t.id''',(date,)).fetchall()
     for r in records:
         t=json.loads(r['data']); reason='ok'
@@ -235,15 +414,22 @@ def plan(db, chat_id, date, apply_decisions=True, exclude_block=None, root=None)
                     block_id=q.get('block_id'); block_id=request['reply_block_id'] if block_id is None else block_id
                     block=db.execute('SELECT items FROM blocks WHERE id=? AND chat_id=?',(block_id,chat_id)).fetchone() if isinstance(block_id,int) and not isinstance(block_id,bool) else None
                     if block and ancestors.intersection(x['term_id'] for x in json.loads(block['items'])): negotiation=True
-        risks=[]
-        for condition,label in ((not r['active'],'inactive'),(own,'recipient_source_today'),(bool(invoice and own_company),'recipient_company_invoice_review'),(bool(possible_invoice_matches),'possible_invoice_match_review'),(reclassified_issue,'reclassified_invoice_document_review'),(sent,'already_sent'),(suspicious,'possible_recipient_company_review'),(sent_previous or sent_company,'company_previously_sent_review'),(identity_needs_review(r),'identity_review'),(has_identity_conflict,'possible_identity_conflict_review'),(version_conflict,'message_versions_review'),(not t.get('scope_confirmed',False) or t.get('review',False),'terms_review'),(t.get('rate') is None,'rate_unknown'),(set(t)-supported,'unrendered_fields_review'),(sources>1,'multiple_sources_review'),(past,'past_recipient_source_review'),(mentions,'recipient_mention_review'),(negotiation,'negotiation_review'),(invalid_provenance(db,t,root),'invalid_field_provenance_review')):
-            if condition: risks.append(label)
-        # The CLI renderer does not use the web's client fields. Do not let it
-        # silently prepare an obsolete price or conditions after a web edit.
-        if version2 and db.execute("SELECT 1 FROM history WHERE entity='client_fields' AND entity_id=? AND action='edit' LIMIT 1",(r['term_id'],)).fetchone(): risks.append('client_fields_web_only')
+        # The CLI renderer does not use the web's client fields.
+        client_fields = version2 and db.execute(
+            "SELECT 1 FROM history WHERE entity='client_fields' AND entity_id=? AND action='edit' LIMIT 1",
+            (r['term_id'],),
+        ).fetchone()
+        risks = plan_risk_reasons(
+            r, t, version2=version2, own=own, own_invoice_company=invoice and own_company,
+            possible_invoice_matches=possible_invoice_matches, reclassified_issue=reclassified_issue,
+            sent=sent, suspicious=suspicious, sent_before=sent_previous or sent_company,
+            identity_conflict=has_identity_conflict, version_conflict=version_conflict,
+            multiple_sources=sources>1, past=past, mentions=mentions, negotiation=negotiation,
+            invalid_source=invalid_provenance(db,t,root), client_fields=client_fields,
+        )
         unresolved=[]
         for risk in risks:
-            decision=apply_decisions and risk.endswith('_review') and risk not in ('identity_review','terms_review','unrendered_fields_review','message_versions_review','invalid_field_provenance_review','reclassified_invoice_document_review') and db.execute('SELECT 1 FROM risk_decisions WHERE chat_id=? AND date=? AND term_id=? AND risk=? AND state_hash=? LIMIT 1',(chat_id,date,r['term_id'],risk,context)).fetchone()
+            decision=apply_decisions and plan_risk_overridable(risk) and db.execute('SELECT 1 FROM risk_decisions WHERE chat_id=? AND date=? AND term_id=? AND risk=? AND state_hash=? LIMIT 1',(chat_id,date,r['term_id'],risk,context)).fetchone()
             if not decision: unresolved.append(risk)
         reason=unresolved[0] if unresolved else 'ok'
         result.append({'term_id':r['term_id'],'company_id':r['company_id'],'company':r['name'],'inn':r['inn'],'terms':t,'reason':reason,'reasons':unresolved,'message_id':r['message_id'],'source_path':r['source_path'],'source_chat_id':r['source_chat'],'source_chat':r['source_chat_name'],'inn_status':r['inn_status'],'field_provenance':provenance_sources(db,t)})
@@ -277,6 +463,60 @@ def chat_platform(db, chat_id):
     record=db.execute("SELECT data FROM history WHERE entity='chat' AND entity_id=? AND action='platform' ORDER BY id DESC LIMIT 1",(chat_id,)).fetchone()
     return json.loads(record['data']).get('platform') if record else None
 
+def chat_hidden(db, chat_id):
+    record=db.execute("SELECT data FROM history WHERE entity='chat' AND entity_id=? AND action='visibility' ORDER BY id DESC LIMIT 1",(chat_id,)).fetchone()
+    return bool(json.loads(record['data']).get('hidden')) if record else False
+
+def invoice_to_company_terms(before, data, source_condition=None, source_text=None):
+    after=dict(before)
+    require(after.get('conditions') is None or isinstance(after['conditions'],str),'structured conditions require manual review')
+    labels={'number':'Номер','date':'Дата','amount':'Сумма','currency':'Валюта','due_date':'Срок оплаты','subject':'Назначение','vat':'НДС условия'}
+    details='; '.join(labels[k]+': '+str(data[k]) for k in labels if data.get(k) is not None)
+    if details: after['conditions']='\n'.join(x for x in (after.get('conditions'), details) if x)
+    if source_condition is not None:
+        require(isinstance(source_condition,str) and source_condition.strip() and source_condition in source_text,'source_condition must be an exact excerpt of the offer message')
+        after['conditions']='\n'.join(x for x in (after.get('conditions'),source_condition) if x)
+    if data.get('amount') is not None and after.get('amount') is None: after['amount']=data['amount']
+    if data.get('currency') is not None and after.get('currency') is None: after['currency']=data['currency']
+    conflicts=[k for k in ('amount','currency','vat') if before.get(k) is not None and data.get(k) is not None and str(before[k])!=str(data[k])]
+    if conflicts: after['review']=True
+    return after,conflicts
+
+
+def export_paths(root, payload):
+    date=payload.get('date',dt.date.today().isoformat()); valid_date(date); output=safe(root,payload.get('directory','generated')); output.mkdir(parents=True,exist_ok=True)
+    dest=output/f'{date}-report.md'; index=output/f'{date}-index.md'; requests=output/f'{date}-requests.md'; plans=output/f'{date}-plans.md'; sends=output/f'{date}-sends.md'
+    require(not any(x.exists() for x in (dest,index,requests,plans,sends)),'report already exists; choose another directory')
+    return date, (dest, index, requests, plans, sends)
+
+
+def export_reports(root, paths, rows, companies, reqs, blocks, sent):
+    dest, index, requests, plans, sends = paths
+    header='# Сформировано, не редактировать вручную\n\nВремя: '+now()+'\n\nПроверена только загруженная история; её полнота не предполагается.\n\n'
+    report=header+'## Предложения\n\n'
+    for r in rows:
+        term=json.loads(r['data'])
+        for key in ('rate','duration','duration_unit','vat','color','amount','minimum','currency','conditions','restrictions'): term.setdefault(key,None)
+        report+=f"### Вариант {r['id']}: {r['name']}\n\nИНН: {r['inn'] or 'не указан'}; статус: {r['inn_status']}. Чат: {r['chat']}; сообщение {r['message_id']}; исходник: {r['source_path']}.\n\nУсловия:\n"+readable_fields(term)+'\n'
+    index_text=header+''.join(f"- {r['id']}: {r['name']}, ИНН {r['inn'] or 'не указан'}, статус {r['inn_status']}\n" for r in companies)
+    requests_text=header
+    for r in reqs:
+        requests_text+=f"## Запись {r['id']}; чат {r['chat_id']}; сообщение {r['message_id']}\n\nИсходник: {r['source_path']}\n\n"+readable_fields(json.loads(r['data']))+'\n'
+    plans_text=header
+    for b in blocks:
+        plans_text+=f"## Блок {b['id']}; чат {b['chat_id']}; создан {b['created_at']}\n\nПлан на момент подготовки:\n"
+        for item in json.loads(b['plan_data']):
+            plans_text+=readable_fields(item)+'\n'
+        plans_text+='Снимок подготовленного текста:\n\n'+b['text']+'\n\nКарточки на момент подготовки:\n'+readable_fields(json.loads(b['documents']))+'\n'
+    sends_text=header
+    for send in sent:
+        sends_text+=f"## Запись {send['id']}; блок {send['block_id']}\n\nВариант: {send['term_id'] if send['term_id'] is not None else 'не указан'}; документ: {send['document_id'] if send['document_id'] is not None else 'не указан'}; зафиксировано: {send['recorded_at']}.\n\nФактический текст: "
+        sends_text+=('неизвестен\n\n' if send['actual_text'] is None else '\n\n'+send['actual_text']+'\n\n')
+    for path,content in ((dest,report),(index,index_text),(requests,requests_text),(plans,plans_text),(sends,sends_text)):
+        with path.open('x',encoding='utf-8') as f: f.write(content)
+    return {'path':str(dest.relative_to(root)),'index':str(index.relative_to(root)),'requests':str(requests.relative_to(root)),'plans':str(plans.relative_to(root)),'sends':str(sends.relative_to(root)),'count':len(rows)}
+
+
 def execute(db, root, command, p):
     require(isinstance(p,dict),'JSON input must be an object')
     if db.execute('PRAGMA user_version').fetchone()[0] in (2,3):
@@ -289,23 +529,13 @@ def execute(db, root, command, p):
             invoice=row(db,'invoices',p.get('invoice_id')) if command=='invoice-update' else None
             cid=invoice['company_id'] if invoice else p.get('company_id'); row(db,'companies',cid)
             mid=invoice['message_id'] if invoice else p.get('message_id'); row(db,'messages',mid)
-            data=p.get('data'); require(isinstance(data,dict),'invoice data required')
-            allowed={'number','date','amount','currency','due_date','subject','vat','description','field_provenance','discrepancies'}
-            require(not set(data)-allowed,'unknown invoice field')
-            for key in ('number','currency','subject','vat','description'):
-                require(data.get(key) is None or isinstance(data[key],str),'invalid invoice field '+key)
-            for key in ('date','due_date'):
-                if data.get(key) is not None: valid_date(data[key])
-            if data.get('amount') is not None:
-                require(isinstance(data['amount'],str),'amount must be an exact decimal string')
-                try: amount=Decimal(data['amount'].replace(',','.')); require(amount.is_finite() and amount>=0,'invalid invoice amount'); data=dict(data,amount=str(amount))
-                except InvalidOperation: raise ValueError('invalid invoice amount')
-            provenance=data.get('field_provenance',{}); require(isinstance(provenance,dict),'field_provenance must be an object')
+            data=normalize_invoice_data(p.get('data'))
+            provenance=data.get('field_provenance',{})
             for field,evidence in provenance.items():
                 require(field in data and field not in ('field_provenance','discrepancies') and isinstance(evidence,dict) and set(evidence)=={'document_id','operator_text'} and isinstance(evidence['operator_text'],str) and evidence['operator_text'].strip(),'invalid invoice field provenance')
                 doc=row(db,'documents',evidence['document_id']); require(doc['company_id']==cid,'provenance document company mismatch')
                 cls=db.execute('SELECT * FROM document_classification WHERE document_id=?',(doc['id'],)).fetchone(); require(invoice and cls and cls['classification']=='invoice' and cls['invoice_id']==invoice['id'],'provenance document must belong to invoice')
-            require(isinstance(data.get('discrepancies',[]),list) and all(isinstance(x,str) and x.strip() for x in data.get('discrepancies',[])),'invalid discrepancies')
+            validate_invoice_discrepancies(data)
             if invoice:
                 db.execute('UPDATE invoices SET data=? WHERE id=?',(canonical(data),invoice['id'])); iid=invoice['id']; hist(db,'invoice',iid,'update',{'before':json.loads(invoice['data']),'after':data,'reason':reason})
             else:
@@ -346,20 +576,10 @@ def execute(db, root, command, p):
             require(not dismiss or db.execute('SELECT count(*) FROM invoice_offers WHERE invoice_id=?',(invoice['id'],)).fetchone()[0]==1,'cannot dismiss an issue for an invoice shared by other offers')
             terms=db.execute('SELECT * FROM terms WHERE offer_id=? ORDER BY id',(offer['id'],)).fetchall()
             require(len(terms)==1,'reclassification requires exactly one term; applicability of invoice data is ambiguous')
-            data=json.loads(invoice['data']); before=json.loads(terms[0]['data']); after=dict(before)
-            require(after.get('conditions') is None or isinstance(after['conditions'],str),'structured conditions require manual review')
-            labels={'number':'Номер','date':'Дата','amount':'Сумма','currency':'Валюта','due_date':'Срок оплаты','subject':'Назначение','vat':'НДС условия'}
-            details='; '.join(labels[k]+': '+str(data[k]) for k in labels if data.get(k) is not None)
-            if details: after['conditions']='\n'.join(x for x in (after.get('conditions'), details) if x)
+            data=json.loads(invoice['data']); before=json.loads(terms[0]['data'])
             source_condition=p.get('source_condition')
-            if source_condition is not None:
-                message=row(db,'messages',offer['message_id'])
-                require(isinstance(source_condition,str) and source_condition.strip() and source_condition in message['text'],'source_condition must be an exact excerpt of the offer message')
-                after['conditions']='\n'.join(x for x in (after.get('conditions'),source_condition) if x)
-            if data.get('amount') is not None and after.get('amount') is None: after['amount']=data['amount']
-            if data.get('currency') is not None and after.get('currency') is None: after['currency']=data['currency']
-            conflicts=[k for k in ('amount','currency','vat') if before.get(k) is not None and data.get(k) is not None and str(before[k])!=str(data[k])]
-            if conflicts: after['review']=True
+            source_text=row(db,'messages',offer['message_id'])['text'] if source_condition is not None else None
+            after,conflicts=invoice_to_company_terms(before,data,source_condition,source_text)
             affected=[]
             for block in db.execute('SELECT id,items FROM blocks'):
                 if any(item.get('term_id')==terms[0]['id'] for item in json.loads(block['items'])): affected.append(block['id'])
@@ -370,12 +590,7 @@ def execute(db, root, command, p):
             hist(db,'offer',offer['id'],'invoice_to_company',event); hist(db,'invoice',invoice['id'],'offer_reclassified',{'offer_id':offer['id'],'reason':reason,'source':source})
             return {'offer_id':offer['id'],'term_id':terms[0]['id'],'previous_invoice_id':invoice['id'],'offer_type':'company','affected_block_ids':affected,'invoice_retained':True}
         if db.execute('PRAGMA user_version').fetchone()[0]==3 and command=='company-create':
-            c=p.get('company'); require(isinstance(c,dict) and isinstance(c.get('name'),str) and c['name'].strip(),'company name required')
-            inn=c.get('inn'); status=c.get('inn_status','unverified' if inn else 'missing')
-            require(status in ('verified','missing','unverified','conflict') and (inn is None or isinstance(inn,str)),'invalid company identity')
-            if status=='verified':
-                require(valid_inn(inn),'invalid verified INN'); require(c.get('confirmation_kind') in ('user','document_or_external') and isinstance(c.get('confirmation_source'),str) and c['confirmation_source'].strip(),'confirmation kind and source required')
-            if status=='missing': require(not inn,'missing INN must be empty')
+            c,inn,status=company_create_identity(p)
             existing=db.execute("SELECT id FROM companies WHERE inn=? AND inn_status='verified'",(inn,)).fetchone() if status=='verified' else None
             cid=existing[0] if existing else db.execute('INSERT INTO companies(name,inn,inn_status) VALUES(?,?,?)',(c['name'],inn,status)).lastrowid
             if not existing: hist(db,'company',cid,'create',{'name':c['name'],'inn':inn,'inn_status':status,'source':p.get('source')})
@@ -397,6 +612,12 @@ def execute(db, root, command, p):
             old=chat_platform(db,chat['id'])
             if old != platform: hist(db,'chat',chat['id'],'platform',{'platform':platform,'previous':old,'reason':p.get('reason') or 'Указание пользователя'})
             return {'chat_id':chat['id'],'platform':platform}
+        if command=='chat-visibility':
+            chat=row(db,'chats',p.get('chat_id')); hidden=p.get('hidden')
+            require(type(hidden) is bool,'hidden must be boolean')
+            if chat_hidden(db,chat['id']) != hidden:
+                hist(db,'chat',chat['id'],'visibility',{'hidden':hidden,'reason':p.get('reason') or 'Решение пользователя'})
+            return {'chat_id':chat['id'],'hidden':hidden}
         if command in ('draft','confirm','check-draft'):
             raise ValueError('Команда v1 недоступна для v2; используйте web-prepare/web-confirm/web-block')
         if command=='recipient':
@@ -410,11 +631,7 @@ def execute(db, root, command, p):
             require(isinstance(ids,list) and ids and all(isinstance(x,int) and not isinstance(x,bool) for x in ids) and len(ids)==len(set(ids)),'distinct term_ids required')
             require(isinstance(p.get('source'),str) and p['source'].strip(),'pricing confirmation source required')
             terms=[row(db,'terms',i) for i in ids]
-            try:
-                markup=Decimal(str(p['markup']).replace(',','.')); require(markup.is_finite(),'invalid markup')
-                for term in terms:
-                    rate=json.loads(term['data']).get('rate'); require(rate is not None and (Decimal(str(rate))+markup).is_finite() and Decimal(str(rate))+markup>=0,'invalid final rate')
-            except (KeyError,InvalidOperation,ValueError): raise ValueError('invalid markup or rate')
+            markup=pricing_markup(p, (json.loads(term['data']) for term in terms))
             rule_id=None
             if group:
                 rule_id=db.execute('INSERT INTO history(entity,entity_id,action,data,at) VALUES(?,?,?,?,?)',('pricing_rule',None,'set',canonical({'term_ids':ids,'markup':str(markup),'reason':reason,'source':p['source']}),now())).lastrowid
@@ -465,7 +682,7 @@ def execute(db, root, command, p):
             require(p['status'] in ('unverified','user_confirmed','document_or_external','conflict'),'invalid VAT confirmation status')
             id=db.execute('INSERT INTO company_vat(company_id,value,source,date,status,recorded_at) VALUES(?,?,?,?,?,?)',(c['id'],p['value'],p['source'],p['date'],p['status'],now())).lastrowid; hist(db,'company_vat',id,'record',dict(p)); return {'company_vat_id':id}
         if command=='correction':
-            send=row(db,'sends',p.get('send_id')); require(isinstance(p.get('reason'),str) and p['reason'].strip() and isinstance(p.get('cancels'),bool),'reason and cancels required')
+            send=row(db,'sends',p.get('send_id')); validate_correction(p)
             id=db.execute('INSERT INTO corrections(send_id,reason,cancels,recorded_at) VALUES(?,?,?,?)',(send['id'],p['reason'],int(p['cancels']),now())).lastrowid; hist(db,'send',send['id'],'correction',dict(p)); return {'correction_id':id}
         if command in ('plan','tasks'):
             chat=row(db,'chats',p.get('chat_id')); date=p.get('date',dt.date.today().isoformat())
@@ -485,7 +702,7 @@ def execute(db, root, command, p):
         cur=db.execute('INSERT OR IGNORE INTO chats(name) VALUES(?)',(name.strip(),)); chat_id=db.execute('SELECT id FROM chats WHERE name=?',(name.strip(),)).fetchone()[0]
         if cur.rowcount and version>=2: hist(db,'chat',chat_id,'create',{'name':name.strip()})
         if platform and chat_platform(db,chat_id)!=platform: hist(db,'chat',chat_id,'platform',{'platform':platform,'previous':None,'reason':'Указание пользователя'})
-        return {'chat_id':chat_id,**({'platform':chat_platform(db,chat_id)} if version>=2 else {})}
+        return {'chat_id':chat_id,'created':bool(cur.rowcount),**({'platform':chat_platform(db,chat_id),'hidden':chat_hidden(db,chat_id)} if version>=2 else {})}
     if command=='ingest':
         chat=p.get('chat_id'); row(db,'chats',chat); date=p.get('date',dt.date.today().isoformat()); valid_date(date)
         text=p.get('text'); require(isinstance(text,str) and text,'text required'); source=p.get('source_id'); require(source is None or isinstance(source,str) and source,'invalid source_id')
@@ -680,32 +897,19 @@ def execute(db, root, command, p):
     if command=='review':
         items=[]
         for r in db.execute('SELECT t.id,t.data,c.id company_id,c.name,c.inn,c.inn_status,m.id message_id,m.path source_path,m.chat_id,ch.name source_chat,m.date FROM terms t JOIN offers o ON o.id=t.offer_id JOIN companies c ON c.id=o.company_id JOIN messages m ON m.id=o.message_id JOIN chats ch ON ch.id=m.chat_id WHERE t.active=1 ORDER BY t.id'):
-            t=json.loads(r['data']); reasons=[]
-            if identity_needs_review(r): reasons.append('identity_review')
-            if t.get('review') or not t.get('scope_confirmed'): reasons.append('terms_review')
-            if t.get('rate') is None: reasons.append('rate_unknown')
-            if db.execute('SELECT COUNT(DISTINCT m.chat_id) FROM offers o JOIN messages m ON m.id=o.message_id WHERE o.company_id IN (SELECT value FROM json_each(?))',(canonical(related_company_ids(db,r)),)).fetchone()[0]>1: reasons.append('multiple_sources_review')
-            if identity_conflict(db,r): reasons.append('possible_identity_conflict_review')
-            if db.execute('''SELECT 1 FROM messages m1 JOIN messages m2 ON m1.chat_id=m2.chat_id AND m1.source_id=m2.source_id AND m1.id!=m2.id WHERE m1.id=? AND m1.source_id IS NOT NULL AND (m2.version>m1.version OR EXISTS(SELECT 1 FROM offers o JOIN terms t ON t.offer_id=o.id AND t.active=1 WHERE o.message_id=m2.id)) LIMIT 1''',(r['message_id'],)).fetchone(): reasons.append('message_versions_review')
-            supported={'category','rate','duration','duration_unit','vat','color','conditions','scope_confirmed','review','amount','minimum','currency','restrictions','field_provenance','groups','vat_classification'}
+            t=json.loads(r['data'])
+            multiple_sources=db.execute('SELECT COUNT(DISTINCT m.chat_id) FROM offers o JOIN messages m ON m.id=o.message_id WHERE o.company_id IN (SELECT value FROM json_each(?))',(canonical(related_company_ids(db,r)),)).fetchone()[0]>1
+            version_conflict=db.execute('''SELECT 1 FROM messages m1 JOIN messages m2 ON m1.chat_id=m2.chat_id AND m1.source_id=m2.source_id AND m1.id!=m2.id WHERE m1.id=? AND m1.source_id IS NOT NULL AND (m2.version>m1.version OR EXISTS(SELECT 1 FROM offers o JOIN terms t ON t.offer_id=o.id AND t.active=1 WHERE o.message_id=m2.id)) LIMIT 1''',(r['message_id'],)).fetchone()
+            price=None; vat_conflict=False; intact=True
             if db.execute('PRAGMA user_version').fetchone()[0]>=2:
-                supported |= {'rate_unit','rate_type','rate_basis','rate_text','duration_text','duration_max','duration_day_type','payment','color_source','color_date'}
                 price=core.price_info(db,r['id'],t)
-                if price['markup'] is None: reasons.append('markup_not_agreed')
-                elif price['pricing_source'] is None: reasons.append('pricing_source_unknown')
-                if t.get('rate_unit') not in ('%','percent'): reasons.append('rate_unit_unknown')
-                if t.get('duration_text') and t.get('duration') is None: reasons.append('duration_unit_unknown')
-                if t.get('duration_max') is not None and t.get('duration_max')!=t.get('duration') and not t.get('duration_text'): reasons.append('duration_range_review')
-                if t.get('color') and (not t.get('color_source') or t.get('color_date')!=r['date']): reasons.append('color_provenance_review')
-                if t.get('duration_day_type') not in (None,'calendar','working'): reasons.append('duration_day_type_review')
-                if core.vat(db,r['company_id'])['conflict']: reasons.append('company_vat_conflict')
-                if any(isinstance(t.get(k),(dict,list,bool)) for k in ('vat','payment','duration_text','conditions','restrictions','amount','minimum','currency','rate_type','rate_basis')): reasons.append('unsupported_structured_condition')
+                vat_conflict=core.vat(db,r['company_id'])['conflict']
                 try:
-                    msg=row(db,'messages',r['message_id']); f=safe(root,msg['path']); intact=f.is_file() and sha(f.read_bytes())==msg['sha256'] and sha(msg['text'].encode())==msg['sha256']
+                    msg=row(db,'messages',r['message_id']); intact=core.search_source_intact(root,msg)
                 except (OSError,ValueError): intact=False
-                if not intact: reasons.append('source_missing_or_changed')
-            if set(t)-supported: reasons.append('unrendered_fields_review')
-            if invalid_provenance(db,t,root): reasons.append('invalid_field_provenance_review')
+            reasons=review_reasons(r,t,multiple_sources=multiple_sources,has_identity_conflict=identity_conflict(db,r),
+                                   version_conflict=version_conflict,invalid_source=invalid_provenance(db,t,root),
+                                   price=price,vat_conflict=vat_conflict,source_intact=intact)
             invoice=core.invoice_for_term(db,r['id']) if db.execute('PRAGMA user_version').fetchone()[0]>=3 else None
             if invoice:
                 state=core.invoice_state(db,root,invoice['id'])
@@ -808,63 +1012,36 @@ def execute(db, root, command, p):
             require(isinstance(p['record'],dict),'record must be object'); db.execute('INSERT INTO coverage(chat_id,data,recorded_at) VALUES(?,?,?)',(chat,canonical(p['record']),now()))
         return {'records':[{'id':r['id'],'data':json.loads(r['data']),'recorded_at':r['recorded_at']} for r in db.execute('SELECT * FROM coverage WHERE chat_id=?',(chat,))], 'warning':'Наличие сообщений не доказывает полноту интервала.'}
     if command=='export':
-        date=p.get('date',dt.date.today().isoformat()); valid_date(date); output=safe(root,p.get('directory','generated')); output.mkdir(parents=True,exist_ok=True)
-        dest=output/f'{date}-report.md'; index=output/f'{date}-index.md'; requests=output/f'{date}-requests.md'; plans=output/f'{date}-plans.md'; sends=output/f'{date}-sends.md'
-        require(not any(x.exists() for x in (dest,index,requests,plans,sends)),'report already exists; choose another directory')
-        rows=db.execute('SELECT t.id,c.name,c.inn,c.inn_status,t.data,m.id message_id,m.path source_path,ch.name chat FROM terms t JOIN offers o ON o.id=t.offer_id JOIN companies c ON c.id=o.company_id JOIN messages m ON m.id=o.message_id JOIN chats ch ON ch.id=m.chat_id WHERE m.date=? AND t.active=1 ORDER BY t.id',(date,)).fetchall()
-        header='# Сформировано, не редактировать вручную\n\nВремя: '+now()+'\n\nПроверена только загруженная история; её полнота не предполагается.\n\n'
-        report=header+'## Предложения\n\n'
-        for r in rows:
-            term=json.loads(r['data'])
-            for key in ('rate','duration','duration_unit','vat','color','amount','minimum','currency','conditions','restrictions'): term.setdefault(key,None)
-            report+=f"### Вариант {r['id']}: {r['name']}\n\nИНН: {r['inn'] or 'не указан'}; статус: {r['inn_status']}. Чат: {r['chat']}; сообщение {r['message_id']}; исходник: {r['source_path']}.\n\nУсловия:\n"+readable_fields(term)+'\n'
-        companies=db.execute('SELECT id,name,inn,inn_status FROM companies ORDER BY id').fetchall()
-        index_text=header+''.join(f"- {r['id']}: {r['name']}, ИНН {r['inn'] or 'не указан'}, статус {r['inn_status']}\n" for r in companies)
-        reqs=db.execute('SELECT q.id,q.data,m.id message_id,m.path source_path,m.chat_id FROM requests q JOIN messages m ON m.id=q.message_id WHERE m.date=? ORDER BY q.id',(date,)).fetchall()
-        requests_text=header
-        for r in reqs:
-            requests_text+=f"## Запись {r['id']}; чат {r['chat_id']}; сообщение {r['message_id']}\n\nИсходник: {r['source_path']}\n\n"+readable_fields(json.loads(r['data']))+'\n'
-        plans_text=header
-        for b in db.execute('SELECT * FROM blocks WHERE date=? ORDER BY id',(date,)):
-            plans_text+=f"## Блок {b['id']}; чат {b['chat_id']}; создан {b['created_at']}\n\nПлан на момент подготовки:\n"
-            for item in json.loads(b['plan_data']):
-                plans_text+=readable_fields(item)+'\n'
-            plans_text+='Снимок подготовленного текста:\n\n'+b['text']+'\n\nКарточки на момент подготовки:\n'+readable_fields(json.loads(b['documents']))+'\n'
-        sends_text=header
-        for send in db.execute('SELECT s.* FROM sends s JOIN blocks b ON b.id=s.block_id WHERE b.date=? ORDER BY s.id',(date,)):
-            sends_text+=f"## Запись {send['id']}; блок {send['block_id']}\n\nВариант: {send['term_id'] if send['term_id'] is not None else 'не указан'}; документ: {send['document_id'] if send['document_id'] is not None else 'не указан'}; зафиксировано: {send['recorded_at']}.\n\nФактический текст: "
-            sends_text+=('неизвестен\n\n' if send['actual_text'] is None else '\n\n'+send['actual_text']+'\n\n')
-        for path,content in ((dest,report),(index,index_text),(requests,requests_text),(plans,plans_text),(sends,sends_text)):
-            with path.open('x',encoding='utf-8') as f: f.write(content)
-        return {'path':str(dest.relative_to(root)),'index':str(index.relative_to(root)),'requests':str(requests.relative_to(root)),'plans':str(plans.relative_to(root)),'sends':str(sends.relative_to(root)),'count':len(rows)}
+        date, paths = export_paths(root, p)
+        rows = db.execute('SELECT t.id,c.name,c.inn,c.inn_status,t.data,m.id message_id,m.path source_path,ch.name chat FROM terms t JOIN offers o ON o.id=t.offer_id JOIN companies c ON c.id=o.company_id JOIN messages m ON m.id=o.message_id JOIN chats ch ON ch.id=m.chat_id WHERE m.date=? AND t.active=1 ORDER BY t.id',(date,)).fetchall()
+        companies = db.execute('SELECT id,name,inn,inn_status FROM companies ORDER BY id').fetchall()
+        requests = db.execute('SELECT q.id,q.data,m.id message_id,m.path source_path,m.chat_id FROM requests q JOIN messages m ON m.id=q.message_id WHERE m.date=? ORDER BY q.id',(date,)).fetchall()
+        blocks = db.execute('SELECT * FROM blocks WHERE date=? ORDER BY id',(date,)).fetchall()
+        sends = db.execute('SELECT s.* FROM sends s JOIN blocks b ON b.id=s.block_id WHERE b.date=? ORDER BY s.id',(date,)).fetchall()
+        return export_reports(root, paths, rows, companies, requests, blocks, sends)
     if command=='verify':
         errors=[]; integrity=db.execute('PRAGMA integrity_check').fetchall()
         if any(r[0]!='ok' for r in integrity): errors += [r[0] for r in integrity]
         errors += [str(tuple(r)) for r in db.execute('PRAGMA foreign_key_check')]
-        registered=set()
-        for path,digest in registered_files(db):
-            registered.add(path)
-            try:
-                f=safe(root,path); require(f.is_file() and sha(f.read_bytes())==digest,f"missing or changed: {path}")
-            except (ValueError,OSError) as e: errors.append(str(e))
-        orphans=[]
-        for directory in ('дни','компании'):
-            base=root/directory
-            if base.exists():
-                for f in base.rglob('*'):
-                    if f.is_file() and len(f.stem)==32 and all(c in '0123456789abcdef' for c in f.stem) and str(f.relative_to(root)) not in registered: orphans.append(str(f.relative_to(root)))
-        if orphans: errors.extend('orphan: '+x for x in orphans)
-        return {'valid':not errors,'errors':errors,'registered_files':len(registered),'orphans':orphans}
+        return verify_files(root, registered_files(db), errors)
     if command=='backup':
         target=safe(root,p.get('directory','backups/'+dt.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8])); require(not target.exists(),'backup destination exists'); target.mkdir(parents=True)
         out=sqlite3.connect(target/'registry.sqlite'); out.row_factory=sqlite3.Row
         try:
-            db.backup(out); snapshot_files=registered_files(out)
+            db.backup(out)
+            require(out.execute('PRAGMA integrity_check').fetchone()[0]=='ok','backup database integrity failed')
+            require(not out.execute('PRAGMA foreign_key_check').fetchone(),'backup foreign key check failed')
+            snapshot_files=registered_files(out)
         finally: out.close()
         files=[]
         for path,digest in snapshot_files:
-            src=safe(root,path); require(src.is_file() and sha(src.read_bytes())==digest,'source file missing or changed'); dst=target/'files'/path; dst.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(src,dst); files.append({'path':path,'sha256':digest})
-        manifest={'created_at':now(),'database_sha256':sha((target/'registry.sqlite').read_bytes()),'files':files}; (target/'manifest.json').write_text(canonical(manifest),encoding='utf-8'); return {'path':str(target.relative_to(root)),'files':len(files)}
+            src=safe(root,path); require(src.is_file() and sha(src.read_bytes())==digest,'source file missing or changed'); dst=target/'files'/path; dst.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(src,dst); require(sha(dst.read_bytes())==digest,'copied file hash mismatch'); files.append({'path':path,'sha256':digest})
+        manifest={'created_at':now(),'database_sha256':sha((target/'registry.sqlite').read_bytes()),'files':files}
+        pending=target/'manifest.pending'
+        with pending.open('x',encoding='utf-8') as f:
+            f.write(canonical(manifest)); f.flush(); os.fsync(f.fileno())
+        os.replace(pending,target/'manifest.json')
+        return {'path':str(target.relative_to(root)),'files':len(files)}
     if command=='restore':
         source=safe(root,p.get('backup_directory','')); dest=safe(root,p.get('destination','')); require(source.is_dir() and source!=root,'backup directory required'); require(dest!=root and not dest.exists(),'restore destination must not exist')
         manifest=json.loads((source/'manifest.json').read_text(encoding='utf-8')); database=source/'registry.sqlite'; require(sha(database.read_bytes())==manifest['database_sha256'],'backup database hash mismatch')
@@ -875,10 +1052,21 @@ def execute(db, root, command, p):
         finally: probe.close()
         for item in manifest['files']:
             f=safe(source/'files',item['path']); require(f.is_file() and sha(f.read_bytes())==item['sha256'],'backup file hash mismatch')
-        dest.mkdir(parents=True); shutil.copyfile(database,dest/'registry.sqlite')
-        for item in manifest['files']:
-            src=safe(source/'files',item['path']); dst=safe(dest,item['path']); dst.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(src,dst); require(sha(dst.read_bytes())==item['sha256'],'restored file hash mismatch')
-        require(sha((dest/'registry.sqlite').read_bytes())==manifest['database_sha256'],'restored database hash mismatch')
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.restore-', dir=dest.parent) as temporary:
+            staged = Path(temporary) / 'instance'
+            staged.mkdir()
+            shutil.copyfile(database, staged / 'registry.sqlite')
+            for item in manifest['files']:
+                src = safe(source / 'files', item['path'])
+                dst = safe(staged, item['path'])
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+                require(sha(dst.read_bytes()) == item['sha256'], 'restored file hash mismatch')
+            require(sha((staged / 'registry.sqlite').read_bytes()) == manifest['database_sha256'],
+                    'restored database hash mismatch')
+            require(not dest.exists(), 'restore destination must not exist')
+            staged.rename(dest)
         return {'path':str(dest.relative_to(root)),'database':str((dest/'registry.sqlite').relative_to(root)),'files':len(manifest['files'])}
     raise ValueError('unknown command')
 
