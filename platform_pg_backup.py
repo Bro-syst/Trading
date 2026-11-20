@@ -87,12 +87,13 @@ def _tool(url, binary, *args):
     t.require(result.returncode == 0, f'{binary} failed with status {result.returncode}')
 
 
-async def _public_schema(session):
+async def _public_schema(session, *, allow_auth=False):
     t.require(await session.scalar(text('SELECT current_schema()')) == 'public', 'Expected the public schema')
     t.require(not await session.scalar(text("""
         SELECT EXISTS (SELECT FROM pg_namespace WHERE nspname NOT IN ('public', 'information_schema')
+                       AND (nspname <> 'auth' OR NOT :allow_auth)
                        AND left(nspname, 3)<>'pg_')
-    """)), 'Use a dedicated application database')
+    """), {'allow_auth': allow_auth}), 'Use a dedicated application database')
 
 
 async def backup(sessions, url, file_root, destination):
@@ -100,7 +101,10 @@ async def backup(sessions, url, file_root, destination):
     destination = destination.resolve()
     t.require(not destination.exists(), 'Backup destination exists')
     async with sessions() as session:
-        await _public_schema(session)
+        await _public_schema(session, allow_auth=True)
+        t.require(not await session.scalar(text("""
+            SELECT to_regnamespace('auth') IS NOT NULL AND to_regclass('auth.auth_sessions') IS NULL
+        """)), 'Auth schema is not migrated')
         await check_schema(session)
         files = await registered_files(session)
     with tempfile.TemporaryDirectory(prefix='.pg-backup-', dir=destination.parent) as temporary:
@@ -134,6 +138,17 @@ async def _disable_restored_links(session):
     return result.rowcount
 
 
+async def _disable_restored_sessions(session):
+    if await session.scalar(text("SELECT to_regnamespace('auth')")) is None:
+        return None
+    result = await session.execute(text("""
+        UPDATE auth.auth_sessions
+        SET revoked_at = CURRENT_TIMESTAMP, revocation_reason = 'restore'
+        WHERE revoked_at IS NULL
+    """))
+    return result.rowcount
+
+
 async def restore(sessions, url, source, destination):
     source = source.resolve()
     destination = destination.resolve()
@@ -164,12 +179,17 @@ async def restore(sessions, url, source, destination):
         await asyncio.to_thread(_tool, url, 'pg_restore', '--single-transaction', '--exit-on-error',
                                 '--no-owner', '--no-privileges', '--dbname', url.database, dump)
         async with sessions.begin() as session:
+            await _public_schema(session, allow_auth=True)
             await check_schema(session)
             t.require(await registered_files(session) == files, 'Backup manifest differs from database')
             revoked = await _disable_restored_links(session)
+            revoked_sessions = await _disable_restored_sessions(session)
         t.require(not destination.exists(), 'Restore destination exists')
         staged.rename(destination)
-    return {'path': str(destination), 'files': len(files), 'revoked_links': revoked}
+    result = {'path': str(destination), 'files': len(files), 'revoked_links': revoked}
+    if revoked_sessions is not None:
+        result['revoked_sessions'] = revoked_sessions
+    return result
 
 
 async def _run(args):

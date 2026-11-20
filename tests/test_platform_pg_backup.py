@@ -46,6 +46,34 @@ class PostgreSQLBackup(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(engine.dispose)
         return url, engine, session
 
+    async def test_shared_database_backup_revokes_restored_auth_sessions(self):
+        url, engine, sessions = await self._database()
+        await migrate.migrate(engine)
+        async with sessions.begin() as db:
+            await db.execute(text("CREATE SCHEMA auth"))
+            await db.execute(text("""
+                CREATE TABLE auth.auth_sessions (
+                    id integer PRIMARY KEY,
+                    revoked_at timestamptz,
+                    revocation_reason text
+                )
+            """))
+            await db.execute(text("""
+                INSERT INTO auth.auth_sessions VALUES
+                    (1, NULL, NULL),
+                    (2, '2026-11-20', 'logout')
+            """))
+        archive = self.root / 'combined-backup'
+        await backup.backup(sessions, url, self.root, archive)
+        dst_url, _, dst_sessions = await self._database()
+        result = await backup.restore(dst_sessions, dst_url, archive, self.root / 'combined-restore')
+        self.assertEqual(result['revoked_sessions'], 1)
+        async with dst_sessions() as db:
+            reasons = (await db.scalars(text("""
+                SELECT revocation_reason FROM auth.auth_sessions ORDER BY id
+            """))).all()
+        self.assertEqual(reasons, ['restore', 'logout'])
+
     async def test_copy_and_restore_revoke_links(self):
         url, engine, sessions = await self._database()
         await migrate.migrate(engine)

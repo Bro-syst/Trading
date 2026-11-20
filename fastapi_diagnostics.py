@@ -13,11 +13,12 @@ METHODS = frozenset({'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'}
 
 
 class RequestLogMiddleware:
-    def __init__(self, app):
+    def __init__(self, app, skip_path=None):
         self.app = app
+        self.skip_path = skip_path
 
     async def __call__(self, scope, receive, send):
-        if scope['type'] != 'http':
+        if scope['type'] != 'http' or (self.skip_path and self.skip_path(scope.get('path', ''))):
             await self.app(scope, receive, send)
             return
         request_id = uuid4().hex
@@ -51,8 +52,8 @@ class RequestLogMiddleware:
             logger.info('%s', json.dumps(event, separators=(',', ':')))
 
 
-def install_diagnostics(app, pg_sessions=None):
-    app.add_middleware(RequestLogMiddleware)
+def install_diagnostics(app, pg_sessions=None, *, skip_path=None, portal_ready=None):
+    app.add_middleware(RequestLogMiddleware, skip_path=skip_path)
 
     @app.get('/health/live', include_in_schema=False)
     async def live():
@@ -72,6 +73,8 @@ def install_diagnostics(app, pg_sessions=None):
             with fail_after(2):
                 async with pg_sessions() as session:
                     await check_schema(session)
+                if portal_ready is not None and not (await portal_ready()).ready:
+                    return health_response(False)
         except (SchemaError, SQLAlchemyError, PostgresError, OSError, TimeoutError):
             return health_response(False)
         return health_response(True)

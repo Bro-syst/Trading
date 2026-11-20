@@ -1,0 +1,72 @@
+# Client Portal Package Structure
+
+Status: `active_policy`
+
+## Current tree
+
+```text
+client-portal/
+  Dockerfile            # build + non-root Nginx runtime (built from repo root)
+  index.html            # entry; <meta name="referrer" content="no-referrer">
+  package.json          # @otc/client-portal; scripts dev/build/lint/test
+  vite.config.ts        # dev server :5174, /api/client/v1 proxy, Vitest config
+  tsconfig.json         # extends ../tsconfig.base.json; alias @/* -> src/*
+  .env.example
+  docs/architecture/
+  src/
+    main.tsx            # theme bootstrap + React root
+    index.css           # light/dark tokens (PyCharm Int UI Light/Dark palette) and layout
+    setupTests.ts       # jest-dom, cleanup, localStorage/cookie reset
+    securityBoundary.test.ts
+    app/
+      App.tsx           # provider tree
+      pages/            # LoginPage, PasswordPages (setup, reset request, reset confirm)
+    core/
+      api/              # apiClient (axios + interceptors), clientApi (endpoints + Zod), errors
+      auth/             # AuthProvider, AuthContext, useAuth, authRuntime, passwordAccessToken
+      config/           # env.ts (validated VITE_* config)
+      diagnostics/      # frontendDiagnostics (fixed-schema console event)
+      errors/           # AppErrorBoundary
+      i18n/             # I18nProvider, typed en/ru catalog, useI18n
+      query/            # createPortalQueryClient
+      router/           # routes.tsx (route table + RequireAuth)
+      security/         # passwordPolicy (Zod)
+      preferences.ts    # theme/locale/last-email in localStorage
+    modules/
+      Settings/         # SettingsPage: profile, sessions, theme/locale
+      ClientSecurity/   # ClientTotpPanel: TOTP status/enroll/disable
+    shared/
+      AppShell.tsx      # authenticated layout: Settings link + Logout
+      PublicShell.tsx   # public card layout
+      ConfirmDialog.tsx # accessible modal confirmation
+      NotFoundPage.tsx
+```
+
+Tests are colocated as `*.test.ts(x)`.
+
+## Ownership rules
+
+- `core` owns transport, auth state, config, routing, i18n and cross-cutting
+  policy. It must not contain feature presentation or business decisions.
+- `modules/<Name>` owns one feature. Each module exposes a public `index.ts`;
+  other code imports only from it.
+- `shared` holds domain-neutral UI with more than one real consumer.
+- `app/pages` holds the public auth pages only.
+
+## Layout for new feature modules
+
+Today all endpoints live in `core/api/clientApi.ts`. That file is reserved for
+auth/session/TOTP/password. New OTC modules keep their own API and models:
+
+```text
+src/modules/<Feature>/
+  api/<feature>Api.ts      # paths, Zod DTO schemas, DTO -> model mapping
+  model/types.ts           # camelCase frontend models
+  hooks/use<Feature>.ts    # TanStack Query hooks (query keys owned here)
+  pages/<Feature>Page.tsx
+  ui/                      # presentational components
+  index.ts                 # public exports (pages for the router)
+```
+
+Keep transport DTOs, frontend models and form inputs as separate types.
+Imports from `../admin-portal` are forbidden.

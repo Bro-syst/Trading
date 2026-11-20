@@ -25,7 +25,7 @@ import web_core as core
 import web_http
 
 
-def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None, owned_engine=None):
+def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None, owned_engine=None, portal_auth=False):
     sessions = sessions if sessions is not None else {}
     session_mode = {'mode': 'postgres-chats'} if pg_sessions is not None else {}
     if pg_sessions is not None and source_root is not None:
@@ -51,9 +51,17 @@ def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None,
         from platform_database import postgres_lifespan
 
         lifespan = postgres_lifespan(pg_sessions, owned_engine=owned_engine)
+    portal_path = portal_ready = None
+    if portal_auth:
+        if pg_sessions is None or source_root is None:
+            raise ValueError('Portal authentication requires PostgreSQL and source files')
+        from fastapi_portal_auth import integrated_lifespan, is_portal_iam_path, portal_database_readiness
+        lifespan = integrated_lifespan(lifespan)
+        portal_path = is_portal_iam_path
+        portal_ready = portal_database_readiness
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None,
                   redirect_slashes=False, lifespan=lifespan)
-    install_diagnostics(app, pg_sessions)
+    install_diagnostics(app, pg_sessions, skip_path=portal_path, portal_ready=portal_ready)
 
     def response(status, data, extra=None):
         headers = {
@@ -106,6 +114,10 @@ def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None,
         root, port, sessions, session_cookie, session_mode, response=response, read_body=read_body,
     )
     app.include_router(auth_router)
+    if portal_auth:
+        from fastapi_portal_auth import install_portal_auth
+        client_access = install_portal_auth(app, port)
+
 
     @app.get('/')
     @app.get('/index.html')
@@ -142,22 +154,23 @@ def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None,
         register_agent_routes(app, pg_sessions, source_root=source_root)
 
         pg_source_root = Path(source_root).expanduser().resolve() if source_root is not None else None
-        app.include_router(pg_catalog(
-            port, pg_sessions, pg_source_root, session=session, response=response, read_body=read_body,
-        ))
-
-        if source_root is not None:
-            app.include_router(pg_transfers(
-                port, pg_sessions, pg_source_root, session=session, response=response, read_body=read_body,
+        access_options = (None, client_access) if portal_auth else (None,)
+        for access in access_options:
+            common = {'session': session, 'response': response, 'client_access': access}
+            app.include_router(pg_catalog(
+                port, pg_sessions, pg_source_root, read_body=read_body, **common,
             ))
-            app.include_router(pg_cards(
-                port, pg_sessions, pg_source_root, session=session, response=response, read_body=read_body,
-            ))
-
-            app.include_router(pg_downloads(
-                port, pg_sessions, pg_source_root, session=session, response=response,
-                document_response=document_response,
-            ))
+            if pg_source_root is not None:
+                app.include_router(pg_transfers(
+                    port, pg_sessions, pg_source_root, read_body=read_body, **common,
+                ))
+                app.include_router(pg_cards(
+                    port, pg_sessions, pg_source_root, read_body=read_body, **common,
+                ))
+                app.include_router(pg_downloads(
+                    port, pg_sessions, pg_source_root,
+                    document_response=document_response, **common,
+                ))
         return app
 
     @app.post('/agent/{rest:path}')
@@ -295,7 +308,10 @@ def main():
     parser.add_argument('--port', type=int, default=18765)
     parser.add_argument('--postgres-chats', action='store_true')
     parser.add_argument('--source-root', type=Path, help='Отдельный каталог файлов исходных сообщений PostgreSQL')
+    parser.add_argument('--portal-auth', action='store_true', help='Подключить авторизацию React-порталов')
     args = parser.parse_args()
+    if args.portal_auth and (not args.postgres_chats or args.source_root is None):
+        parser.error('--portal-auth требует --postgres-chats и --source-root')
     if args.source_root is not None and not args.postgres_chats:
         parser.error('--source-root требует --postgres-chats')
     root = Path(args.root).expanduser().resolve()
@@ -304,9 +320,16 @@ def main():
     if args.postgres_chats:
         import platform_database
 
-        engine, pg_sessions = platform_database.create_database(platform_database.database_url())
+        url = platform_database.database_url()
+        if args.portal_auth:
+            from fastapi_portal_auth import get_settings, validate_portal_database
+            try:
+                validate_portal_database(url, get_settings())
+            except ValueError:
+                parser.error('Авторизации порталов нужна схема auth в той же базе PostgreSQL')
+        engine, pg_sessions = platform_database.create_database(url)
         app = create_app(root, args.port, pg_sessions=pg_sessions,
-                         source_root=args.source_root, owned_engine=engine)
+                         source_root=args.source_root, owned_engine=engine, portal_auth=args.portal_auth)
     else:
         db = core.connect(root)
         db.close()

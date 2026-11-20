@@ -1,0 +1,1 @@
+"""E-mail outbox foundation."""

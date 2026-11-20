@@ -1,0 +1,32 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Secrets: only *.env.example files are committed
+.env
+.env.*
+!.env.example
+!*.env.example
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / builds
+node_modules/
+dist/
+build/
+coverage/
+
+# QA artifacts
+test-results/
+playwright-report/
+.artifacts/

@@ -1,0 +1,77 @@
+[project]
+name = "otc-backend"
+version = "0.1.0"
+description = "OTC Desk Backend: API/BFF for the OTC Desk Admin Portal and Client Portal."
+readme = "README.md"
+requires-python = ">=3.12,<4.0"
+authors = [{ name = "OTC Desk" }]
+dynamic = ["dependencies"]
+
+[tool.poetry]
+name = "otc-backend"
+version = "0.1.0"
+description = "OTC Desk Backend: API/BFF for the OTC Desk Admin Portal and Client Portal."
+authors = ["OTC Desk"]
+readme = "README.md"
+packages = [{ include = "app", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+fastapi = ">=0.115,<1.0"
+uvicorn = ">=0.30,<1.0"
+pydantic-settings = ">=2.0,<3.0"
+sqlalchemy = ">=2.0,<3.0"
+asyncpg = ">=0.29,<1.0"
+alembic = ">=1.13,<2.0"
+greenlet = ">=3.0,<4.0"
+pyjwt = ">=2.8,<3.0"
+httpx = ">=0.27,<1.0"
+idna = ">=3.7,<4.0"
+cryptography = ">=44.0,<48.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8.0,<9.0"
+pytest-asyncio = ">=0.24,<1.0"
+pytest-cov = ">=5.0,<7.0"
+ruff = ">=0.8,<1.0"
+mypy = ">=1.11,<2.0"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/app", "scripts"]
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+show_error_codes = true
+warn_redundant_casts = true
+warn_unused_configs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["asyncpg"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

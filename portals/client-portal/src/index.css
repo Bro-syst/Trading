@@ -1,0 +1,94 @@
+/* Color scheme based on the JetBrains PyCharm New UI themes: "Light" (Int UI Light) and "Dark" (Int UI Dark).
+   --surface = editor background, page background = tool window background. */
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  color: #000000;
+  background: #f7f8fa;
+  font-synthesis: none;
+  --surface: #ffffff;
+  --border: #dfe1e5;
+  --muted: #6c707e;
+  --primary: #3574f0;
+  --primary-hover: #315fbd;
+  --link: #315fbd;
+  --danger: #db3b4b;
+  --danger-text: #bc303e;
+  --selection: #d4e2ff;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .08);
+  --shadow-dialog: 0 18px 60px rgba(0, 0, 0, .2);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #dfe1e5;
+  background: #1e1f22;
+  --surface: #2b2d30;
+  --border: #43454a;
+  --muted: #868a91;
+  --primary: #3574f0;
+  --primary-hover: #366ace;
+  --link: #548af7;
+  --danger: #db5c5c;
+  --danger-text: #eb938d;
+  --selection: #2e436e;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  --shadow-dialog: 0 18px 60px rgba(0, 0, 0, .6);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: inherit; color: inherit; }
+button, input, select { font: inherit; }
+::selection { background: var(--selection); }
+button, a { min-height: 40px; }
+button { cursor: pointer; border: 0; border-radius: 10px; padding: .65rem 1rem; background: var(--primary); color: white; font-weight: 700; }
+button.secondary { background: transparent; color: inherit; border: 1px solid var(--border); }
+button.danger { background: var(--danger); }
+button:hover:not(:disabled) { background: var(--primary-hover); }
+button.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--border) 50%, transparent); }
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, black); }
+button:disabled { cursor: not-allowed; opacity: .55; }
+a { color: var(--link); display: inline-flex; align-items: center; }
+label { display: grid; gap: .4rem; margin: 1rem 0; font-weight: 650; }
+input, select { width: 100%; min-height: 44px; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px; }
+.brand { font-weight: 800; color: var(--link); letter-spacing: .02em; }
+.public-shell { min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; }
+.card { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); padding: 1.25rem; box-shadow: var(--shadow); }
+.public-card { width: min(100%, 440px); }
+.actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+[role="alert"] { color: var(--danger-text); font-weight: 650; }
+.app-layout { min-height: 100vh; display: grid; grid-template: "header header" auto "aside main" 1fr / 220px 1fr; }
+.app-header { grid-area: header; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+.app-layout aside { grid-area: aside; border-right: 1px solid var(--border); background: var(--surface); padding: 1rem; }
+.app-layout nav { display: grid; gap: .5rem; }
+.app-layout nav a, .app-layout nav button { justify-content: flex-start; text-decoration: none; padding: .7rem; border-radius: 10px; }
+.app-layout nav a.active { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.app-layout nav button { background: transparent; color: inherit; text-align: left; }
+.app-layout nav a:hover, .app-layout nav button:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.app-main { grid-area: main; padding: 1.25rem; }
+.settings-grid { width: min(100%, 900px); display: grid; gap: 1rem; }
+.settings-grid dl div, .setting-row { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.settings-grid dt { color: var(--muted); }
+.settings-grid dd { margin: 0; overflow-wrap: anywhere; }
+.session-list { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.session-list li { display: grid; gap: .35rem; border: 1px solid var(--border); border-radius: 12px; padding: .8rem; }
+.totp-setup code { display: block; overflow-wrap: anywhere; padding: .75rem; border-radius: 8px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 1rem; background: rgba(0, 0, 0, .5); }
+.dialog { width: min(100%, 430px); padding: 1.25rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-dialog); }
+
+@media (max-width: 700px) {
+  .app-layout { grid-template: "header" auto "aside" auto "main" 1fr / 1fr; }
+  .app-layout aside { border-right: 0; border-bottom: 1px solid var(--border); }
+  .app-layout nav { grid-template-columns: 1fr 1fr; }
+}
+.trading-page { width: min(100%, 1100px); }
+.trading-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .5rem 1rem; align-items: end; }
+.trading-filters label { margin: 0; }
+.trading-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.trading-list h2 { margin-top: 0; }
+.trading-details div { border-top: 1px solid var(--border); padding: .5rem 0; }
+.trading-details dt { color: var(--muted); }
+.trading-details dd { margin: .25rem 0; overflow-wrap: anywhere; }
+.trading-details pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
+.trading-text { white-space: pre-wrap; }

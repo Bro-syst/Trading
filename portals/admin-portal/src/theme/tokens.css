@@ -1,0 +1,50 @@
+/*
+ * Color scheme based on the JetBrains PyCharm New UI themes:
+ * "Light" (Int UI Light) and "Dark" (Int UI Dark).
+ *
+ * Mapping to IDE surfaces:
+ *   --app-bg         main window / tool window background
+ *   --surface        editor background (cards, inputs, dialogs)
+ *   --surface-muted  hovered list row / secondary panel
+ *   --border         component borders and separators
+ *   --primary        default (blue) button, focus, accents
+ *   --link           links and accent text (readable contrast on surfaces)
+ *
+ * Status palettes (success / danger / warning / neutral / info) are defined in
+ * tailwind.config.cjs from the same IDE palette.
+ */
+:root {
+  color-scheme: light;
+  --app-bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-muted: #ebecf0;
+  --border: #dfe1e5;
+  --text: #000000;
+  --text-muted: #6c707e;
+  --primary: #3574f0;
+  --primary-hover: #315fbd;
+  --link: #315fbd;
+  --link-hover: #2e55a3;
+  --selection: #d4e2ff;
+  --ring: rgba(53, 116, 240, 0.45);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --shadow-soft: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --app-bg: #1e1f22;
+  --surface: #2b2d30;
+  --surface-muted: #393b40;
+  --border: #43454a;
+  --text: #dfe1e5;
+  --text-muted: #868a91;
+  --primary: #3574f0;
+  --primary-hover: #366ace;
+  --link: #548af7;
+  --link-hover: #6b9bfa;
+  --selection: #2e436e;
+  --ring: rgba(53, 116, 240, 0.6);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 1px 4px rgba(0, 0, 0, 0.35);
+}

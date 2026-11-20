@@ -1,0 +1,85 @@
+name: otc
+
+x-backend-runtime: &backend-runtime
+  image: ${OTC_BACKEND_IMAGE_REPOSITORY:?Set the Backend registry repository}@sha256:${OTC_BACKEND_IMAGE_SHA256:?Set the Backend 64-hex sha256 digest}
+  env_file:
+    - ${OTC_ENV_FILE:?Set an absolute path to the protected production env file}
+  user: "10001:10001"
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,uid=10001,gid=10001,mode=1770,size=64m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  init: true
+  networks:
+    - portal-backplane
+
+x-static-runtime: &static-runtime
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,uid=101,gid=101,mode=1770,size=64m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  init: true
+  restart: unless-stopped
+  networks:
+    - portal-backplane
+
+services:
+  migrate:
+    <<: *backend-runtime
+    profiles: [operations]
+    restart: "no"
+    environment:
+      OTC_MIGRATION_ENVIRONMENT: prod
+    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+    healthcheck:
+      disable: true
+
+  api:
+    <<: *backend-runtime
+    restart: unless-stopped
+    command: ["uvicorn", "--app-dir", "src", "app.main:app", "--host", "0.0.0.0", "--port", "8011", "--no-access-log"]
+    expose:
+      - "8011"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8011/api/v1/health/readiness', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  password-worker:
+    <<: *backend-runtime
+    restart: unless-stopped
+    command: ["python", "scripts/password_delivery_worker.py", "run", "--env", "prod"]
+    healthcheck:
+      disable: true
+
+  admin-portal:
+    <<: *static-runtime
+    image: ${OTC_ADMIN_IMAGE_REPOSITORY:?Set the Admin registry repository}@sha256:${OTC_ADMIN_IMAGE_SHA256:?Set the Admin 64-hex sha256 digest}
+    user: "101:101"
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${OTC_ADMIN_BIND_ADDRESS:-127.0.0.1}:${OTC_ADMIN_PORT:-8080}:8080"
+
+  client-portal:
+    <<: *static-runtime
+    image: ${OTC_CLIENT_IMAGE_REPOSITORY:?Set the Client registry repository}@sha256:${OTC_CLIENT_IMAGE_SHA256:?Set the Client 64-hex sha256 digest}
+    user: "101:101"
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${OTC_CLIENT_BIND_ADDRESS:-127.0.0.1}:${OTC_CLIENT_PORT:-8081}:8080"
+
+networks:
+  portal-backplane:
+    driver: bridge

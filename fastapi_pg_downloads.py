@@ -1,21 +1,19 @@
 """Private and public PostgreSQL document download routes."""
-from fastapi import APIRouter, Request
+from fastapi import Request
 from sqlalchemy.exc import SQLAlchemyError
 
 import platform_pg_documents
+from fastapi_trading_routes import TradingRoutes
 from platform_pg_migrate import SchemaError, check_schema
-import web_http
 
 
-def pg_downloads(port, pg_sessions, pg_source_root, *, session, response, document_response):
-    router = APIRouter()
+def pg_downloads(port, pg_sessions, pg_source_root, *, session, response, document_response, client_access=None):
+    routes = TradingRoutes(port, session, response, client_access)
 
-    @router.get('/api/documents/{rest:path}')
-    async def download_pg_private(rest: str, request: Request):
-        if not web_http.local_host_matches(request.headers.get('host'), port):
-            return response(403, {'error': 'Недопустимый адрес'})
-        if not session(request)[0]:
-            return response(401, {'error': 'Требуется вход'})
+    async def download_pg_private(request: Request, action):
+        if denied := routes.origin_error(request, flexible_host=True) or routes.session_error(request):
+            return denied
+        rest = request.path_params['rest']
         try:
             async with pg_sessions() as db:
                 await check_schema(db)
@@ -28,7 +26,6 @@ def pg_downloads(port, pg_sessions, pg_source_root, *, session, response, docume
             return response(500, {'error': 'Внутренняя ошибка API'})
         return document_response(name, data, public=False)
 
-    @router.get('/public/documents/{rest:path}')
     async def download_pg_public(rest: str):
         try:
             async with pg_sessions() as db:
@@ -38,4 +35,7 @@ def pg_downloads(port, pg_sessions, pg_source_root, *, session, response, docume
             return response(404, {'error': 'Документ недоступен'})
         return document_response(name, data, public=True)
 
-    return router
+    routes.add('GET', '/documents/{rest:path}', download_pg_private)
+    if not routes.client:
+        routes.router.add_api_route('/public/documents/{rest:path}', download_pg_public, methods=['GET'])
+    return routes.router
