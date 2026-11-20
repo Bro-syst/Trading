@@ -193,3 +193,18 @@ describe('client request metadata interceptor', () => {
     }
   })
 })
+
+test.each(['network', 'server'] as const)('preserves %s failure from protected request after successful refresh', async (failure) => {
+  let unauthorizedEvents = 0; const stop = subscribeUnauthorized(() => { unauthorizedEvents++ }); let calls = 0
+  const client = axios.create({ adapter: async (config) => {
+    if (String(config.url).endsWith('/auth/refresh')) return response(config)
+    calls++
+    if (calls === 1) return rejected401(config)
+    if (failure === 'network') throw new AxiosError('network', 'ERR_NETWORK', config)
+    const c = { ...config, headers: AxiosHeaders.from(config.headers) }
+    throw new AxiosError('server', 'ERR_BAD_RESPONSE', c, null, { data: {}, status: 500, statusText: 'Server error', headers: {}, config: c })
+  } })
+  setupAuthInterceptor(client); setupErrorInterceptor(client)
+  await expect(client.post('/api/client/v1/trading/offers/create', { operation_id: 'stable-operation' })).rejects.toMatchObject(failure === 'network' ? { kind: 'network' } : { kind: 'server', status: 500 })
+  expect(calls).toBe(2); expect(unauthorizedEvents).toBe(0); stop()
+})

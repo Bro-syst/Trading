@@ -19,6 +19,7 @@ export function LoginPage() {
   const location = useLocation()
   const [email, setEmail] = useState(preferences.getLastLoginEmail())
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [code, setCode] = useState('')
   const [challenge, setChallenge] = useState<TotpChallenge | null>(null)
   const [error, setError] = useState('')
@@ -41,12 +42,14 @@ export function LoginPage() {
     try {
       const result = await login(email, password)
       setPassword('')
+      setShowPassword(false)
       if (result.kind === 'totp_required') {
         setChallenge(result)
         setCode('')
       } else navigate(destination, { replace: true })
     } catch (cause) {
       setPassword('')
+      setShowPassword(false)
       setError(safeErrorMessage(cause, 'login', t))
     } finally {
       setSubmitting(false)
@@ -96,7 +99,13 @@ export function LoginPage() {
     <PublicShell title={t('auth_sign_in')}>
       <form onSubmit={(event) => { void submitCredentials(event) }}>
         <label>{t('auth_email')}<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        <label>{t('auth_password')}<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+        <label htmlFor="login-password">{t('auth_password')}</label>
+        <div className="login-password-field">
+          <input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <button type="button" className="login-password-toggle" aria-label={t(showPassword ? 'auth_hide_password' : 'auth_show_password')} title={t(showPassword ? 'auth_hide_password' : 'auth_show_password')} aria-pressed={showPassword} disabled={submitting} onClick={() => setShowPassword((shown) => !shown)}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{!showPassword && <path d="M4 4l16 16" />}</svg>
+          </button>
+        </div>
         {error && <p role="alert">{error}</p>}
         <button type="submit" disabled={submitting}>{submitting ? t('auth_signing_in') : t('auth_sign_in')}</button>
       </form>

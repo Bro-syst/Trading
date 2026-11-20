@@ -1141,6 +1141,16 @@ def validate_card_company(c):
     return c
 
 
+def validate_calculated_card_price(item, changes):
+    """Validate the final price only when a source price or markup was edited."""
+    if not {'source_rate', 'markup'}.intersection(changes):
+        return
+    rate = item['terms'].get('rate')
+    markup = item.get('markup')
+    if rate is not None and markup is not None and item.get('pricing_source') is not None:
+        t.pricing_markup({'markup': markup}, ({'rate': rate},))
+
+
 def save_card(db,root,term_id,p):
     """Save changed card sections in the caller's single write transaction."""
     t.require(db.in_transaction,'Сохранение карточки требует транзакцию записи')
@@ -1200,6 +1210,7 @@ def save_card(db,root,term_id,p):
     if 'review' in changes:
         set_operator_review(db,root,term_id,{'date':date,'version':item['version'],'revision':item['operator_review']['revision'],'accepted':changes['review']})
         item=next(x for x in search(db,root,{'date':date})['items'] if x['term_id']==term_id)
+    validate_calculated_card_price(item, changes)
     return {'item':item}
 
 def client_vat_projection(text, origin, header):

@@ -89,11 +89,11 @@ export function setupAuthInterceptor(client: AxiosInstance) {
       config._retry = true
       try {
         await refresh()
-        return client(config)
       } catch {
         emitUnauthorized()
         return Promise.reject(error)
       }
+      return client(config)
     }
     if (status === 401 && url !== REFRESH && !isPublicAuthOperation(url)) emitUnauthorized()
     return Promise.reject(error)

@@ -1,14 +1,25 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
+import { useAuth } from '@/core/auth/useAuth'
+import { CardDetails } from './CardDetails'
+import { OfferCard } from './OfferCard'
+import { cardSchema } from './tradingSchema'
+import { CreateOffer } from './CreateOffer'
+import { Lifecycle } from './Lifecycle'
+import { RecipientQueue } from './RecipientQueue'
+import { RegistryReview } from './RegistryReview'
+import { SourcePreview } from './TransferPreparation'
+import { TransferHistory } from './TransferHistory'
+import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
+import { createStorageKeys } from './createStorage'
 import { decodeApiResponse } from '@/core/api/errors'
 
-const cardSchema = z.object({ term_id: z.number(), company: z.string(), inn: z.string().nullable(), source_chat: z.string(), date: z.string(), offer_type: z.string(), terms: z.record(z.unknown()), client_fields: z.record(z.unknown()), unknown: z.array(z.string()), match: z.string() }).passthrough()
 const searchSchema = z.object({ results: z.array(cardSchema), coverage_warning: z.string() })
 const sourcesSchema = z.object({ sources: z.array(z.object({ id: z.number(), name: z.string(), count: z.number() })) })
 type Card = z.infer<typeof cardSchema>
-type Filters = { date: string; q: string; source_chat_id: string; offer_type: string; category: string; color: string }
+type Filters = { date: string; q: string; source_chat_id: string; offer_type: string; category: string; color: string; group: string; vat_condition: string; max_duration: string; min_rate: string; max_rate: string; rate_type: string; rate_basis: string }
 function localDate() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 async function search(filters: Filters, signal: AbortSignal) {
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''))
@@ -19,55 +30,108 @@ async function sources(date: string, signal: AbortSignal) {
   const response = await apiClient.get('/api/client/v1/trading/sources', { params: { date }, signal })
   return decodeApiResponse(response, (data) => sourcesSchema.parse(data).sources)
 }
-function display(value: unknown): string {
-  if (value === null || value === undefined || value === '') return 'Не указано'
-  if (typeof value === 'object') return 'Не указано'
-  return String(value)
+async function catalog(path: string, key: 'groups' | 'values', signal: AbortSignal) {
+  const response = await apiClient.get(`/api/client/v1/trading/${path}`, { signal })
+  return decodeApiResponse(response, (data) => z.object({ [key]: z.array(z.string()) }).parse(data)[key])
 }
+const cleanCardDraft = z.object({ fields: z.object({ subject: z.string().optional(), final_rate: z.string().optional(), delivery: z.string().optional(), bik: z.string().optional(), account: z.string().optional() }).strict(), invoice: z.object({}).strict().optional(), base: z.object({ version: z.string().min(1), public_revision: z.number().int().nullable(), comment_revision: z.number().int().nullable(), review_revision: z.number().int().nullable() }).strict(), blocked: z.literal(false), damaged: z.literal(false).optional() }).strict()
+const publicDraft = z.object({ text: z.string(), version: z.string().min(1), revision: z.number().int().positive().nullable(), blocked: z.literal(false) }).strict()
 const filterUnknown = new Set(['group', 'category', 'color', 'duration', 'rate', 'rate_comparability', 'vat_condition'])
-const unknownLabels: Record<string, string> = { category: 'назначение не указано', group: 'группа не определена', color: 'светофор не подтверждён', duration: 'срок не установлен', rate: 'ставка не указана', rate_comparability: 'ставка не сопоставима', vat_condition: 'условие НДС не установлено или противоречиво', invoice_review: 'счёт требует проверки', invoice_document_review: 'файл или данные счёта требуют проверки', possible_invoice_match_review: 'возможное совпадение счёта требует проверки', markup_not_agreed: 'наценка не согласована', rate_unit_unknown: 'единица ставки не указана', duration_unit_unknown: 'единица срока не указана', duration_range_review: 'диапазон срока требует проверки', duration_day_type_review: 'тип дней требует проверки', unsupported_structured_condition: 'сложные условия требуют проверки', color_provenance_review: 'светофор требует подтверждения', company_vat_conflict: 'расхождение в НДС компании', source_missing_or_changed: 'исходное сообщение отсутствует или изменено', identity_review: 'ИНН или идентичность не подтверждены', terms_review: 'условия требуют проверки', rate_unknown: 'ставка не указана', multiple_sources_review: 'несколько источников требуют сравнения', possible_identity_conflict_review: 'возможен конфликт идентичности', message_versions_review: 'есть версии исходного сообщения', invalid_field_provenance_review: 'происхождение поля не подтверждено', inn_unverified: 'ИНН не подтверждён', unrendered_fields_review: 'необходимо проверить условия', reclassified_invoice_document_review: 'файл счёта требует проверки' }
-function object(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {} }
-function CardDetails({ card }: { card: Card }) {
-  const invoice = object(card.invoice); const publicText = object(card.public_text); const vat = object(card.vat_condition); const companyVat = object(card.company_vat)
-  const field = (name: string, fallback: unknown) => Object.prototype.hasOwnProperty.call(card.client_fields, name) ? card.client_fields[name] : fallback
-  const finalRate = field('final_rate', card.final_rate)
-  return <details><summary>Просмотреть карточку</summary><dl className="trading-details">
-    <div><dt>ИНН</dt><dd>{display(card.inn)}</dd></div>
-    <div><dt>Источник</dt><dd>{card.source_chat}</dd></div>
-    <div><dt>Дата</dt><dd>{card.date}</dd></div>
-    <div><dt>Тип</dt><dd>{card.offer_type === 'invoice' ? 'Оплата счёта' : 'Компания'}</dd></div>
-    <div><dt>Назначение для клиента</dt><dd>{display(field('subject', card.terms.purpose ?? card.terms.purposes ?? card.terms.assignment ?? card.terms.category ?? invoice.subject))}</dd></div>
-    <div><dt>Исходная ставка</dt><dd>{display(card.terms.rate)} {display(card.terms.rate_unit)}</dd></div>
-    <div><dt>Цена для клиента</dt><dd>{display(finalRate)}</dd></div>
-    <div><dt>Наценка, п.п.</dt><dd>{display(card.markup)}</dd></div>
-    <div><dt>Выдача</dt><dd>{display(field('delivery', card.terms.delivery ?? card.terms.delivery_time ?? card.terms.duration_text ?? card.terms.duration ?? card.terms.term))}</dd></div>
-    <div><dt>НДС предложения</dt><dd>{vat.status === 'conflict' ? 'Есть расхождение' : display(vat.value)}</dd></div>
-    <div><dt>НДС компании</dt><dd>{companyVat.conflict === true ? 'Есть расхождение' : display(companyVat.value)}</dd></div>
-    {card.offer_type === 'invoice' && <><div><dt>Номер счёта</dt><dd>{display(invoice.number)}</dd></div><div><dt>Сумма счёта</dt><dd>{display(invoice.amount)} · валюта: {display(invoice.currency)}</dd></div><div><dt>Расхождения счёта</dt><dd>{Array.isArray(invoice.discrepancies) && invoice.discrepancies.length ? invoice.discrepancies.map((x) => display(x)).join('; ') : 'Не указаны'}</dd></div></>}
-    {publicText.stale === true && <div><dt>Текст для клиента</dt><dd>Сохранённый текст может устареть; проверьте его перед использованием.</dd></div>}
-    {typeof publicText.preview === 'string' && <div><dt>Текст для клиента</dt><dd className="trading-text">{publicText.preview}</dd></div>}
-  </dl></details>
-}
 export function TradingPage() {
-  const [draft, setDraft] = useState<Filters>(() => ({ date: localDate(), q: '', source_chat_id: '', offer_type: '', category: '', color: '' }))
+  const { user } = useAuth()
+  const pendingOperation = user && sessionStorage.getItem(createStorageKeys(user.clientAccountId, user.userId).pending)
+  const [lifecycleCard, setLifecycleCard] = useState<{ owner: string; card: Card } | null>(null)
+  const [sourceSelection, setSourceSelection] = useState<{ owner: string; date: string; cards: Card[]; sequence: number } | null>(null)
+  const [queueOpen, setQueueOpen] = useState(false)
+  const [view, setView] = useState<'source' | 'queue' | 'review' | 'history'>('source')
+  const [queueMessage, setQueueMessage] = useState('')
+  const [lifecycleRevision, setLifecycleRevision] = useState(0)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [, updateCreated] = useState(0)
+  const [, lifecycleUpdate] = useState(0)
+  const [savedEdit, setSavedEdit] = useState<{ owner: string; card: Card } | null>(null)
+  const currentOwner = user ? createStorageKeys(user.clientAccountId, user.userId).draft : ''
+  const lifecycleKey = user ? `trading-lifecycle-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
+  const lifecyclePending = !!lifecycleKey && !!sessionStorage.getItem(lifecycleKey)
+  useEffect(() => { const update = (event: Event) => { if ((event as CustomEvent).detail === lifecycleKey) lifecycleUpdate((value) => value + 1) }; window.addEventListener('trading-lifecycle-state', update); return () => window.removeEventListener('trading-lifecycle-state', update) }, [lifecycleKey])
+  const resultKey = user ? createStorageKeys(user.clientAccountId, user.userId).result : null
+  let created: Card | null = null
+  if (resultKey) { try { const raw = sessionStorage.getItem(resultKey); const parsed = raw ? cardSchema.safeParse(JSON.parse(raw)) : null; created = parsed?.success ? parsed.data : null } catch { created = null } }
+  const attachmentKey = user ? createStorageKeys(user.clientAccountId, user.userId).attachmentResultPrefix : null
+  let hasAttachments = false
+  let attachmentFiles: { name: string; size: number }[] | null = null
+  if (created && attachmentKey) { const raw = sessionStorage.getItem(attachmentKey + created.term_id); if (raw) { hasAttachments = true; try { const parsed = z.object({ termId: z.literal(created.term_id), files: z.array(z.object({ name: z.string(), size: z.number().int().positive() })).min(1) }).safeParse(JSON.parse(raw)); if (parsed.success) attachmentFiles = parsed.data.files } catch { /* damaged evidence stays visible and requires manual review */ } } }
+  const attachmentOwner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
+  const createdUploadKey = created && user ? `trading-upload-v1:${attachmentOwner}:${created.date}:${created.term_id}` : ''
+  const attachmentBusy = !!createdUploadKey && (!!sessionStorage.getItem(createdUploadKey) || !!sessionStorage.getItem(`${createdUploadKey}:share`) || hasAnyDocumentWork(attachmentOwner))
+  useEffect(() => { const changed = (event: Event) => { const detail = (event as CustomEvent).detail; if (createdUploadKey && (detail === createdUploadKey || detail === `${createdUploadKey}:share`)) updateCreated((value) => value + 1) }; window.addEventListener('trading-upload-state-changed', changed); return () => window.removeEventListener('trading-upload-state-changed', changed) }, [createdUploadKey])
+  useEffect(() => { const completed = (event: Event) => { if ((event as CustomEvent).detail === resultKey) { updateCreated((value) => value + 1); setCreating(false); setSearchRevision((revision) => revision + 1) } }; window.addEventListener('trading-create-completed', completed); return () => window.removeEventListener('trading-create-completed', completed) }, [resultKey])
+  const [draft, setDraft] = useState<Filters>(() => ({ date: localDate(), q: '', source_chat_id: '', offer_type: '', category: '', color: '', group: '', vat_condition: '', max_duration: '', min_rate: '', max_rate: '', rate_type: '', rate_basis: '' }))
+  useEffect(() => { setLifecycleCard(null) }, [draft.date, currentOwner])
   const [filters, setFilters] = useState(draft)
+  const [validation, setValidation] = useState('')
+  const [searchRevision, setSearchRevision] = useState(0)
+  const groups = useQuery({ queryKey: ['trading-groups'], queryFn: ({ signal }) => catalog('product-groups', 'groups', signal) })
+  const vatOptions = useQuery({ queryKey: ['trading-vat'], queryFn: ({ signal }) => catalog('vat-options', 'values', signal) })
   const sourceQuery = useQuery({ queryKey: ['trading-sources', draft.date], queryFn: ({ signal }) => sources(draft.date, signal), enabled: !!draft.date })
-  const results = useQuery({ queryKey: ['trading-search', filters], queryFn: ({ signal }) => search(filters, signal), enabled: !!filters.date })
-  const change = (key: keyof Filters, value: string) => setDraft((old) => ({ ...old, [key]: value, ...(key === 'date' ? { source_chat_id: '' } : {}) }))
-  const submit = (event: FormEvent) => { event.preventDefault(); setFilters({ ...draft }) }
+  const results = useQuery({ queryKey: ['trading-search', filters, searchRevision], refetchOnMount: 'always', queryFn: ({ signal }) => search(filters, signal), enabled: !!filters.date })
+  const invalidateHandoff = () => { const owner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''; if (hasAnyDocumentWork(owner)) { setQueueMessage('Завершите работу с выбранными файлами перед изменением выбора.'); return false } if (!sourceSelection) return true; setSourceSelection(null); setQueueMessage('Выбор для получателя сброшен; проверьте предложения заново.'); return true }
+  const [searchHeld, setSearchHeld] = useState(false)
+  const [, updateFileWork] = useState(0)
+  useEffect(() => { const listener = () => updateFileWork((value) => value + 1); window.addEventListener('trading-upload-state-changed', listener); return () => window.removeEventListener('trading-upload-state-changed', listener) }, [])
+  const fileWork = hasAnyDocumentWork(attachmentOwner)
+  const searchScope = JSON.stringify([currentOwner, filters])
+  const previousResults = useRef<{ scope: string; data: typeof results.data }>({ scope: '', data: undefined })
+  if (previousResults.current.scope !== searchScope) previousResults.current = { scope: searchScope, data: results.data }
+  else if (!fileWork && !searchHeld && results.data) previousResults.current.data = results.data
+  const shownResults = fileWork || searchHeld || results.isFetching || results.isError ? previousResults.current.data : results.data
+  const deferredResults = fileWork && (results.isError || (!!results.data && results.data !== previousResults.current.data))
+  useEffect(() => { if (deferredResults) setSearchHeld(true) }, [deferredResults])
+  const refreshResults = () => { if (hasAnyDocumentWork(attachmentOwner)) { setQueueMessage('Завершите работу с выбранными файлами перед обновлением предложений.'); return } const prefixes = ['trading-card-draft-v1:', 'trading-public-text-v1:', 'trading-upload-v1:'].map((prefix) => `${prefix}${attachmentOwner}:${filters.date}:`); if (Object.keys(sessionStorage).some((key) => { const index = prefixes.findIndex((prefix) => key.startsWith(prefix)); if (index < 0) return false; if (index === 2) return true; try { const value = JSON.parse(sessionStorage.getItem(key) ?? 'null'); if (index === 0) { const parsed = cleanCardDraft.safeParse(value); if (!parsed.success) return true; const fields = Object.entries(parsed.data.fields); if (!fields.length) return false; const term = Number(key.slice(prefixes[0].length)); const card = shownResults?.results.find((item) => item.term_id === term); if (!card || card.version !== parsed.data.base.version) return true; const terms = card.terms; const invoice = card.invoice && typeof card.invoice === 'object' ? card.invoice as Record<string, unknown> : {}; return fields.some(([name, value]) => { if (Object.prototype.hasOwnProperty.call(card.client_fields, name)) return String(card.client_fields[name] ?? '') !== value; const fallback = name === 'subject' ? terms.purpose ?? terms.purposes ?? terms.assignment ?? terms.category ?? invoice.subject : name === 'final_rate' ? card.final_rate ?? terms.recipient_rate ?? terms.final_rate ?? terms.price : name === 'delivery' ? terms.delivery ?? terms.delivery_time ?? terms.duration_text ?? terms.duration ?? terms.term : ''; return (typeof fallback === 'string' || typeof fallback === 'number' ? String(fallback) : '') !== value }) } const parsed = publicDraft.safeParse(value); const term = Number(key.slice(prefixes[1].length)); const card = shownResults?.results.find((item) => item.term_id === term); const text = card?.public_text; return !parsed.success || !card || !text || typeof text !== 'object' || !('text' in text) || !('revision' in text) || parsed.data.text !== text.text || parsed.data.version !== card.version || parsed.data.revision !== text.revision } catch { return true } })) { setQueueMessage('Сохраните или завершите работу с черновиками карточек перед обновлением предложений.'); return } if (!draft.date) { setValidation('Укажите дату.'); return } if ((draft.min_rate.trim() || draft.max_rate.trim()) && (!draft.rate_type.trim() || !draft.rate_basis.trim())) { setValidation('Для числового фильтра ставки укажите тип и основание ставки.'); return } setValidation(''); setSearchHeld(false); setQueueMessage(''); setSourceSelection(null); setFilters(Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters); setSearchRevision((revision) => revision + 1); void sourceQuery.refetch() }
+  const change = (key: keyof Filters, value: string) => { if (!invalidateHandoff()) return; setDraft((old) => ({ ...old, [key]: value, ...(key === 'date' ? { source_chat_id: '' } : {}) })) }
+  const submit = (event: FormEvent) => { event.preventDefault(); if (!invalidateHandoff()) return; if ((draft.min_rate.trim() || draft.max_rate.trim()) && (!draft.rate_type.trim() || !draft.rate_basis.trim())) { setValidation('Для числового фильтра ставки укажите тип и основание ставки.'); return } setValidation(''); setSearchRevision((revision) => revision + 1); setFilters(Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters) }
+  const reset = () => { if (!invalidateHandoff()) return; const clean = { ...draft, q: '', source_chat_id: '', offer_type: '', category: '', color: '', group: '', vat_condition: '', max_duration: '', min_rate: '', max_rate: '', rate_type: '', rate_basis: '' }; setDraft(clean); setFilters(clean); setSearchRevision((revision) => revision + 1); setValidation('') }
   return <section className="trading-page"><h1>Предложения</h1><p>Предложения за выбранную дату. Готовность к передаче проверяется отдельно.</p>
+    <nav className="trading-workspace-nav" aria-label="Разделы торговли">{([['source', 'Предложения по источникам'], ['queue', 'Чаты и очередь'], ['review', 'Вопросы проверки'], ['history', 'История передач']] as const).map(([target, label]) => <button key={target} type="button" aria-current={view === target ? 'page' : undefined} onClick={() => { const owner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''; if (target !== view && hasAnyDocumentWork(owner)) { setQueueMessage('Завершите работу с выбранными файлами перед сменой раздела.'); return } setQueueMessage(''); if (target === 'queue') setQueueOpen(true); if (target === 'review') setReviewOpen(true); if (target === 'history') setHistoryOpen(true); setView(target) }}>{label}</button>)}</nav>
+    {queueMessage && <p role="status">{queueMessage}</p>}
+    <div hidden={view !== 'queue'}>{queueOpen && <RecipientQueue key={sourceSelection?.owner === currentOwner ? sourceSelection.sequence : 0} sourceSelection={sourceSelection?.owner === currentOwner ? sourceSelection : null} lifecycleRevision={lifecycleRevision} initialDate={sourceSelection?.owner === currentOwner ? sourceSelection.date : draft.date} onWithdraw={(card) => { setLifecycleCard({ owner: currentOwner, card }); setView('source') }} lifecyclePending={lifecyclePending} />}</div>
+    <div hidden={view !== 'review'}>{reviewOpen && currentOwner && <RegistryReview key={currentOwner} owner={currentOwner} />}</div>
+    <div hidden={view !== 'history'}>{historyOpen && currentOwner && <TransferHistory owner={currentOwner} autoOpen active={view === 'history'} />}</div>
+    <div hidden={view !== 'source'}>
+    <div className="trading-source-actions"><Lifecycle date={draft.date} selected={lifecycleCard?.owner === currentOwner ? lifecycleCard.card : null} onClear={() => setLifecycleCard(null)} onUpdated={() => { setSearchRevision((revision) => revision + 1); setLifecycleRevision((revision) => revision + 1) }} />
+    {!creating && pendingOperation && <p role="status">Есть незавершённая попытка создания предложения. Откройте форму, чтобы повторить её с прежними данными.</p>}
+    {!creating && <button type="button" aria-label="Новое предложение" title="Создать предложение" disabled={hasAttachments} onClick={() => setCreating(true)}>＋ Добавить предложение</button>}<button type="button" className="secondary" onClick={refreshResults}>Обновить предложения</button><button type="button" className="secondary" onClick={() => { if (hasAnyDocumentWork(attachmentOwner)) { setQueueMessage('Завершите работу с выбранными файлами перед сменой раздела.'); return } setQueueMessage(''); setQueueOpen(true); setView('queue') }}>К чатам →</button></div>
+    {creating && <CreateOffer date={draft.date} onClose={() => setCreating(false)} onCreated={(date, item) => { void item; updateCreated((value) => value + 1); const clean = { ...draft, date, q: '', source_chat_id: '', offer_type: '', category: '', color: '', group: '', vat_condition: '', max_duration: '', min_rate: '', max_rate: '', rate_type: '', rate_basis: '' }; setDraft(clean); setFilters(clean); setSearchRevision((revision) => revision + 1); setCreating(false) }} />}
+    {savedEdit?.owner === currentOwner && <div role="status">Поля сохранены: {savedEdit.card.company}. Проверьте текст для клиента после изменения полей. <button type="button" className="secondary" onClick={() => setSavedEdit(null)}>Закрыть уведомление</button></div>}
+    {created && <section className="card"><h2>Предложение создано: {created.company}</h2><CardDetails card={created} />{hasAttachments && <><p>При создании были выбраны файлы. Сверьте документы; после перезагрузки файлы нужно выбрать заново.</p>{attachmentFiles ? <ul>{attachmentFiles.map((file, index) => <li key={index}>{file.name} · {file.size} байт</li>)}</ul> : <p role="alert">Сведения о выбранных файлах повреждены. Проверьте документы вручную.</p>}<DocumentUpload card={created} onUpdated={() => updateCreated((value) => value + 1)} /><button type="button" disabled={attachmentBusy} onClick={() => { if (attachmentKey) sessionStorage.removeItem(attachmentKey + created.term_id); updateCreated((value) => value + 1) }}>Сверил выбранные файлы и продолжить</button></>}<button type="button" className="secondary" disabled={hasAttachments} onClick={() => { if (resultKey) sessionStorage.removeItem(resultKey); updateCreated((value) => value + 1) }}>Закрыть результат</button></section>}
     <form className="card trading-filters" onSubmit={submit}>
       <label>Дата<input type="date" required value={draft.date} onChange={(e) => change('date', e.target.value)} /></label>
       <label>Поиск<input type="search" value={draft.q} onChange={(e) => change('q', e.target.value)} placeholder="Компания или ИНН" /></label>
       <label>Источник<select value={draft.source_chat_id} onChange={(e) => change('source_chat_id', e.target.value)} disabled={sourceQuery.isPending || sourceQuery.isError}><option value="">Все источники</option>{sourceQuery.data?.map((source) => <option key={source.id} value={source.id}>{source.name} · {source.count}</option>)}</select></label>
       {sourceQuery.isError && <p role="alert">Не удалось загрузить источники. <button type="button" className="secondary" onClick={() => { void sourceQuery.refetch() }}>Повторить</button></p>}
       <label>Тип предложения<select value={draft.offer_type} onChange={(e) => change('offer_type', e.target.value)}><option value="">Все</option><option value="company">Компании</option><option value="invoice">Оплата счёта</option></select></label>
+      <details className="trading-extra-filters"><summary>Дополнительные фильтры</summary><div className="trading-extra-grid">
       <label>Назначение<input value={draft.category} onChange={(e) => change('category', e.target.value)} /></label>
       <label>Светофор<select value={draft.color} onChange={(e) => change('color', e.target.value)}><option value="">Любой</option><option value="green">Зелёный</option><option value="yellow">Жёлтый</option></select></label>
-      <button type="submit">Найти</button>
+      <label>Товарная группа<select value={draft.group} onChange={(e) => change('group', e.target.value)} disabled={groups.isPending || groups.isError}><option value="">Все группы</option>{groups.data?.map((value) => <option key={value}>{value}</option>)}</select></label>
+      {groups.isError && <p role="alert">Не удалось загрузить товарные группы. <button type="button" className="secondary" onClick={() => { void groups.refetch() }}>Повторить группы</button></p>}
+      <label>Условия НДС предложения<select value={draft.vat_condition} onChange={(e) => change('vat_condition', e.target.value)} disabled={vatOptions.isPending || vatOptions.isError}><option value="">Все условия</option>{vatOptions.data?.map((value) => <option key={value}>{value}</option>)}</select></label>
+      {vatOptions.isError && <p role="alert">Не удалось загрузить условия НДС. <button type="button" className="secondary" onClick={() => { void vatOptions.refetch() }}>Повторить НДС</button></p>}
+      <label>Срок не более, календарных дней<input type="number" min="0" step="any" value={draft.max_duration} onChange={(e) => change('max_duration', e.target.value)} /></label>
+      <label>Исходная ставка не менее, %<input type="number" min="0" step="any" value={draft.min_rate} onChange={(e) => change('min_rate', e.target.value)} /></label>
+      <label>Исходная ставка не более, %<input type="number" min="0" step="any" value={draft.max_rate} onChange={(e) => change('max_rate', e.target.value)} /></label>
+      <label>Тип ставки<input value={draft.rate_type} onChange={(e) => change('rate_type', e.target.value)} /></label>
+      <label>Основание ставки<input value={draft.rate_basis} onChange={(e) => change('rate_basis', e.target.value)} /></label>
+      <p>Совпадение группы не подтверждает конкретное назначение. Неполные и несопоставимые условия показываются как возможные совпадения.</p>
+      </div></details>
+      <button type="submit">Найти</button><button type="button" className="secondary" onClick={reset}>Сбросить фильтры</button>
     </form>
-    {results.isFetching && <p role="status">Загружаем предложения…</p>}
-    {results.isError && <p role="alert">Не удалось загрузить предложения. <button type="button" className="secondary" onClick={() => { void results.refetch() }}>Повторить</button></p>}
-    {!results.isFetching && !results.isError && results.data && <><p>{results.data.coverage_warning}</p><p>Параметры поиска: дата {filters.date}; запрос {filters.q || 'все'}; источник {filters.source_chat_id ? (draft.date === filters.date ? (sourceQuery.data?.find((source) => String(source.id) === filters.source_chat_id)?.name ?? filters.source_chat_id) : filters.source_chat_id) : 'все'}; тип {filters.offer_type === 'company' ? 'компании' : filters.offer_type === 'invoice' ? 'оплата счёта' : 'все'}; назначение {filters.category || 'любое'}; светофор {filters.color === 'green' ? 'зелёный' : filters.color === 'yellow' ? 'жёлтый' : 'любой'}.</p>{results.data.results.length === 0 ? <p>Ничего не найдено за выбранную дату.</p> : <>{[['Предложения', (card: Card) => card.unknown.length === 0 && card.match === 'full'], ['Предложения с вопросами на проверке', (card: Card) => card.unknown.length > 0 && !card.unknown.some((x) => filterUnknown.has(x))], ['Соответствие фильтрам не установлено', (card: Card) => card.unknown.some((x) => filterUnknown.has(x)) || (card.match === 'possible' && card.unknown.length === 0)]].map(([title, predicate]) => { const cards = results.data!.results.filter(predicate as (card: Card) => boolean); return cards.length > 0 && <section key={title as string}><h2>{title as string} · {cards.length}</h2><ul className="trading-list">{cards.map((card) => <li className="card" key={card.term_id}><h3>{card.company}</h3><p>{card.source_chat} · {card.offer_type === 'invoice' ? 'Оплата счёта' : 'Компания'}</p>{card.unknown.length > 0 && <p>Требует проверки: {card.unknown.map((x) => unknownLabels[x] ?? 'требуется дополнительная проверка').join(', ')}</p>}<CardDetails card={card} /></li>)}</ul></section> })}</>}</>}
+    {validation && <p role="alert">{validation}</p>}
+    {!validation && results.isFetching && <p role="status">Загружаем предложения…</p>}
+    {!validation && (results.isError || searchHeld || deferredResults) && <p role="alert">Не удалось загрузить предложения или они могли измениться. Завершите работу с выбранными файлами и обновите список. <button type="button" className="secondary" onClick={refreshResults}>Повторить</button></p>}
+    {!validation && shownResults && <SourcePreview key={currentOwner} active={view === 'source'} onSelectionChange={invalidateHandoff} owner={currentOwner} date={filters.date} cards={shownResults.results} onChooseRecipient={(cards) => { const owner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''; if (hasAnyDocumentWork(owner)) { setQueueMessage('Завершите работу с выбранными файлами перед сменой очереди.'); return } setSourceSelection((old) => ({ owner: currentOwner, date: filters.date, cards, sequence: (old?.sequence ?? 0) + 1 })); setQueueMessage('Выберите получателя и проверьте доступность предложений в очереди.'); setQueueOpen(true); setView('queue') }} renderCards={(selection) => <><p>{shownResults.coverage_warning}</p><details className="trading-applied-filters"><summary>Параметры поиска</summary><p>Параметры поиска: дата {filters.date}; запрос {filters.q || 'все'}; источник {filters.source_chat_id ? (draft.date === filters.date ? (sourceQuery.data?.find((source) => String(source.id) === filters.source_chat_id)?.name ?? filters.source_chat_id) : filters.source_chat_id) : 'все'}; тип {filters.offer_type === 'company' ? 'компании' : filters.offer_type === 'invoice' ? 'оплата счёта' : 'все'}; назначение {filters.category || 'любое'}; группа {filters.group || 'все'}; НДС {filters.vat_condition || 'все'}; срок до {filters.max_duration || 'не задан'}; ставка от {filters.min_rate || 'не задана'} до {filters.max_rate || 'не задана'}; тип ставки {filters.rate_type || 'не задан'}; основание {filters.rate_basis || 'не задано'}; светофор {filters.color === 'green' ? 'зелёный' : filters.color === 'yellow' ? 'жёлтый' : 'любой'}.</p></details>{shownResults.results.length === 0 ? <p>Ничего не найдено за выбранную дату.</p> : <>{[['Предложения', (card: Card) => card.unknown.length === 0 && card.match === 'full'], ['Предложения с вопросами на проверке', (card: Card) => card.unknown.length > 0 && !card.unknown.some((x) => filterUnknown.has(x))], ['Соответствие фильтрам не установлено', (card: Card) => card.unknown.some((x) => filterUnknown.has(x)) || (card.match === 'possible' && card.unknown.length === 0)]].map(([title, predicate]) => { const cards = shownResults.results.filter(predicate as (card: Card) => boolean); return cards.length > 0 && <section key={title as string}><h2>{title as string} · {cards.length}</h2><ul className="trading-list">{cards.map((card) => <OfferCard key={card.term_id} card={card} cardStale={results.isError || searchHeld || deferredResults} selection={{ checked: selection.checked(card.term_id), disabled: selection.disabled(card.term_id), onChange: (checked) => selection.toggle(card.term_id, checked) }} lifecyclePending={lifecyclePending} onWithdraw={(card) => setLifecycleCard({ owner: currentOwner, card })} onUpdated={() => setSearchRevision((revision) => revision + 1)} onSaved={(item) => { setSavedEdit({ owner: currentOwner, card: item }); setSearchRevision((revision) => revision + 1) }} />)}</ul></section> })}</>}</>} /> }
+    </div>
   </section>
 }

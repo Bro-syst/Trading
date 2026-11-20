@@ -63,6 +63,7 @@ async def save_card(session, root, term_id, payload):
         item = await _edit_comment(session, root, item, changes['client_comment'])
     if 'review' in changes:
         item = await _edit_review(session, root, item, changes['review'])
+    core.validate_calculated_card_price(item, changes)
     return {'item': item}
 
 

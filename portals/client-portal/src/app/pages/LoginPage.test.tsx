@@ -6,6 +6,7 @@ import { AuthProvider } from '@/core/auth/AuthProvider'
 import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 import { LoginPage } from './LoginPage'
+import { preferences } from '@/core/preferences'
 
 const api = vi.hoisted(() => ({
   current: vi.fn(), refresh: vi.fn(), login: vi.fn(), verifyTotp: vi.fn(),
@@ -106,4 +107,56 @@ describe('LoginPage real TOTP flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('valid authenticator code')
     expect(api.verifyTotp).not.toHaveBeenCalled()
   })
+})
+
+test('password visibility toggles without submission and remains keyboard accessible', async () => {
+  api.login.mockReset()
+  api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
+  renderPage()
+  const password = await screen.findByLabelText('Password')
+  await userEvent.type(password, 'secret with spaces')
+  expect(password).toHaveAttribute('type', 'password')
+  expect(password).toHaveAttribute('autocomplete', 'current-password')
+  const show = screen.getByRole('button', { name: 'Show password' })
+  expect(show).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(show)
+  expect(password).toHaveAttribute('type', 'text')
+  expect(password).toHaveValue('secret with spaces')
+  const hide = screen.getByRole('button', { name: 'Hide password' })
+  expect(hide).toHaveFocus()
+  expect(hide).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.keyboard('[Space]')
+  expect(password).toHaveAttribute('type', 'password')
+  expect(password).toHaveValue('secret with spaces')
+  expect(screen.getByRole('button', { name: 'Show password' })).toHaveFocus()
+  expect(api.login).not.toHaveBeenCalled()
+})
+
+test('visibility toggle is disabled while signing in and password is hidden after a failed attempt', async () => {
+  api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
+  let reject!: (error: unknown) => void
+  api.login.mockImplementation(() => new Promise((_resolve, fail) => { reject = fail }))
+  renderPage()
+  await userEvent.type(await screen.findByLabelText('Email'), 'client@example.test')
+  await userEvent.type(screen.getByLabelText('Password'), 'secret')
+  await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  expect(screen.getByRole('button', { name: 'Hide password' })).toBeDisabled()
+  reject({ kind: 'network' })
+  await screen.findByRole('alert')
+  expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+  expect(api.login).toHaveBeenCalledTimes(1)
+})
+
+test('password control uses the selected Russian language', async () => {
+  preferences.setLocale('ru')
+  api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
+  try {
+    renderPage()
+    const show = await screen.findByRole('button', { name: 'Показать пароль' })
+    expect(show).toHaveAttribute('title', 'Показать пароль')
+    await userEvent.click(show)
+    expect(screen.getByRole('button', { name: 'Скрыть пароль' })).toHaveAttribute('title', 'Скрыть пароль')
+  } finally { preferences.setLocale('en') }
 })

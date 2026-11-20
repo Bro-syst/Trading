@@ -92,3 +92,47 @@ input, select { width: 100%; min-height: 44px; padding: .65rem .75rem; border: 1
 .trading-details dd { margin: .25rem 0; overflow-wrap: anywhere; }
 .trading-details pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
 .trading-text { white-space: pre-wrap; }
+.trading-page textarea { width: 100%; min-height: 5rem; font: inherit; padding: .65rem; border: 1px solid var(--border); border-radius: 10px; color: inherit; background: var(--surface); }
+.trading-page fieldset { border: 1px solid var(--border); margin: 1rem 0; }
+.trading-page fieldset input[type="checkbox"] { width: auto; min-height: auto; }
+
+.offer-card { padding: 0; overflow-wrap: anywhere; }
+.offer-summary { cursor: pointer; padding: .8rem 1rem; display: grid; gap: .4rem; list-style: none; }
+.offer-summary::-webkit-details-marker { display: none; }
+.offer-title { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.offer-title strong { font-size: 1.05rem; }
+.offer-title > span, .offer-source, .offer-toggle-hint { color: var(--muted); font-size: .85rem; }
+.offer-facts { display: flex; gap: .4rem 1.1rem; flex-wrap: wrap; font-size: .88rem; }
+.offer-facts > span { min-width: 0; }
+.offer-client-text { white-space: pre-wrap; font-size: .85rem; }
+.offer-unknown { padding: .45rem .6rem; border: 1px solid var(--border); border-radius: 7px; font-size: .85rem; }
+.offer-toggle-hint { color: var(--link); font-weight: 650; }
+.offer-body { border-top: 1px solid var(--border); padding: .8rem 1rem 1rem; display: grid; gap: .9rem; min-width: 0; }
+.offer-body section, .offer-body dl, .offer-body ul { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .offer-summary, .offer-body { padding-left: .75rem; padding-right: .75rem; } .offer-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); } }
+
+.trading-page input[type="checkbox"] { width: auto; min-height: auto; padding: 0; }
+.trading-extra-filters { grid-column: 1 / -1; }
+.trading-extra-filters summary { cursor: pointer; }
+.trading-extra-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .5rem 1rem; align-items: end; margin-top: .75rem; }
+.offer-selection { display: inline-flex; align-items: center; gap: .4rem; margin: .75rem 1rem 0; }
+
+.trading-page .trading-workspace-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.trading-page .trading-workspace-nav button[aria-current="page"] { font-weight: 700; border: 2px solid currentColor; }
+
+.trading-selection-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .5rem 0; }
+.trading-selection-toolbar > button { margin: 0; }
+.trading-selection-toolbar > p { margin: 0; color: var(--muted); font-size: .85rem; }
+.trading-applied-filters { font-size: .85rem; color: var(--muted); }
+
+.trading-source-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: start; margin: .5rem 0; }
+.trading-source-actions > section { margin: 0; }
+
+.login-password-field { position: relative; }
+.login-password-field input { padding-right: 3.5rem; }
+.login-password-toggle { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; background: transparent; color: var(--muted); }
+.login-password-toggle:hover:not(:disabled) { background: color-mix(in srgb, var(--border) 50%, transparent); }
+
+.trading-page .trading-common-dialog { width: min(100%, 760px); max-height: min(90vh, 900px); overflow: auto; }
+.trading-page .trading-common-dialog textarea { min-height: 14rem; }
+.trading-page .trading-dialog-close { float: right; }

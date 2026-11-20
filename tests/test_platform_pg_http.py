@@ -4816,6 +4816,167 @@ class PostgreSQLHTTPParity(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('possible_recipient_company_review', full[8])
         self.assertIn('inactive', full[10])
 
+    async def test_card_final_calculated_price_guard_across_namespaces_and_sqlite(self):
+        from fastapi import Request, HTTPException
+        from fastapi.responses import JSONResponse
+        from fastapi_pg_cards import pg_cards
+
+        day, browser, old = await self._configure_card_edit()
+        await self._seed_offer_projection_rows((
+            ("INSERT INTO pricing(term_id,markup,reason,recorded_at) VALUES (1,'-2','Evidence','2026-11-19')", {}),
+            ("INSERT INTO history(entity,entity_id,action,data,at) VALUES ('pricing',2,'set',:data,'2026-11-19')", {'data': json.dumps({'source': 'Operator'})}),
+        ))
+        async def client_access(request: Request):
+            if request.headers.get('x-test-staff') != 'yes':
+                raise HTTPException(401)
+            if request.method == 'POST' and request.headers.get('x-csrf-token') != 'staff':
+                raise HTTPException(403)
+        async def read_body(request: Request, limit=1000000):
+            return await request.json()
+        self.app.include_router(pg_cards(
+            18765, self.sessions, self.root.parent / 'pg-card-edit',
+            session=lambda request: (None, ''), response=lambda status, data: JSONResponse(data, status_code=status),
+            read_body=read_body, client_access=client_access,
+        ))
+        client = {'host': '127.0.0.1:18765', 'x-test-staff': 'yes', 'x-csrf-token': 'staff'}
+
+        async def current():
+            status, data = await self.asgi('/api/search?date=' + day, {}, browser, method='GET')
+            self.assertEqual(status, 200)
+            return data['results'][0]
+
+        async def snapshots():
+            async with self.engine.connect() as conn:
+                terms = list((await conn.execute(text('SELECT id,data FROM terms ORDER BY id'))).all())
+                prices = list((await conn.execute(text('SELECT id,term_id,markup,reason FROM pricing ORDER BY id'))).all())
+                history = list((await conn.execute(text('SELECT id,entity,entity_id,action,data FROM history ORDER BY id'))).all())
+                return terms, prices, history
+
+        def sqlite_request(body):
+            with closing(http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=10)) as conn:
+                conn.request('POST', '/api/terms/1/card', json.dumps(body), {'Content-Type': 'application/json', **old})
+                reply = conn.getresponse()
+                return reply.status, json.loads(reply.read())
+
+        item = await current()
+        self.assertEqual(item['markup'], '-2')
+        original = await snapshots()
+        bad = self._card_write_payload(item, {'source_rate': '1', 'client_fields': {'subject': 'Не сохранять'}, 'client_comment': 'Не сохранять'})
+        for path, headers in (('/api/terms/1/card', browser), ('/api/client/v1/trading/terms/1/card', client)):
+            with self.subTest(path=path):
+                status, result = await self.asgi(path, bad, headers)
+                self.assertEqual(status, 409)
+                self.assertIn('error', result)
+                self.assertEqual(await snapshots(), original)
+                self.assertEqual(await current(), item)
+        self.assertEqual(sqlite_request(bad)[0], 409)
+        with closing(sqlite3.connect(self.root / 'registry.sqlite')) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM history WHERE entity='client_comment'").fetchone()[0], 0)
+            self.assertEqual(json.loads(db.execute('SELECT data FROM terms WHERE id=1').fetchone()[0])['rate'], '2.50')
+
+        # Changing both values is accepted against the final pair; exact zero is valid.
+        fixed = self._card_write_payload(item, {'source_rate': '1', 'markup': '-1', 'client_fields': {'final_rate': '8'}})
+        pg_status, pg = await self.asgi('/api/client/v1/trading/terms/1/card', fixed, client)
+        self.assertEqual(pg_status, 200)
+        self.assertEqual(sqlite_request(fixed)[0], 200)
+        self.assertEqual(pg['item']['terms']['rate'], '1')
+        self.assertEqual(pg['item']['markup'], '-1')
+        self.assertEqual(pg['item']['calculated_final_rate'], '0')
+        self.assertEqual(pg['item']['final_rate'], '8')
+
+        # A positive manual client price cannot make a negative calculation valid.
+        item = await current(); before = await snapshots()
+        bad_with_override = self._card_write_payload(item, {'source_rate': '0.5', 'client_fields': {'final_rate': '9'}})
+        self.assertEqual((await self.asgi('/api/terms/1/card', bad_with_override, browser))[0], 409)
+        self.assertEqual(await snapshots(), before)
+
+        # An unrelated edit must not be blocked by pre-existing inconsistent data.
+        async with self.engine.begin() as conn:
+            await conn.execute(text("UPDATE terms SET data=:data WHERE id=1"), {'data': trading.canonical({**item['terms'], 'rate': '0.5'})})
+        existing = await current()
+        unrelated = self._card_write_payload(existing, {'client_comment': 'Раздельная правка'})
+        self.assertEqual((await self.asgi('/api/terms/1/card', unrelated, browser))[0], 200)
+        # Clearing an existing source rate remains allowed even with a markup.
+        cleared = self._card_write_payload(await current(), {'source_rate': None})
+        result = await self.asgi('/api/client/v1/trading/terms/1/card', cleared, client)
+        self.assertEqual(result[0], 200)
+        self.assertNotIn('rate', result[1]['item']['terms'])
+
+
+    async def test_card_final_price_missing_provenance_and_rate_parity(self):
+        day, browser, old = await self._configure_card_edit()
+        async def pg_current():
+            status, data = await self.asgi('/api/search?date=' + day, {}, browser, method='GET')
+            self.assertEqual(status, 200)
+            return data['results'][0]
+        def sqlite_request(method, path, body=None):
+            with closing(http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=10)) as conn:
+                conn.request(method, path, json.dumps(body or {}), {'Content-Type': 'application/json', **old})
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+        def sqlite_current():
+            status, result = sqlite_request('GET', '/api/search?date=' + day)
+            self.assertEqual(status, 200)
+            return result['results'][0]
+        async def pg_snapshot():
+            async with self.engine.connect() as db:
+                records = []
+                for query in ('SELECT id,data FROM terms ORDER BY id',
+                              'SELECT id,term_id,markup,reason FROM pricing ORDER BY id',
+                              'SELECT id,entity,entity_id,action,data FROM history ORDER BY id'):
+                    records.append(tuple((await db.execute(text(query))).all()))
+                return tuple(records)
+        def sqlite_snapshot():
+            with closing(sqlite3.connect(self.root / 'registry.sqlite')) as db:
+                return tuple(tuple(db.execute(query).fetchall()) for query in (
+                    'SELECT id,data FROM terms ORDER BY id',
+                    'SELECT id,term_id,markup,reason FROM pricing ORDER BY id',
+                    'SELECT id,entity,entity_id,action,data FROM history ORDER BY id',
+                ))
+        async def both(changes, expected):
+            pg_before, sqlite_before = await pg_current(), sqlite_current()
+            pg_records, sqlite_records = await pg_snapshot(), sqlite_snapshot()
+            pg = await self.asgi('/api/terms/1/card', self._card_write_payload(pg_before, changes), browser)
+            sqlite = sqlite_request('POST', '/api/terms/1/card', self._card_write_payload(sqlite_before, changes))
+            self.assertEqual((pg[0], sqlite[0]), (expected, expected))
+            if expected == 409:
+                self.assertEqual(await pg_current(), pg_before)
+                self.assertEqual(sqlite_current(), sqlite_before)
+                self.assertEqual(await pg_snapshot(), pg_records)
+                self.assertEqual(sqlite_snapshot(), sqlite_records)
+            else:
+                for key in ('terms', 'markup', 'final_rate', 'pricing_source', 'client_fields'):
+                    self.assertEqual(pg[1]['item'][key], sqlite[1]['item'][key], key)
+            return pg[1]
+        # A rate without any markup has no calculated price and can be changed.
+        await self._seed_offer_projection_rows((
+            ("DELETE FROM history WHERE entity='pricing'", {}),
+            ('DELETE FROM pricing', {}),
+        ))
+        no_markup = (await both({'source_rate': '3'}, 200))['item']
+        self.assertIsNone(no_markup['markup'])
+        self.assertIsNone(no_markup['final_rate'])
+        # No pricing source means there is no calculated price, despite a historical markup row.
+        await self._seed_offer_projection_rows((
+            ("INSERT INTO pricing(term_id,markup,reason,recorded_at) VALUES (1,'-5','legacy','2026-11-19')", {}),
+        ))
+        item = await pg_current()
+        self.assertIsNone(item['pricing_source'])
+        self.assertIsNone(item['final_rate'])
+        self.assertEqual((await both({'source_rate': '1'}, 200))['item']['terms']['rate'], '1')
+        # Explicit pricing produces a source and must validate the eventual pair.
+        self.assertEqual((await both({'source_rate': '2', 'markup': '-1'}, 200))['item']['final_rate'], '1')
+        await both({'source_rate': '0.5', 'client_fields': {'final_rate': '20'}}, 409)
+        # Clearing the rate is allowed; a negative markup alone cannot be written without a rate.
+        cleared = (await both({'source_rate': None}, 200))['item']
+        self.assertNotIn('rate', cleared['terms'])
+        await both({'markup': '0'}, 409)
+        # Restoring an invalid rate alone is rejected, but a simultaneous correction is valid.
+        await both({'source_rate': '0.5'}, 409)
+        fixed = (await both({'source_rate': '0.5', 'markup': '-0.5'}, 200))['item']
+        self.assertEqual(fixed['final_rate'], '0.0')
+
+
     async def test_pg_card_price_and_bank_match_sqlite_source_history_and_sent_guard(self):
         day, browser, old = await self._configure_card_edit()
         path = '/api/terms/1/card'
