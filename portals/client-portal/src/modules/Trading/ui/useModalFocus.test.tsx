@@ -163,6 +163,9 @@ describe('useModalFocus', () => {
       </Harness>,
     )
     await openWindow()
+    // The window takes its first focus in a frame of its own. Moving focus out before that frame has run would let it
+    // fire in the middle of the Tab below and pull focus in once more, which is not what this test is about.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Первая' })).toHaveFocus())
     const outside = document.createElement('button')
     document.body.append(outside)
     outside.focus()
