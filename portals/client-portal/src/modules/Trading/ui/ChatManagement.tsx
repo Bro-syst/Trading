@@ -9,6 +9,7 @@ import {
 } from '../model/persistedState'
 import { chatManagementKey } from '../model/storageKeys'
 import { fetchChatDirectory, postChatOperation, type ChatDirectoryEntry } from '../api/tradingTransferApi'
+import { IconButton } from './IconButton'
 
 type Chat = ChatDirectoryEntry
 const operationSchema = z.discriminatedUnion('kind', [
@@ -53,6 +54,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
   const [platform, setPlatform] = useState<'telegram' | 'whatsapp' | ''>('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [messageOk, setMessageOk] = useState(false)
   const [compared, setCompared] = useState(false)
   const alive = useRef(true)
   const lock = useRef(false)
@@ -68,20 +70,25 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
   } catch {
     pending = null
   }
-  const load = async () => {
+  const load = async (afterWrite = false) => {
     if (lock.current || inFlight.has(key)) return
     lock.current = true
     setBusy(true)
-    setMessage('')
+    if (!afterWrite) {
+      setMessage('')
+      setMessageOk(false)
+    }
     try {
       const chats = await fetchChatDirectory()
       if (!alive.current) return
       setDirectory(chats)
-      setCompared(!!raw)
+      // After a confirmed write the intent record exists even though this render still holds the old value.
+      setCompared(afterWrite || !!raw)
       onUpdated()
     } catch {
       if (alive.current) {
         setCompared(false)
+        setMessageOk(false)
         setMessage('Не удалось загрузить каталог для сверки. Повторите чтение.')
       }
     } finally {
@@ -105,13 +112,19 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     setPersisted(key, JSON.stringify(payload))
     setCompared(false)
     setMessage('')
+    setMessageOk(false)
     lock.current = true
     inFlight.add(key)
     setBusy(true)
     const { kind, ...body } = operation
+    let confirmed = false
     try {
       await postChatOperation(kind, body)
-      if (alive.current) setMessage('Запрос завершён. Сверьте каталог перед следующим изменением.')
+      confirmed = true
+      if (alive.current) {
+        setMessageOk(true)
+        setMessage('Запрос завершён. Сверьте каталог перед следующим изменением.')
+      }
     } catch {
       if (alive.current) setMessage('Результат не подтверждён. Не повторяйте запрос до сверки каталога.')
     } finally {
@@ -120,6 +133,8 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       announcePersisted(key)
       if (alive.current) setBusy(false)
     }
+    // The server confirmed the change: read the catalog right away (a read, never a repeat of the write).
+    if (confirmed && alive.current) void load(true)
   }
   const finish = () => {
     if (!pending || !compared || busy || inFlight.has(key)) return
@@ -128,6 +143,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     setName('')
     setPlatform('')
     setMessage('')
+    setMessageOk(false)
     onUpdated()
   }
   const disabled = busy || !!raw || !directory || !date
@@ -146,20 +162,41 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
           <p>Сравните намерение с текущими данными. Запрос не повторяется автоматически.</p>
         </section>
       )}
-      {message && <p role="alert">{message}</p>}
-      <button
-        type="button"
-        disabled={busy || inFlight.has(key)}
-        onClick={() => {
-          void load()
-        }}
-      >
-        {raw ? 'Сверить каталог чатов' : 'Обновить каталог чатов'}
-      </button>
-      {raw && pending && compared && (
-        <button type="button" disabled={busy || inFlight.has(key)} onClick={finish}>
-          Сверил каталог и продолжить
+      {message &&
+        (messageOk ? (
+          <p role="status" className="chat-manage-ok">
+            {message}
+          </p>
+        ) : (
+          <p role="alert">{message}</p>
+        ))}
+      {raw ? (
+        <button
+          type="button"
+          disabled={busy || inFlight.has(key)}
+          onClick={() => {
+            void load()
+          }}
+        >
+          Сверить каталог чатов
         </button>
+      ) : (
+        <IconButton
+          icon="refresh"
+          label="Обновить каталог чатов"
+          disabled={busy || inFlight.has(key)}
+          onClick={() => {
+            void load()
+          }}
+        />
+      )}
+      {raw && pending && compared && (
+        <IconButton
+          icon="check"
+          label="Сверил каталог и продолжить"
+          disabled={busy || inFlight.has(key)}
+          onClick={finish}
+        />
       )}
       {directory && (
         <ul>
@@ -246,15 +283,15 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
             <option value="whatsapp">WhatsApp</option>
           </select>
         </label>
-        <button
-          type="button"
+        <IconButton
+          icon="plus"
+          label="Добавить чат"
+          className="icon-add"
           disabled={disabled || !name.trim() || !platform}
           onClick={() => {
             if (platform) void write({ kind: 'create', name: name.trim(), platform })
           }}
-        >
-          Добавить чат
-        </button>
+        />
       </div>
     </section>
   )

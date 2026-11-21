@@ -4,6 +4,7 @@ import { removePersisted, setPersisted, usePersistedValue } from '../model/persi
 import { confirmKey, correctionDraftKey, correctionKey, repeatBlockKey } from '../model/storageKeys'
 import { TransferConfirmation } from './TransferConfirmation'
 import { fetchHistory, fetchRepeatBlock, postCorrection, type Send } from '../api/tradingTransferApi'
+import { IconButton } from './IconButton'
 const pendingSchema = z.object({
   sendId: z.number().int().positive(),
   reason: z.string().min(1),
@@ -170,15 +171,26 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
     <section className="history-panel">
       <div className="eyebrow">Журнал событий</div>
       <h3>История передач</h3>
-      <button
-        type="button"
-        disabled={busy || running.has(key)}
-        onClick={() => {
-          void load()
-        }}
-      >
-        {open ? 'Обновить историю' : 'Открыть историю'}
-      </button>
+      {open ? (
+        <IconButton
+          icon="refresh"
+          label="Обновить историю"
+          disabled={busy || running.has(key)}
+          onClick={() => {
+            void load()
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          disabled={busy || running.has(key)}
+          onClick={() => {
+            void load()
+          }}
+        >
+          Открыть историю
+        </button>
+      )}
       {raw && (
         <p role="status">
           {pending

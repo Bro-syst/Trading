@@ -35,6 +35,18 @@ test('creates only after selecting messenger and requires comparison', async () 
   await userEvent.click(screen.getByRole('button', { name: 'Сверил каталог и продолжить' }))
   expect(sessionStorage.getItem(key)).toBeNull()
 })
+test('a confirmed create reads the catalog at once and reports success without an alert', async () => {
+  mount()
+  await screen.findByText('Скрытый', { selector: 'strong' })
+  const reads = api.get.mock.calls.length
+  await userEvent.type(screen.getByLabelText('Название нового чата'), 'Новый')
+  await userEvent.selectOptions(screen.getByLabelText('Мессенджер нового чата'), 'telegram')
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить чат' }))
+  expect(await screen.findByRole('button', { name: 'Сверил каталог и продолжить' })).toBeEnabled()
+  expect(api.get.mock.calls.length).toBe(reads + 1)
+  expect(api.post).toHaveBeenCalledTimes(1)
+  expect(screen.getByText(/Запрос завершён/).closest('[role]')).toHaveAttribute('role', 'status')
+})
 test('duplicate hidden name requires explicit restoration', async () => {
   mount()
   await screen.findByText('Скрытый', { selector: 'strong' })

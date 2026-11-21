@@ -13,6 +13,7 @@ import {
 import { cardSchema } from '../model/tradingSchema'
 import { readBoth, fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from '../api/tradingApi'
 import { hasDocumentWork } from './DocumentUpload'
+import { IconButton } from './IconButton'
 type Card = z.infer<typeof cardSchema>
 const intentSchema = z.object({
   termId: z.number().int().positive(),
@@ -237,14 +238,12 @@ function LifecycleForm({
       </button>
       {open && (
         <section className="withdrawn-dialog">
-          <button
-            type="button"
+          <IconButton
+            icon="close"
+            label="Закрыть список снятых предложений"
             className="withdrawn-close"
-            aria-label="Закрыть список снятых предложений"
             onClick={() => setOpen(false)}
-          >
-            Закрыть
-          </button>
+          />
           <div className="eyebrow">Предложения</div>
           <h2>Снятые предложения за {date}</h2>
           {items &&

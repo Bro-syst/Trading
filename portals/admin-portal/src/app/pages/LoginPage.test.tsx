@@ -84,7 +84,7 @@ describe('LoginPage', () => {
   it('renders local login form', () => {
     renderPage('/login')
 
-    expect(screen.getByText('OTC Desk Admin')).toBeInTheDocument()
+    expect(screen.getByText('The Inside')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByText('Sign in to the internal AI administration workspace.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toBeInTheDocument()

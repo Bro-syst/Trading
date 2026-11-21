@@ -53,6 +53,14 @@ describe('LoginPage real TOTP flow', () => {
     expect(api.login).not.toHaveBeenCalled()
   })
 
+  test('offers language and theme switches before sign-in', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Sign in' })
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'ru')
+    expect(await screen.findByRole('button', { name: 'Войти' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /тем/i })).toBeInTheDocument()
+  })
+
   test('clears password before inline TOTP and authenticates only after verification', async () => {
     api.login.mockResolvedValue({
       kind: 'totp_required',

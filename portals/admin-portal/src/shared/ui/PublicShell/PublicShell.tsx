@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { LocaleThemeToggle } from '@/shared/ui/LocaleThemeToggle'
-import { BRAND_NAME } from '@/shared/brand'
+import { PUBLIC_BRAND_NAME } from '@/shared/brand'
 import { PortalLogoIcon } from '@/shared/ui/icons/PortalLogo'
 
 export function PublicShell({ title, children }: { title?: string; children: ReactNode }) {
@@ -12,7 +12,7 @@ export function PublicShell({ title, children }: { title?: string; children: Rea
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-success-500/15 text-success-600">
               <PortalLogoIcon className="h-5 w-5" />
             </div>
-            <div className="text-base font-extrabold tracking-tight text-[var(--text)] sm:text-lg">{BRAND_NAME}</div>
+            <div className="text-base font-extrabold tracking-tight text-[var(--text)] sm:text-lg">{PUBLIC_BRAND_NAME}</div>
           </div>
           <LocaleThemeToggle variant="compact" />
         </header>

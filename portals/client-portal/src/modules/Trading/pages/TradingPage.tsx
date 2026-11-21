@@ -26,6 +26,7 @@ import { DocumentUpload, hasAnyDocumentWork } from '../ui/DocumentUpload'
 import { createStorageKeys } from '../model/storageKeys'
 import './trading.css'
 import { fetchSources, productGroupsQuery, searchOffers, vatOptionsQuery } from '../api/tradingApi'
+import { IconButton } from '../ui/IconButton'
 
 type Card = z.infer<typeof cardSchema>
 type Filters = {
@@ -449,18 +450,18 @@ export function TradingPage() {
             <button
               ref={createTriggerRef}
               type="button"
-              className="primary"
+              className="icon-btn icon-btn-plus icon-add"
               aria-label="Новое предложение"
               title="Создать предложение"
               disabled={hasAttachments}
               onClick={() => setCreating(true)}
             >
-              ＋ Добавить предложение
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
             </button>
           )}
-          <button type="button" className="secondary" onClick={refreshResults}>
-            Обновить предложения
-          </button>
+          <IconButton icon="refresh" label="Обновить предложения" onClick={refreshResults} />
           <button
             type="button"
             className="secondary"
@@ -520,9 +521,7 @@ export function TradingPage() {
         {savedEdit?.owner === currentOwner && (
           <div role="status">
             Поля сохранены: {savedEdit.card.company}. Проверьте текст для клиента после изменения полей.{' '}
-            <button type="button" className="secondary" onClick={() => setSavedEdit(null)}>
-              Закрыть уведомление
-            </button>
+            <IconButton icon="close" label="Закрыть уведомление" onClick={() => setSavedEdit(null)} />
           </div>
         )}
         {created && (
@@ -557,16 +556,14 @@ export function TradingPage() {
                 </button>
               </>
             )}
-            <button
-              type="button"
-              className="secondary"
+            <IconButton
+              icon="close"
+              label="Закрыть результат"
               disabled={hasAttachments}
               onClick={() => {
                 if (resultKey) removePersisted(resultKey)
               }}
-            >
-              Закрыть результат
-            </button>
+            />
           </section>
         )}
         <form className="card trading-filters" onSubmit={submit}>
@@ -609,6 +606,11 @@ export function TradingPage() {
               >
                 Повторить
               </button>
+            </p>
+          )}
+          {sourceQuery.data?.length === 0 && (
+            <p className="helper">
+              За выбранную дату источников нет. Чтобы добавить чат, нажмите «К чатам →», затем «Управление чатами».
             </p>
           )}
           <label className="filter-type">

@@ -76,6 +76,14 @@ test('opens and closes chats while retaining offer search filters', async () => 
   expect(screen.getAllByLabelText('Назначение')[0]).toHaveValue('Материалы')
   expect(screen.getAllByLabelText('Светофор')[0]).toHaveValue('yellow')
 })
+test('the empty chat list offers to add the first chat', async () => {
+  mount()
+  await screen.findByText('Тестовая компания', { selector: 'strong' })
+  await userEvent.click(screen.getByRole('button', { name: 'Чаты-получатели' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Добавить первый чат/ }))
+  expect(await screen.findByRole('dialog', { name: 'Управление чатами' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Добавить первый чат/ })).not.toBeInTheDocument()
+})
 test('saving card fields shows a dismissible notice and refreshes the offer list', async () => {
   const updated = { ...card, version: 'v2', client_fields: { subject: 'Новое назначение' } }
   api.post.mockResolvedValue({ data: { item: updated } })

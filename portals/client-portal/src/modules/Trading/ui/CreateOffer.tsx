@@ -45,6 +45,7 @@ import {
   vatOptionsQuery,
   type Company,
 } from '../api/tradingApi'
+import { IconButton } from './IconButton'
 const nullable = (value: string) => value.trim() || null
 const draftFor = (date: string): Draft => ({
   offerType: '',
@@ -366,9 +367,7 @@ function CreateOfferForm({
       {onClose && (
         <>
           <p>При закрытии ввод и незавершённая попытка сохраняются; выбранные файлы понадобится выбрать заново.</p>
-          <button type="button" onClick={onClose}>
-            Закрыть форму создания
-          </button>
+          <IconButton icon="close" label="Закрыть форму создания" className="create-offer-close" onClick={onClose} />
         </>
       )}
       {sessionStorage.getItem(attachmentKey) && !files.length && (
@@ -461,6 +460,9 @@ function CreateOfferForm({
                   </option>
                 ))}
             </select>
+            {chats.data && !chats.data.chats.some((chat) => !chat.hidden) && (
+              <small>Чатов пока нет. Добавьте чат в разделе «Чаты-получатели» → «Управление чатами».</small>
+            )}
           </label>
           <label>
             Название компании

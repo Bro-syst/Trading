@@ -144,7 +144,9 @@ export function LoginPage() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label htmlFor="login-password">{t('auth_password')}</label>
+        <label htmlFor="login-password" className="field-label">
+          {t('auth_password')}
+        </label>
         <div className="login-password-field">
           <input
             id="login-password"
