@@ -461,6 +461,9 @@ function CreateOfferForm({
                   </option>
                 ))}
             </select>
+            {chats.data && !chats.data.chats.some((chat) => !chat.hidden) && (
+              <small>Чатов пока нет. Добавьте чат в разделе «Чаты-получатели» → «Управление чатами».</small>
+            )}
           </label>
           <label>
             Название компании

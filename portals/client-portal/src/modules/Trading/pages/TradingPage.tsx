@@ -611,6 +611,11 @@ export function TradingPage() {
               </button>
             </p>
           )}
+          {sourceQuery.data?.length === 0 && (
+            <p className="helper">
+              За выбранную дату источников нет. Чтобы добавить чат, нажмите «К чатам →», затем «Управление чатами».
+            </p>
+          )}
           <label className="filter-type">
             Тип предложения
             <select value={draft.offer_type} onChange={(e) => change('offer_type', e.target.value)}>

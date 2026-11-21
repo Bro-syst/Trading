@@ -510,7 +510,20 @@ function Queue({
                 ))}
             </ul>
           ) : (
-            <p>Активных чатов нет.</p>
+            <>
+              <p>Активных чатов нет.</p>
+              {!manageOpen && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    if (canNavigate()) setManageOpen(true)
+                  }}
+                >
+                  ＋ Добавить первый чат
+                </button>
+              )}
+            </>
           )}
           {chats.data.past_dates.length > 0 && (
             <section>
