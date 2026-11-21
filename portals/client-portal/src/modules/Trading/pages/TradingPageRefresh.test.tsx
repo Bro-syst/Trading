@@ -180,3 +180,31 @@ test.each([
   })
   expect(urls.length - before).toBe(1)
 })
+
+test('after a saved card an equal list that arrives during file work is still reported as possibly changed', async () => {
+  const editable = {
+    ...card,
+    public_text: { revision: null },
+    client_comment: { revision: null },
+    operator_review: { revision: null },
+  }
+  let searches = 0
+  let finish!: (value: unknown) => void
+  route(() => {
+    searches++
+    if (searches === 1) return Promise.resolve({ data: { results: [editable], coverage_warning: 'История неполная' } })
+    return new Promise((resolve) => {
+      finish = resolve
+    })
+  })
+  post.mockResolvedValue({ data: { item: { ...editable, version: 'v2' } } })
+  mount()
+  await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
+  await userEvent.upload(screen.getByLabelText('Файлы компании'), new File(['x'], 'важный.txt'))
+  await userEvent.type(screen.getByLabelText('БИК'), '049805746')
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить поля' }))
+  await waitFor(() => expect(searches).toBe(2))
+  expect(await screen.findByText('Загружаем предложения…')).toBeInTheDocument()
+  finish({ data: { results: [editable], coverage_warning: 'История неполная' } })
+  expect(await screen.findByText(/они могли измениться/)).toBeInTheDocument()
+})
