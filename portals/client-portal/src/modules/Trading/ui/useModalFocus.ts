@@ -38,15 +38,27 @@ export function useModalFocus({
         ).focus()
     }
     const frame = requestAnimationFrame(focusInside)
-    // Loaded content can replace the focused element (or a disabled button can lose it); the browser then drops focus
-    // to the page body. The window itself takes it back: choosing the first field or button here would scroll a
-    // tall window to the top and move focus away from the message that has just appeared.
+    // Loaded content can replace the focused element, or a pressed button is disabled while its request runs; the
+    // browser then drops focus to the page body. Until the user has pressed a key or the pointer, this is the window
+    // still loading, and focus goes to the first field as on opening. After that, the window itself takes focus
+    // without scrolling: the first field or button would scroll a tall window to the top and move focus away from the
+    // message that has just appeared.
+    let used = false
+    const use = () => {
+      used = true
+    }
     const content = new MutationObserver(() => {
-      if (!document.activeElement || document.activeElement === document.body)
-        containerRef.current?.focus({ preventScroll: true })
+      if (document.activeElement && document.activeElement !== document.body) return
+      if (used) containerRef.current?.focus({ preventScroll: true })
+      else focusInside()
     })
-    if (containerRef.current) content.observe(containerRef.current, { childList: true, subtree: true })
+    const container = containerRef.current
+    if (container) {
+      content.observe(container, { childList: true, subtree: true })
+      container.addEventListener('pointerdown', use)
+    }
     const keys = (event: KeyboardEvent) => {
+      use()
       if (event.key === 'Escape') {
         requestClose.current()
         return
@@ -60,11 +72,12 @@ export function useModalFocus({
       }
       const first = items[0]
       const last = items[items.length - 1]
-      const outside = !container?.contains(document.activeElement)
-      if (event.shiftKey && (document.activeElement === first || outside)) {
+      // The window itself (focused after a change, see above) is a boundary too: Shift+Tab from it would leave.
+      const edge = document.activeElement === container || !container?.contains(document.activeElement)
+      if (event.shiftKey && (document.activeElement === first || edge)) {
         event.preventDefault()
         last.focus()
-      } else if (!event.shiftKey && (document.activeElement === last || outside)) {
+      } else if (!event.shiftKey && (document.activeElement === last || edge)) {
         event.preventDefault()
         first.focus()
       }
@@ -73,6 +86,7 @@ export function useModalFocus({
     return () => {
       cancelAnimationFrame(frame)
       content.disconnect()
+      container?.removeEventListener('pointerdown', use)
       document.body.style.overflow = overflow
       window.removeEventListener('keydown', keys)
       if (previous?.isConnected && previous !== document.body) previous.focus()

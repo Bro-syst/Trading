@@ -296,7 +296,7 @@ describe('useModalFocus', () => {
     await waitFor(() => expect(dialog).toHaveFocus())
   })
 
-  test('focus that the browser drops when loaded content replaces the focused element goes to the window', async () => {
+  test('focus that the browser drops when loaded content replaces the focused element goes to the first field', async () => {
     function Loading() {
       const [loaded, setLoaded] = useState(false)
       return loaded ? (
@@ -315,9 +315,10 @@ describe('useModalFocus', () => {
     const dialog = await openWindow()
     const loadButton = await screen.findByRole('button', { name: 'Загрузить' })
     await waitFor(() => expect(loadButton).toHaveFocus())
+    // The content loads by itself (no key or pointer press inside the window yet).
     fireEvent.click(loadButton)
-    await waitFor(() => expect(dialog).toHaveFocus())
-    expect(screen.getByRole('textbox', { name: 'Поле' })).not.toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Поле' })).toHaveFocus())
+    expect(dialog).not.toHaveFocus()
   })
 
   test('focus that falls to the page body after a change in the window goes to the window itself, without scrolling', async () => {
@@ -346,6 +347,7 @@ describe('useModalFocus', () => {
       // The pressed button was disabled while the request ran, so the browser had dropped focus to the body.
       screen.getByLabelText('Поле').blur()
       expect(document.body).toHaveFocus()
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Отправить' }))
       fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
       await screen.findByRole('alert')
       await waitFor(() => expect(dialog).toHaveFocus())
@@ -355,6 +357,39 @@ describe('useModalFocus', () => {
     } finally {
       focus.mockRestore()
     }
+  })
+
+  test('after a key press, focus dropped to the page body goes to the window, and Tab keys from there stay inside', async () => {
+    function Form() {
+      const [sent, setSent] = useState(false)
+      return (
+        <>
+          <button type="button">Первая</button>
+          {!sent && (
+            <button type="button" onClick={() => setSent(true)}>
+              Отправить
+            </button>
+          )}
+          <button type="button">Последняя</button>
+        </>
+      )
+    }
+    render(
+      <Harness onRequestClose={() => undefined} focusableContainer>
+        <Form />
+      </Harness>,
+    )
+    const dialog = await openWindow()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Первая' })).toHaveFocus())
+    await userEvent.tab()
+    // Enter on the button removes it: the browser drops focus to the body, the window takes it.
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(dialog).toHaveFocus())
+    await userEvent.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Последняя' })).toHaveFocus()
+    dialog.focus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Первая' })).toHaveFocus()
   })
 
   test('a handler that refuses keeps the window open; the newest handler is the one called', async () => {
