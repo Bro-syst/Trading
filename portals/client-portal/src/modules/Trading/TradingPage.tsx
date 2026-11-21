@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import {
@@ -80,6 +80,7 @@ const publicDraft = z
 const filterUnknown = new Set(['group', 'category', 'color', 'duration', 'rate', 'rate_comparability', 'vat_condition'])
 export function TradingPage() {
   const { user } = useAuth()
+  const client = useQueryClient()
   const pendingOperation = user && sessionStorage.getItem(createStorageKeys(user.clientAccountId, user.userId).pending)
   const [lifecycleCard, setLifecycleCard] = useState<{ owner: string; card: Card } | null>(null)
   const [sourceSelection, setSourceSelection] = useState<{
@@ -160,12 +161,12 @@ export function TradingPage() {
       if ((event as CustomEvent).detail === resultKey) {
         updateCreated((value) => value + 1)
         setCreating(false)
-        setSearchRevision((revision) => revision + 1)
+        void client.invalidateQueries({ queryKey: ['trading-search'] })
       }
     }
     window.addEventListener('trading-create-completed', completed)
     return () => window.removeEventListener('trading-create-completed', completed)
-  }, [resultKey])
+  }, [resultKey, client])
   const [draft, setDraft] = useState<Filters>(() => ({
     date: localDate(),
     q: '',
@@ -186,7 +187,12 @@ export function TradingPage() {
   }, [draft.date, currentOwner])
   const [filters, setFilters] = useState(draft)
   const [validation, setValidation] = useState('')
-  const [searchRevision, setSearchRevision] = useState(0)
+  // Requests the list again after a write, also for unchanged filters.
+  const refreshSearch = () => void client.invalidateQueries({ queryKey: ['trading-search'] })
+  // Applying filters: only the entry of the applied filters is invalidated, so the previous filters are not requested
+  // once more. A request that is already running for them (the refresh after a creation) is not restarted.
+  const applySearch = (applied: Filters) =>
+    void client.invalidateQueries({ queryKey: ['trading-search', applied] }, { cancelRefetch: false })
   const groups = useQuery(productGroupsQuery)
   const vatOptions = useQuery(vatOptionsQuery)
   const sourceQuery = useQuery({
@@ -195,8 +201,11 @@ export function TradingPage() {
     enabled: !!draft.date,
   })
   const results = useQuery({
-    queryKey: ['trading-search', filters, searchRevision],
+    queryKey: ['trading-search', filters],
     refetchOnMount: 'always',
+    // Every answer is a new object, even an equal one: a refreshed list that arrives while files are being
+    // worked on must still be recognised as "received later" and held back (see deferredResults).
+    structuralSharing: false,
     queryFn: ({ signal }) => searchOffers(filters, signal),
     enabled: !!filters.date,
   })
@@ -308,8 +317,9 @@ export function TradingPage() {
     setSearchHeld(false)
     setQueueMessage('')
     setSourceSelection(null)
-    setFilters(Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters)
-    setSearchRevision((revision) => revision + 1)
+    const applied = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters
+    setFilters(applied)
+    applySearch(applied)
     void sourceQuery.refetch()
   }
   const change = (key: keyof Filters, value: string) => {
@@ -324,8 +334,9 @@ export function TradingPage() {
       return
     }
     setValidation('')
-    setSearchRevision((revision) => revision + 1)
-    setFilters(Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters)
+    const applied = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters
+    setFilters(applied)
+    applySearch(applied)
   }
   const reset = () => {
     if (!invalidateHandoff()) return
@@ -346,7 +357,7 @@ export function TradingPage() {
     }
     setDraft(clean)
     setFilters(clean)
-    setSearchRevision((revision) => revision + 1)
+    applySearch(clean)
     setValidation('')
   }
   return (
@@ -427,7 +438,7 @@ export function TradingPage() {
             selected={lifecycleCard?.owner === currentOwner ? lifecycleCard.card : null}
             onClear={() => setLifecycleCard(null)}
             onUpdated={() => {
-              setSearchRevision((revision) => revision + 1)
+              refreshSearch()
               setLifecycleRevision((revision) => revision + 1)
             }}
           />
@@ -494,7 +505,7 @@ export function TradingPage() {
                   }
                   setDraft(clean)
                   setFilters(clean)
-                  setSearchRevision((revision) => revision + 1)
+                  applySearch(clean)
                   setCreating(false)
                 }}
               />
@@ -818,10 +829,10 @@ export function TradingPage() {
                                   }}
                                   lifecyclePending={lifecyclePending}
                                   onWithdraw={(card) => setLifecycleCard({ owner: currentOwner, card })}
-                                  onUpdated={() => setSearchRevision((revision) => revision + 1)}
+                                  onUpdated={() => refreshSearch()}
                                   onSaved={(item) => {
                                     setSavedEdit({ owner: currentOwner, card: item })
-                                    setSearchRevision((revision) => revision + 1)
+                                    refreshSearch()
                                   }}
                                 />
                               ))}
