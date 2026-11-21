@@ -44,6 +44,16 @@ function describe(op: Operation) {
   if (op.kind === 'platform') return `Мессенджер чата ${op.chat_id}: ${platformName(op.platform)}`
   return `Видимость чата ${op.chat_id}: ${op.hidden ? 'скрыть' : 'показать'}`
 }
+// Does the freshly read catalog already show what the stored intent asked for? null: nothing to compare.
+function showsResult(op: Operation, chats: Chat[] | null): boolean | null {
+  if (!chats) return null
+  if (op.kind === 'create') return chats.some((chat) => chat.name === op.name && chat.platform === op.platform)
+  const chat = chats.find((item) => item.id === op.chat_id)
+  if (!chat) return false
+  if (op.kind === 'recipient') return chat.recipient === op.enabled
+  if (op.kind === 'platform') return chat.platform === op.platform
+  return chat.hidden === op.hidden
+}
 export function ChatManagement({ owner, date, onUpdated }: { owner: string; date: string; onUpdated: () => void }) {
   const key = chatManagementKey(owner)
   const raw = usePersistedValue(key)
@@ -70,7 +80,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
   } catch {
     pending = null
   }
-  const load = async (afterWrite = false) => {
+  const load = async (afterWrite = false, confirmedOp?: Operation) => {
     if (lock.current || inFlight.has(key)) return
     lock.current = true
     setBusy(true)
@@ -82,8 +92,19 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       const chats = await fetchChatDirectory()
       if (!alive.current) return
       setDirectory(chats)
-      // After a confirmed write the intent record exists even though this render still holds the old value.
-      setCompared(afterWrite || !!raw)
+      if (confirmedOp && showsResult(confirmedOp, chats) === true) {
+        // The server confirmed the write and the fresh catalog shows its result: that is the comparison the
+        // user would make by hand, so the intent record is released without another click.
+        removePersisted(key)
+        setCompared(false)
+        setName('')
+        setPlatform('')
+        setMessageOk(true)
+        setMessage('Готово: изменение подтверждено каталогом.')
+      } else {
+        // After a confirmed write the intent record exists even though this render still holds the old value.
+        setCompared(afterWrite || !!raw)
+      }
       onUpdated()
     } catch {
       if (alive.current) {
@@ -134,7 +155,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       if (alive.current) setBusy(false)
     }
     // The server confirmed the change: read the catalog right away (a read, never a repeat of the write).
-    if (confirmed && alive.current) void load(true)
+    if (confirmed && alive.current) void load(true, operation)
   }
   const finish = () => {
     if (!pending || !compared || busy || inFlight.has(key)) return
@@ -147,19 +168,45 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     onUpdated()
   }
   const disabled = busy || !!raw || !directory || !date
+  const matched = pending && compared ? showsResult(pending.operation, directory) : null
+  const idle = busy || inFlight.has(key)
   return (
     <section className="chat-manage">
-      <div className="eyebrow">Передачи</div>
-      <h3 id="trading-chat-manage-title">Управление чатами</h3>
-      <p>Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.</p>
+      <header className="chat-manage-head">
+        <div>
+          <div className="eyebrow">Передачи</div>
+          <h3 id="trading-chat-manage-title">Управление чатами</h3>
+        </div>
+        {!raw && (
+          <IconButton icon="refresh" label="Обновить каталог чатов" disabled={idle} onClick={() => void load()} />
+        )}
+      </header>
+      <p className="chat-manage-hint">Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.</p>
       {raw && (
-        <section role="status">
+        <section role="status" className="chat-manage-pending">
           <p>
             {pending
               ? `Незавершённая операция: ${describe(pending.operation)} (дата очереди ${pending.date}).`
               : 'Сведения о попытке повреждены; требуется сверка каталога.'}
           </p>
           <p>Сравните намерение с текущими данными. Запрос не повторяется автоматически.</p>
+          {matched !== null && (
+            <p className={matched ? 'pending-match' : 'pending-nomatch'}>
+              {matched
+                ? 'Каталог уже содержит результат этой операции: можно продолжать.'
+                : 'В каталоге результата этой операции не видно. Продолжайте, только если уверены, что она не выполнена.'}
+            </p>
+          )}
+          <div className="pending-actions">
+            <button type="button" disabled={idle} onClick={() => void load()}>
+              Сверить каталог чатов
+            </button>
+            {pending && compared && (
+              <button type="button" className="primary" disabled={idle} onClick={finish}>
+                Сверил каталог и продолжить
+              </button>
+            )}
+          </div>
         </section>
       )}
       {message &&
@@ -170,58 +217,31 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
         ) : (
           <p role="alert">{message}</p>
         ))}
-      {raw ? (
-        <button
-          type="button"
-          disabled={busy || inFlight.has(key)}
-          onClick={() => {
-            void load()
+      <div className="chat-create">
+        <input
+          aria-label="Название нового чата"
+          placeholder="Название нового чата"
+          value={name}
+          disabled={disabled}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <select
+          aria-label="Мессенджер нового чата"
+          value={platform}
+          disabled={disabled}
+          onChange={(event) => {
+            const value = event.target.value
+            setPlatform(value === 'telegram' || value === 'whatsapp' ? value : '')
           }}
         >
-          Сверить каталог чатов
-        </button>
-      ) : (
-        <IconButton
-          icon="refresh"
-          label="Обновить каталог чатов"
-          disabled={busy || inFlight.has(key)}
-          onClick={() => {
-            void load()
-          }}
-        />
-      )}
-      {raw && pending && compared && (
-        <IconButton
-          icon="check"
-          label="Сверил каталог и продолжить"
-          disabled={busy || inFlight.has(key)}
-          onClick={finish}
-        />
-      )}
-      <div className="chat-create">
-        <label>
-          Название нового чата
-          <input value={name} disabled={disabled} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label>
-          Мессенджер нового чата
-          <select
-            value={platform}
-            disabled={disabled}
-            onChange={(event) => {
-              const value = event.target.value
-              setPlatform(value === 'telegram' || value === 'whatsapp' ? value : '')
-            }}
-          >
-            <option value="">Выберите</option>
-            <option value="telegram">Telegram</option>
-            <option value="whatsapp">WhatsApp</option>
-          </select>
-        </label>
+          <option value="">Мессенджер</option>
+          <option value="telegram">Telegram</option>
+          <option value="whatsapp">WhatsApp</option>
+        </select>
         <IconButton
           icon="plus"
           label="Добавить чат"
-          className="icon-add"
+          className="icon-add icon-add-inline"
           disabled={disabled || !name.trim() || !platform}
           onClick={() => {
             if (platform) void write({ kind: 'create', name: name.trim(), platform })
@@ -229,40 +249,42 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
         />
       </div>
       {directory && (
-        <ul>
+        <ul className="chat-manage-list">
           {directory.map((chat) => (
             <li key={chat.id} className="chat-manage-row">
               <span className="chat-row-info">
-                <strong>{chat.name}</strong> · {platformName(chat.platform)} ·{' '}
-                {chat.recipient ? 'получатель' : 'не получатель'} · {chat.hidden ? 'скрыт' : 'видим'}
+                <strong>{chat.name}</strong>
+                <span>
+                  {platformName(chat.platform)} · {chat.recipient ? 'получатель' : 'не получатель'} ·{' '}
+                  {chat.hidden ? 'скрыт' : 'видим'}
+                </span>
               </span>
-              <label>
-                Мессенджер {chat.name}
-                <select
-                  value={chat.platform === 'telegram' || chat.platform === 'whatsapp' ? chat.platform : ''}
-                  disabled={disabled}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    if (value === 'telegram' || value === 'whatsapp')
-                      void write({
-                        kind: 'platform',
-                        chat_id: chat.id,
-                        platform: value,
-                        reason: 'Уточнение пользователя в интерфейсе',
-                      })
-                  }}
-                >
-                  <option value="" disabled>
-                    Не указан
-                  </option>
-                  <option value="telegram">Telegram</option>
-                  <option value="whatsapp">WhatsApp</option>
-                </select>
-              </label>
+              <select
+                aria-label={`Мессенджер ${chat.name}`}
+                value={chat.platform === 'telegram' || chat.platform === 'whatsapp' ? chat.platform : ''}
+                disabled={disabled}
+                onChange={(event) => {
+                  const value = event.target.value
+                  if (value === 'telegram' || value === 'whatsapp')
+                    void write({
+                      kind: 'platform',
+                      chat_id: chat.id,
+                      platform: value,
+                      reason: 'Уточнение пользователя в интерфейсе',
+                    })
+                }}
+              >
+                <option value="" disabled>
+                  Не указан
+                </option>
+                <option value="telegram">Telegram</option>
+                <option value="whatsapp">WhatsApp</option>
+              </select>
               <span className="chat-row-actions">
                 <button
                   type="button"
                   disabled={disabled}
+                  aria-label={chat.recipient ? `Снять получателя: ${chat.name}` : `Назначить получателя: ${chat.name}`}
                   onClick={() => {
                     void write({
                       kind: 'recipient',
@@ -272,11 +294,12 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
                     })
                   }}
                 >
-                  {chat.recipient ? `Снять получателя: ${chat.name}` : `Назначить получателя: ${chat.name}`}
+                  {chat.recipient ? 'Снять получателя' : 'Назначить получателем'}
                 </button>
                 <button
                   type="button"
                   disabled={disabled}
+                  aria-label={chat.hidden ? `Показать чат: ${chat.name}` : `Скрыть чат: ${chat.name}`}
                   onClick={() => {
                     void write({
                       kind: 'visibility',
@@ -286,7 +309,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
                     })
                   }}
                 >
-                  {chat.hidden ? `Показать чат: ${chat.name}` : `Скрыть чат: ${chat.name}`}
+                  {chat.hidden ? 'Показать' : 'Скрыть'}
                 </button>
               </span>
             </li>

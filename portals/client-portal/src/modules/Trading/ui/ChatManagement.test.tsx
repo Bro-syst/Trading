@@ -172,3 +172,28 @@ test('unknown messenger remains unspecified until a user selects one', async () 
     { skipAuthRefresh: true },
   )
 })
+test('a confirmed create that the catalog already shows releases the intent without a click', async () => {
+  mount()
+  await screen.findByText('Скрытый', { selector: 'strong' })
+  api.get.mockResolvedValue({
+    data: { chats: [visible, hidden, { id: 3, name: 'Новый', recipient: false, hidden: false, platform: 'telegram' }] },
+  })
+  await userEvent.type(screen.getByLabelText('Название нового чата'), 'Новый')
+  await userEvent.selectOptions(screen.getByLabelText('Мессенджер нового чата'), 'telegram')
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить чат' }))
+  expect(await screen.findByText(/подтверждено каталогом/)).toBeInTheDocument()
+  expect(sessionStorage.getItem(key)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Сверил каталог и продолжить' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Название нового чата')).toBeEnabled()
+  expect(api.post).toHaveBeenCalledTimes(1)
+})
+test('a confirmed create the catalog does not show keeps the manual comparison', async () => {
+  mount()
+  await screen.findByText('Скрытый', { selector: 'strong' })
+  await userEvent.type(screen.getByLabelText('Название нового чата'), 'Новый')
+  await userEvent.selectOptions(screen.getByLabelText('Мессенджер нового чата'), 'telegram')
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить чат' }))
+  expect(await screen.findByText(/результата этой операции не видно/)).toBeInTheDocument()
+  expect(sessionStorage.getItem(key)).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Сверил каталог и продолжить' })).toBeEnabled()
+})
