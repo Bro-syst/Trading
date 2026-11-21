@@ -7,6 +7,7 @@ import {
   postLifecycle,
   postPublicText,
   productGroupsQuery,
+  readBoth,
   searchCards,
   searchOffers,
   vatOptionsQuery,
@@ -133,4 +134,48 @@ test('other reads keep their parameters', async () => {
   expect(api.get).toHaveBeenLastCalledWith(`${P}/chats`, { params: { date: '2026-11-20' } })
   await expect(fetchQueue('2026-11-20', 9, signal)).rejects.toBeTruthy()
   expect(api.get).toHaveBeenLastCalledWith(`${P}/tasks`, { params: { date: '2026-11-20', chat_id: 9 }, signal })
+})
+
+describe('readBoth', () => {
+  const contract = { kind: 'unknown', code: 'api_response_contract_invalid' }
+  const settled = (promise: Promise<unknown>) => {
+    const state = { done: false }
+    promise.then(
+      () => (state.done = true),
+      () => (state.done = true),
+    )
+    return state
+  }
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+  test('returns both answers in order', async () => {
+    await expect(readBoth(Promise.resolve(1), Promise.resolve('b'))).resolves.toEqual([1, 'b'])
+  })
+
+  test('a failed request rejects at once with its own error, whichever one it is', async () => {
+    const hanging = new Promise(() => undefined)
+    const first = readBoth(Promise.reject({ kind: 'network' }), hanging)
+    await expect(first).rejects.toEqual({ kind: 'network' })
+    await expect(readBoth(hanging, Promise.reject({ status: 500 }))).rejects.toEqual({ status: 500 })
+  })
+
+  test('a contract error is held until the other request has finished, the first one wins', async () => {
+    let finish!: (value: string) => void
+    const slow = new Promise<string>((resolve) => (finish = resolve))
+    const first = readBoth(Promise.reject(contract), slow)
+    const state = settled(first)
+    await flush()
+    expect(state.done).toBe(false)
+    finish('late')
+    await expect(first).rejects.toBe(contract)
+    const other = { ...contract, status: 200 }
+    await expect(readBoth(Promise.resolve(1), Promise.reject(other))).rejects.toBe(other)
+    await expect(readBoth(Promise.reject(contract), Promise.reject(other))).rejects.toBe(contract)
+  })
+
+  test('a failure of the other request wins over a held contract error', async () => {
+    await expect(readBoth(Promise.reject(contract), Promise.reject({ kind: 'network' }))).rejects.toEqual({
+      kind: 'network',
+    })
+  })
 })

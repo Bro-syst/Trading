@@ -272,3 +272,53 @@ test('a malformed active list does not release the comparison while the withdraw
   expect(await screen.findByText(/Не удалось сверить оба списка/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Сверить активные и снятые' })).toBeEnabled()
 })
+
+test.each([
+  ['network', { kind: 'network' }],
+  ['HTTP', { kind: 'server', status: 500 }],
+])(
+  'a %s error of one request releases the comparison at once, while the other is still running',
+  async (_name, error) => {
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        termId: 1,
+        company: 'Компания',
+        date: card.date,
+        action: 'withdraw',
+        reason: 'Причина',
+        version: 'v1',
+        confirmed: false,
+      }),
+    )
+    const hanging = new Promise(() => undefined)
+    api.get.mockImplementation((url: string) => (url.endsWith('withdrawn') ? hanging : Promise.reject(error)))
+    mount(null)
+    await userEvent.click(screen.getByRole('button', { name: 'Сверить активные и снятые' }))
+    expect(await screen.findByText(/Не удалось сверить оба списка/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сверить активные и снятые' })).toBeEnabled()
+  },
+)
+
+test('an error of the second request releases the comparison at once, while the first is still running', async () => {
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({
+      termId: 1,
+      company: 'Компания',
+      date: card.date,
+      action: 'withdraw',
+      reason: 'Причина',
+      version: 'v1',
+      confirmed: false,
+    }),
+  )
+  const hanging = new Promise(() => undefined)
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('withdrawn') ? Promise.reject({ kind: 'network' }) : hanging,
+  )
+  mount(null)
+  await userEvent.click(screen.getByRole('button', { name: 'Сверить активные и снятые' }))
+  expect(await screen.findByText(/Не удалось сверить оба списка/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Сверить активные и снятые' })).toBeEnabled()
+})

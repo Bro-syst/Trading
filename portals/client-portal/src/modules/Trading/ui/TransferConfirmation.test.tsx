@@ -245,3 +245,35 @@ test('a malformed block answer does not release the comparison while the history
   expect(await screen.findByText(/Не удалось сверить блок и историю/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Сверить блок и историю передачи' })).toBeEnabled()
 })
+
+test.each([
+  ['network', { kind: 'network' }],
+  ['HTTP', { kind: 'server', status: 500 }],
+])(
+  'a %s error of one request releases the comparison at once, while the other is still running',
+  async (_name, error) => {
+    api.post.mockResolvedValue({ data: { id: 4, send_ids: [4], warning: null } })
+    const hanging = new Promise(() => undefined)
+    api.get.mockImplementation((url: string) => (url.endsWith('/history') ? hanging : Promise.reject(error)))
+    mount()
+    await userEvent.click(screen.getByRole('button', { name: 'Записать факт передачи' }))
+    await screen.findByText(/Результат записи неизвестен/)
+    await userEvent.click(screen.getByRole('button', { name: 'Сверить блок и историю передачи' }))
+    expect(await screen.findByText(/Не удалось сверить блок и историю/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сверить блок и историю передачи' })).toBeEnabled()
+  },
+)
+
+test('an error of the history request releases the comparison at once, while the block request is still running', async () => {
+  api.post.mockResolvedValue({ data: { id: 4, send_ids: [4], warning: null } })
+  const hanging = new Promise(() => undefined)
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('/history') ? Promise.reject({ kind: 'network' }) : hanging,
+  )
+  mount()
+  await userEvent.click(screen.getByRole('button', { name: 'Записать факт передачи' }))
+  await screen.findByText(/Результат записи неизвестен/)
+  await userEvent.click(screen.getByRole('button', { name: 'Сверить блок и историю передачи' }))
+  expect(await screen.findByText(/Не удалось сверить блок и историю/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Сверить блок и историю передачи' })).toBeEnabled()
+})

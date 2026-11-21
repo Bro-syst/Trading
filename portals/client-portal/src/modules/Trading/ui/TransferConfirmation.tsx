@@ -10,7 +10,7 @@ import {
   postBlockSend,
   type ConfirmationBlock,
 } from '../api/tradingTransferApi'
-import { bothFinished } from '../api/tradingApi'
+import { readBoth } from '../api/tradingApi'
 
 type Block = ConfirmationBlock
 const payloadSchema = z.object({
@@ -248,7 +248,7 @@ function Confirmation({
     setReviewed(false)
     setMessage('')
     try {
-      const [next, facts] = await bothFinished(fetchConfirmationBlock(block.id), fetchSendFacts())
+      const [next, facts] = await readBoth(fetchConfirmationBlock(block.id), fetchSendFacts())
       if (next.id !== block.id || next.chat_id !== block.chat_id || next.date !== block.date)
         throw new Error('invalid block')
       if (alive.current) {

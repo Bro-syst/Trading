@@ -3,17 +3,28 @@
 import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
+import { decodeApiResponse, projectApiError } from '@/core/api/errors'
 import { cardSchema } from '../model/tradingSchema'
 
 export const TRADING_PREFIX = '/api/client/v1/trading'
 
-// Two reads that are compared with each other. An error of either one (a wrong response shape included) is raised
-// only after both have finished, so the caller does not release its lock while one request is still running.
-export async function bothFinished<A, B>(first: Promise<A>, second: Promise<B>): Promise<[A, B]> {
-  const [a, b] = await Promise.allSettled([first, second])
-  if (a.status === 'rejected') throw a.reason
-  if (b.status === 'rejected') throw b.reason
+// Two reads that are compared with each other. A request that fails (network, HTTP status) rejects at once, as the
+// raw requests did before the answers were decoded in this module. A wrong response shape (decodeApiResponse marks it
+// with the code api_response_contract_invalid) used to surface only after both requests had finished, so it is held
+// until then: the caller does not release its lock on a malformed answer while the other request is still running.
+type Held<T> = { value: T } | { contractError: unknown }
+const holdContractError = <T>(read: Promise<T>): Promise<Held<T>> =>
+  read.then(
+    (value) => ({ value }),
+    (error) => {
+      if (projectApiError(error).code !== 'api_response_contract_invalid') throw error
+      return { contractError: error }
+    },
+  )
+export async function readBoth<A, B>(first: Promise<A>, second: Promise<B>): Promise<[A, B]> {
+  const [a, b] = await Promise.all([holdContractError(first), holdContractError(second)])
+  if ('contractError' in a) throw a.contractError
+  if ('contractError' in b) throw b.contractError
   return [a.value, b.value]
 }
 
