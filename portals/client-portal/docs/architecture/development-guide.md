@@ -95,7 +95,7 @@ a mocked frontend.
 6. **Page and UI**: loading/empty/error/success states, role-aware actions
    (`useAuth().user.roleCode`), confirmation for cancel/submit-type commands.
 7. **Route and nav**: follow
-   [routing-rules.md](routing-rules.md#adding-a-protected-page-future-otc-modules).
+   [routing-rules.md](routing-rules.md#adding-a-protected-page).
 8. **Tests**: per [testing-strategy.md](testing-strategy.md).
 9. **Docs**: update `backend-contracts.md`, `routing-rules.md`,
    `package-structure.md` and the client README feature list.

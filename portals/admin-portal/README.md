@@ -10,8 +10,8 @@ policy for this package: [`docs/architecture/`](docs/architecture/README.md).
 
 ## What it does
 
-There is no self-registration: administrators and client accounts are created
-by an existing administrator (or the first administrator by the backend CLI).
+There is no self-registration: administrators and staff users are created by
+an existing administrator (or the first administrator by the backend CLI).
 
 - **Sign-in** - email + password, then an inline TOTP step when the
   administrator has an authenticator app enabled. Password reset by email link
@@ -21,11 +21,13 @@ by an existing administrator (or the first administrator by the backend CLI).
 - **Administrators** (`/admins`, `/admins/:adminId`) - list, detail, create
   (email + initial password), block, archive, revoke sessions. Passwords of
   other administrators cannot be changed from the web UI.
-- **Clients** (`/clients`, `/clients/:clientAccountId`) - create a client
-  account with email + initial password (creates the account and its first
-  `client_admin` user), add users (`client_admin` or `client_user`),
-  block/unblock/archive accounts and users, revoke sessions, reset a user's
-  TOTP, replace a client user's password (revokes that user's sessions).
+- **Staff** (`/staff`, menu label "Users" / "Сотрудники", module `Clients`) -
+  paged list of the users of the single Trading workspace account (the server
+  resolves the account; the UI has no client-account selection or id), add a
+  user with email + initial password (the backend assigns the `client_user`
+  role), block/unblock/archive a user, revoke sessions, reset TOTP, replace
+  the password (revokes that user's sessions). Client accounts cannot be
+  created or listed from the web UI.
 - **Settings** (`/settings`) - own account summary, theme and language
   (`general` tab); own TOTP and own sessions (`?tab=security`).
 
@@ -43,8 +45,8 @@ cp .env.example .env.local   # optional; defaults are fine for local work
 npm run dev
 ```
 
-Open `http://localhost:5173/`. The Vite dev proxy forwards `/api` to the
-backend and rewrites `Origin`/`Referer` and dev-only cookie attributes. Proxy
+Open `http://localhost:5173/`. The Vite dev proxy forwards `/api/admin/v1` to
+the backend and rewrites `Origin`/`Referer` and dev-only cookie attributes. Proxy
 overrides (dev server only, read by `vite.config.ts`):
 
 ```bash

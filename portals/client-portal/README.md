@@ -21,9 +21,9 @@ calls `/api/admin/v1/*`.
   source, recipient chats and queue, file review, transfer history; see
   [package-structure](docs/architecture/package-structure.md) and
   [backend contracts](docs/architecture/backend-contracts.md).
-- **Settings** (`/settings`): profile (email, account
-  ID, role), sessions list / revoke / log out everywhere, TOTP enroll/disable,
-  theme and locale (en/ru), logout.
+- **Settings** (`/settings`): profile (email, role label), sessions list /
+  revoke / log out everywhere, TOTP enroll/disable, light/dark theme and
+  locale (en/ru). Logout is in the navigation.
 
 There is no self-registration: an administrator creates client accounts and
 users in the Admin Portal (email + initial password; the first user of an
@@ -77,7 +77,7 @@ npm run build          # tsc --noEmit + vite build
 static output from a non-root Nginx image on port 8080 using
 [`deployment/nginx/nginx.conf`](../deployment/nginx/nginx.conf) (SPA fallback,
 `/health`, same-origin `/api/` proxy, security headers). Build it from the
-repository root. See the
+`portals/` directory (the build context). See the
 [production deployment contract](../docs/deployment/production-deployment.md)
 and the [production backlog](../docs/development/production-backlog.md) for
 what is still required before launch.

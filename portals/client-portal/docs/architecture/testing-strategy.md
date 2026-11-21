@@ -40,17 +40,17 @@ should also include negative scenarios. No waivers.
 | API contracts, DTO decoding, invalid payload rejection | `core/api/clientApi.test.ts` |
 | Error mapping and safe messages | `core/api/errors.test.ts` |
 | Request ID/locale/version, CSRF, refresh, unauthorized | `core/api/interceptors.test.ts` |
-| Auth bootstrap, login, TOTP, logout, identity/cache clearing | `core/auth/AuthProvider.test.tsx`, `useAuth.test.tsx` |
+| Auth bootstrap, login, TOTP, logout, identity/cache clearing, sign-out notification | `core/auth/AuthProvider.test.tsx`, `useAuth.test.tsx`, `authRuntime.test.ts` |
 | Login + TOTP challenge states | `app/pages/LoginPage.test.tsx` |
 | Password links, scrubbing, policy, reset request | `app/pages/PasswordPages.test.tsx`, `core/security/passwordPolicy.test.ts` |
 | Routes, guards, redirects, not found | `core/router/routes.test.tsx`, `app/App.test.tsx` |
 | Settings, sessions, TOTP panel | `modules/Settings/SettingsPage.test.tsx`, `modules/ClientSecurity/ClientTotpPanel.test.tsx` |
 | Config parsing | `core/config/env.test.ts` |
-| i18n, preferences | `core/i18n/I18nProvider.test.tsx`, `core/preferences.test.ts` |
+| i18n, preferences, theme | `core/i18n/I18nProvider.test.tsx`, `core/preferences.test.ts`, `core/theme.test.ts`, `shared/ThemeSelect.test.tsx` |
 | Error boundary, diagnostics | `core/errors/AppErrorBoundary.test.tsx`, `core/diagnostics/frontendDiagnostics.test.ts` |
 | Dialog focus trap, Escape, focus restore | `shared/ConfirmDialog.test.tsx` |
 | No admin API/import, no secret persistence | `securityBoundary.test.ts` |
-| Trading components, API adapters and the persisted-state store | `modules/Trading/{api,model,ui,pages}/*.test.ts(x)` |
+| Trading components, API adapters, the persisted-state store and the sign-out draft cleanup | `modules/Trading/{api,model,ui,pages}/*.test.ts(x)` (cleanup: `model/signOutCleanup.test.ts`) |
 | Trading behaviour that must not change (see below) | `modules/Trading/Characterization.*.test.tsx` |
 
 ## Trading characterization tests and browser scenario
@@ -66,8 +66,9 @@ working silently.
 
 `portals/qa/tests/client-trading.spec.ts` (Playwright, mocked `/api/client/v1`) covers the
 Trading page, keyboard behaviour of the create-offer and chat-management windows (focus stays
-inside, Escape closes, focus returns) and an axe scan of the page and both windows in the light
-and dark themes at 1280 px and 390 px.
+inside, Escape closes, focus returns), the focus-ring contrast (3:1) in both themes, the open
+windows covering the floating bottom navigation on a phone, and an axe scan of the page and both
+windows in the light and dark themes at 1280 px and 390 px.
 
 ## Required tests for a new feature module
 
@@ -89,4 +90,4 @@ and dark themes at 1280 px and 390 px.
 
 Workspace-level checks (backend, both portals, container image, browser
 journeys) are described in [release QA](../../../docs/development/release-qa.md)
-and run by `scripts/release_qa.sh` at the repository root.
+and run by `scripts/release_qa.sh` in `portals/`.

@@ -36,6 +36,12 @@ a dashboard or business workflows.
    `backend/scripts/client_user_cli.py` without exposing passwords or stored
    secrets.
 
+Current Trading build (migration `0016_trading_workspace`): exactly one client
+account exists (seeded by the migration), so scenarios 1, 2 and 5 are served by
+the Admin Portal page `Сотрудники` (`/staff`): an administrator lists and adds
+employees (role `client_user`, e-mail + initial password) and manages them; the
+Admin API has no account creation, list or lifecycle routes.
+
 ## Data and lifecycle requirements
 
 ### Client account
@@ -111,6 +117,11 @@ Portal principal. The implemented families are:
   commands;
 - `POST /client-users/{client_user_id}/password`.
 
+Current Trading build (21.11.2026): the `/clients*` families and the account
+commands are not routed; instead `GET/POST /staff` lists and adds employees
+(role `client_user`) in the single workspace account, and the `/client-users/*`
+families above are routed as listed (`client_iam/api/admin_router.py`).
+
 Account and user creation require `Idempotency-Key`. Passwords are write-only,
 hashed immediately, never returned/logged/audited, and replacement revokes all
 sessions for the target user. Mutations require Admin CSRF and same-origin
@@ -129,6 +140,12 @@ The standalone `client-portal` application has exactly these route families:
 The authenticated shell contains Settings and Logout only. It must not import
 Admin Portal runtime code or contain client-management, dashboard, request,
 file, chat, finance, cashdesk, order or settlement navigation.
+
+Current Trading build (21.11.2026): the protected routes are `/trading` (the
+landing page; `/` redirects to it) and `/settings`, and the shell contains
+Trading, Settings and Logout (`core/router/routes.tsx`, `shared/navigation.tsx`).
+The Trading page includes chats and files; whether this requirement is revised
+for the Trading build is an owner decision.
 
 ## Security requirements
 

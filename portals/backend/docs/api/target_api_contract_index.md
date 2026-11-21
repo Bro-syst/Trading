@@ -9,7 +9,7 @@ against `src/app/api/router.py`, `src/app/modules/admin/api/router.py`,
 must be added here in the same increment.
 
 OTC Desk Backend serves the internal Admin Portal and the separate Client
-Portal. The current singleton Alembic head is `0015_session_lifecycle`.
+Portal. The current singleton Alembic head is `0016_trading_workspace`.
 Release blockers are tracked separately in the
 [production backlog](../../../docs/development/production-backlog.md).
 
@@ -20,14 +20,16 @@ Release blockers are tracked separately in the
 | Health/readiness/metrics | `/api/v1/*` | `app.api` | 3 |
 | Admin auth, sessions, password, TOTP, current user | `/api/admin/v1/auth/*`, `/api/admin/v1/users/me` | `admin` | 15 |
 | Administrators | `/api/admin/v1/admins*` | `admin` | 6 |
-| Admin client management | `/api/admin/v1/clients*`, `/api/admin/v1/client-users/*` | `client_iam` | 16 |
+| Admin staff / client-user management | `/api/admin/v1/staff`, `/api/admin/v1/client-users/*` | `client_iam` | 9 |
 | Client auth, sessions, password, TOTP, current user | `/api/client/v1/*` | `client_iam` | 15 |
 
 All routes are implemented and consumed by `admin-portal/` or
 `client-portal/` (metrics only by monitoring). The `/admins*` path name is kept
 for compatibility; product language calls these records administrators.
 
-Not provided by any route: self-registration, changing one's own password
+Not provided by any route: self-registration, creating or managing Client
+accounts (Trading has exactly one, seeded by migration `0016_trading_workspace`;
+the historical `/api/admin/v1/clients*` family is absent), changing one's own password
 while signed in, issuing password-setup links, unblocking an administrator,
 replacing another administrator's password or resetting another
 administrator's TOTP (the last three only via `scripts/platform_admin_cli.py`).
@@ -162,17 +164,10 @@ Administrators are peers. Block/archive/revoke-sessions on one's own id is
 rejected with `admin_self_action_forbidden`. Do not introduce a role hierarchy
 or product-domain permissions unless a reviewed OTC Desk requirement adds them.
 
-## Admin Client Management
+## Admin Staff And Client-User Management
 
-- `GET /api/admin/v1/clients`
-- `POST /api/admin/v1/clients`
-- `GET /api/admin/v1/clients/{client_account_id}`
-- `GET /api/admin/v1/clients/{client_account_id}/users`
-- `POST /api/admin/v1/clients/{client_account_id}/users`
-- `POST /api/admin/v1/clients/{client_account_id}/block`
-- `POST /api/admin/v1/clients/{client_account_id}/unblock`
-- `POST /api/admin/v1/clients/{client_account_id}/archive`
-- `POST /api/admin/v1/clients/{client_account_id}/revoke-sessions`
+- `GET /api/admin/v1/staff`
+- `POST /api/admin/v1/staff`
 - `GET /api/admin/v1/client-users/{client_user_id}`
 - `POST /api/admin/v1/client-users/{client_user_id}/block`
 - `POST /api/admin/v1/client-users/{client_user_id}/unblock`
@@ -181,42 +176,45 @@ or product-domain permissions unless a reviewed OTC Desk requirement adds them.
 - `POST /api/admin/v1/client-users/{client_user_id}/password`
 - `POST /api/admin/v1/client-users/{client_user_id}/reset-totp`
 
+Trading allows exactly one Client account (the staff workspace; unique index
+`uq_client_accounts_trading_workspace`). `/staff` always addresses it: the
+service resolves the single active account and fails with
+`staff_workspace_unavailable` otherwise. There are no account list/create/
+lifecycle routes (`/clients*`); the account service code for them is not routed.
+
 Request bodies:
 
-- `POST /clients`: `{email, password}` - creates the account and its first
-  user with role `client_admin`; returns `201 {account, primary_user}`;
-- `POST /clients/{client_account_id}/users`: `{email, password, role_code}`
-  with `role_code` `client_admin` | `client_user`; returns `201 {user}`;
+- `POST /staff`: `{email, password}` - adds a user with role `client_user` to
+  the workspace; returns `201 {user}`;
 - `POST /client-users/{client_user_id}/password`: `{new_password}`; returns
   `{target_type, id, result: "password_replaced", revoked_sessions}` and
   revokes that user's sessions;
 - lifecycle/revoke/reset-totp commands take an empty JSON object `{}` and return
   `{target_type, id, status, revoked_sessions}`.
 
-`ClientAccount` is `{id, status, created_at, updated_at}` (no company name
-yet); `ClientUser` is `{id, client_account_id, email, role_code, status,
-totp_enabled, last_login_at, created_at, updated_at}`. Lists use `limit`
-default 50/max 200 and `offset` default 0, ordered by `created_at DESC, id
-DESC`, and return `{items, total, limit, offset}`. Errors use the standard safe
-envelope.
+`StaffUser` is `{id, email, role_code, status, totp_enabled, last_login_at,
+created_at, updated_at}`; `ClientUser` (returned by `/client-users/{id}`) adds
+`client_account_id`. `GET /staff` uses `limit` default 50/max 200 and `offset`
+default 0 and returns `{items, total, limit, offset}`. Errors use the standard
+safe envelope.
 
 Only an existing active Admin principal may call these routes. Every POST uses
-the established Admin CSRF/same-origin protection. Account/user creation also
-requires a 16..128 printable-ASCII `Idempotency-Key` header (missing:
+the established Admin CSRF/same-origin protection. `POST /staff` also requires a
+16..128 printable-ASCII `Idempotency-Key` header (missing:
 `400 idempotency_key_required`). Its raw value and request body are never
 persisted: PostgreSQL stores only the SHA-256 key hash, keyed HMAC-SHA-256
 canonical-intent fingerprint and schema-validated safe `201` response for 24
 hours. Same unexpired key/same intent replays; changed intent returns
 `409 idempotency_key_conflict`.
 
-Account block/archive revokes the sessions of all its users; user
-block/archive and TOTP reset revoke that user's sessions; archive is terminal.
-Repeating a command whose target status is already reached succeeds safely.
+User block/archive and TOTP reset revoke that user's sessions; archive is
+terminal. Repeating a command whose target status is already reached succeeds
+safely.
 
 ## Browser consumers
 
-The Admin Portal consumes the Admin-management family on protected `/clients`
-and `/clients/:clientAccountId` pages. The separate Client Portal consumes the
+The Admin Portal consumes the staff/client-user family on the protected
+`/staff` page (`Сотрудники`). The separate Client Portal consumes the
 Client auth/session/password/TOTP families. Client and Admin routes use the safe
 `{ "code": string, "message": string }` envelope with request correlation and
 without reflected input or exception details.

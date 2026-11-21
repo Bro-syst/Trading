@@ -11,7 +11,7 @@ token exists only while the request is created and, later, in worker memory
 immediately before the provider call.
 
 Migration `0014_password_delivery` adds the protected delivery model. The
-current singleton Alembic head is `0015_session_lifecycle`. The 0014 migration adds the
+current singleton Alembic head is `0016_trading_workspace`. The 0014 migration adds the
 token purpose and delivery lease/retry fields, makes every legacy non-terminal
 outbox row a terminal `LEGACY_CAPABILITY_UNAVAILABLE` record, and installs the
 database constraints required by the worker.
@@ -77,7 +77,7 @@ poetry run alembic heads
 Expected head:
 
 ```text
-0015_session_lifecycle (head)
+0016_trading_workspace (head)
 ```
 
 5. Deploy only 0014-compatible API and worker binaries, run the bounded worker

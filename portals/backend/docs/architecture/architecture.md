@@ -20,7 +20,7 @@ The application is one service with two implemented, isolated browser contours:
 the internal Admin Portal and the separate Client Portal. This is not two
 copied backends: shared security primitives stay contour-neutral and each
 identity/API surface has an explicit owner. The current singleton Alembic head
-is `0015_session_lifecycle`.
+is `0016_trading_workspace`.
 
 Default stack:
 

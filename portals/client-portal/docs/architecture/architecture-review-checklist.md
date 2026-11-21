@@ -32,7 +32,7 @@ to call outside `/api/client/v1/*`, or has no test plan.
 - [ ] Destructive/irreversible actions use `ConfirmDialog` and block double
       submit (Trading: confirmation by the form, see development-guide).
 - [ ] No secrets in `localStorage`, `sessionStorage`, IndexedDB, URLs or logs.
-- [ ] All copy is in the catalog for `en` and `ru`.
+- [ ] All copy is in the catalog for `en` and `ru` (Trading is Russian-only by decision, see development-guide).
 - [ ] Role-based UI hiding is backed by backend enforcement and `forbidden`
       handling.
 - [ ] Auth, interceptors, guard or router changes are intentional and covered

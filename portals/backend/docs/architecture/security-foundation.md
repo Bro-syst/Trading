@@ -19,7 +19,7 @@ Current password paths:
 
 | Path | Admin contour | Client contour |
 | --- | --- | --- |
-| Initial password | set by the creating admin (`POST /api/admin/v1/admins`) or CLI | set by an admin (`POST /api/admin/v1/clients`, `.../clients/{id}/users`) or CLI |
+| Initial password | set by the creating admin (`POST /api/admin/v1/admins`) or CLI | set by an admin (`POST /api/admin/v1/staff`) or CLI |
 | Replacement by someone else | CLI `platform_admin_cli.py set-password` only | `POST /api/admin/v1/client-users/{id}/password` or CLI; revokes the user's sessions |
 | Forgotten password | e-mail reset link (`#reset_token`), needs SMTP worker | same |
 | Change own password while signed in | not implemented | not implemented |
@@ -59,7 +59,7 @@ legacy contract.
 
 Both portal contours use cookie-based auth with separate principals, audiences,
 origins and cookie names at singleton Alembic head
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 TOTP secrets for both contours use versioned AES-256-GCM envelopes with an
 authenticated key identifier. `OTC_TOTP_SECRET_WRAP_KEY` is the sole

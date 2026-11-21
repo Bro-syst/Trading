@@ -9,8 +9,8 @@ Implemented runtime scope includes health/readiness/metrics, administrator and
 client password authentication, DB-backed cookie sessions,
 refresh/logout/session revocation, password setup/reset, TOTP management, Admin
 and Client TOTP login challenges, administrator management, client accounts
-with multiple account-scoped users,
-Admin client-management APIs, protected SMTP password delivery, security audit
+with account-scoped users (Trading keeps exactly one account),
+Admin staff/client-user management APIs, protected SMTP password delivery, security audit
 persistence, request-correlated redacted JSON operational events, bounded
 process-local metrics and operator CLIs.
 

@@ -10,7 +10,7 @@ Backend implementation.
 ## Current Boundary
 
 OTC Desk Backend runs an internal Admin Portal and a separate, isolated
-Client Portal at singleton Alembic head `0015_session_lifecycle`.
+Client Portal at singleton Alembic head `0016_trading_workspace`.
 
 Allowed current product areas:
 
@@ -30,8 +30,8 @@ Implemented Client Portal foundation:
 
 - client accounts/users and recovery CLI;
 - client auth/session/password and TOTP APIs;
-- Admin client-management API;
-- Admin Portal `Clients` UI at `/clients` and `/clients/:clientAccountId`;
+- Admin staff/client-user management API;
+- Admin Portal `Сотрудники` UI at `/staff`;
 - separate Client Portal Settings/Logout application.
 
 ## Future OTC Desk Areas
@@ -83,7 +83,7 @@ Current allowed route groups:
 
 - `/api/v1/health`, `/api/v1/health/readiness`, `/api/v1/metrics`;
 - `/api/admin/v1/*` for Admin Portal auth, sessions, security, administrator
-  management and client management (`/clients*`, `/client-users/*`);
+  management and staff/client-user management (`/staff`, `/client-users/*`);
 - `/api/client/v1/*` for Client Portal auth, sessions, password and TOTP.
 
 The exact list is the [API contract index](../api/target_api_contract_index.md).
@@ -121,7 +121,7 @@ foundation state:
 - email outbox rows needed by auth flows;
 - `client_accounts`, `client_users` and Client TOTP/challenge records, always
   owned by `client_iam`;
-- client-management idempotency records, owned by `client_iam`.
+- admin staff/client-management idempotency records, owned by `client_iam`.
 
 New OTC Desk business tables (quotes, orders, deals, balances, ...) require
 their own owner module, migrations and reviewed TZ, and reference

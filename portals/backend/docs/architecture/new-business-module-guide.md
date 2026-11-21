@@ -77,7 +77,7 @@ repositories or models.
 4. Set `EXPECTED_SCHEMA_REVISION` in `src/app/infrastructure/db/schema.py` to
    the new revision (operator CLIs and the worker refuse any other head).
 5. Update tests and docs that pin the previous head
-   (`grep -rn 0015_session_lifecycle tests docs README.md`).
+   (`grep -rn 0016_trading_workspace tests docs README.md`).
 6. Verify: `OTC_MIGRATION_ENVIRONMENT=dev poetry run alembic upgrade head` and
    `poetry run alembic heads` (exactly one head).
 

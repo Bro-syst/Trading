@@ -131,14 +131,14 @@ accept an error/message/stack payload. Accessible confirmation tests cover
 modal name/description, initial focus, Tab containment, Escape, pending-command
 lock and focus restoration.
 
-For `Clients`, tests prove Admin-only namespace use, exact DTO mapping, list/detail loading-empty-error-success
+For `Clients` (the `/staff` page), tests prove Admin-only namespace use, exact DTO mapping, list loading-empty-error-success
 states, confirmation and safe failure for every command, URL pagination, no
 password persistence or automatic retry, and absence of `/api/client/v1/*`
 calls.
 
 The pagination regression suite additionally proves the causal pagination
 contract in real React Router composition: initial/direct navigation,
-PUSH/POP/REPLACE, deliberate Previous/Next, identity changes, account creation
+PUSH/POP/REPLACE, deliberate Previous/Next, identity changes
 and add-user reset are explicit episodes; stale and out-of-order generations
 cannot render or navigate; offset/limit echo mismatches require an explicit
 retry; and each episode performs at most one automatic replacement. The exact
@@ -163,10 +163,10 @@ ambiguous transport retry. The status matrix covers `100`, `200`, `599`,
 `NaN`, both infinities, `99`, `600`, a fractional number, a numeric string and
 `null` through the shared reader, mapper, projector and actual interceptor.
 
-The `Clients` page suite also covers pending browser POP for both collections,
-direct navigation under StrictMode for both collections, and successful account
-creation mounting the real detail/users route. Any stale or mismatched
-transition, or a second automatic replacement in one episode, is a defect.
+The `Clients` page suite also covers pending browser POP and direct navigation
+under StrictMode for the staff collection, and add-user resetting the offset
+before the authoritative refetch. Any stale or mismatched transition, or a
+second automatic replacement in one episode, is a defect.
 
 The focused `Clients` gate is:
 

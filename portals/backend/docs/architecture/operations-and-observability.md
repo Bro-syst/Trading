@@ -20,13 +20,13 @@ Settings changes must update:
 Secrets must not be committed to docs, tests or defaults.
 
 The operational database checkpoint is singleton head
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 The deployment configures separate Admin and Client frontend origins, audiences
 and cookie names. Admin Portal uses port `5173` locally; the implemented Client
 Portal uses port `5174`.
 
-Client-management idempotency additionally requires
+Staff-creation idempotency (`POST /api/admin/v1/staff`) additionally requires
 `OTC_IDEMPOTENCY_HMAC_KEY` with at least 32
 characters. Production startup rejects both the built-in development default and
 the committed `.env.example` value `replace-with-at-least-32-characters`. The
@@ -179,12 +179,15 @@ are forbidden.
 Admin client management adds `admin.client_account.*` and
 `admin.client_user.*` events for create, lifecycle, explicit session revoke,
 password replacement and TOTP reset. Metadata contains the Admin actor id,
-target account/user ids, status transition and aggregate counts only. Passwords,
+target account/user ids, status transition and aggregate counts only. In the
+Trading application the Admin API routes only the user events
+(`admin.client_user.*`); `admin.client_account.*` events are emitted by the
+not-routed account use cases. Passwords,
 raw idempotency keys/bodies, HMAC fingerprints, TOTP material, challenges,
 cookies and session tokens are forbidden.
 
 Creation replay state is stored in `client_admin_idempotency_records` at
-Alembic head `0015_session_lifecycle`. Only SHA-256 raw-key hashes,
+Alembic head `0016_trading_workspace` (table created by `0011`). Only SHA-256 raw-key hashes,
 keyed-HMAC canonical-intent fingerprints and schema-validated safe creation
 responses are persisted for exactly 24 hours using PostgreSQL database time.
 The claim, target/Auth Hub writes and audit share one Unit of Work; failed
@@ -237,9 +240,9 @@ Current scripts: `platform_admin_cli.py` (plus `create_admin.py` and
 `auth_retention_cli.py` and the disposable-database `reset_db.py`.
 
 The backend provides `scripts/client_user_cli.py` for
-account/user bootstrap and recovery. It requires explicit `dev`/`test`
+account/user bootstrap and recovery. It requires explicit `dev`/`test`/`prod`
 selection, validates exact singleton migration head
-`0015_session_lifecycle`, keeps
+`0016_trading_workspace`, keeps
 passwords out of argv/output/audit and disposes its engine. The full command
 surface is documented in `docs/guides/client_user_cli.md`.
 The `reset-totp` command invalidates factor/pending/challenge state and

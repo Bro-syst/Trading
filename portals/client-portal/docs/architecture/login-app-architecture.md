@@ -17,7 +17,8 @@ form (password changes go through reset or an administrator).
 | Piece | Responsibility |
 | --- | --- |
 | `core/auth/AuthProvider.tsx` | Owns `status` (`loading`/`authenticated`/`anonymous`/`blocked`/`unavailable`), current `user`, `login`, `verifyTotp`, `logout`, `logoutAll`, `retryBootstrap`. |
-| `core/auth/authRuntime.ts` | In-memory CSRF cookie name and the `unauthorized` event bus. |
+| `core/auth/authRuntime.ts` | In-memory CSRF cookie name, the `unauthorized` event bus and the `signed out` notification (`subscribeSignedOut` / `notifySignedOut`). |
+| `app/registerSignOutCleanup.ts` | Subscribes the Trading draft cleanup (`modules/Trading/model/signOutCleanup.ts`) to the sign-out notification. |
 | `core/api/apiClient.ts` | Credentialed axios client and interceptors (request ID, locale, version, CSRF, refresh, error mapping). |
 | `core/api/clientApi.ts` | Endpoint functions with strict Zod decoding. |
 | `core/auth/passwordAccessToken.ts` | Fragment token extraction and URL scrubbing. |
@@ -40,7 +41,7 @@ A generation counter discards results of superseded requests.
 
 ```text
 POST /auth/login {email, password}
-  ├─ auth_state=authenticated → cookies set → acceptSession → navigate(from | /settings)
+  ├─ auth_state=authenticated → cookies set → acceptSession → navigate(from | /trading)
   └─ auth_state=totp_required {challenge_token, expires_at}
         → no session, status=anonymous, challenge kept in LoginPage state
         → POST /auth/totp/verify {challenge_token, code}
@@ -68,7 +69,15 @@ POST /auth/login {email, password}
   and CSRF name, and the guard redirects to `/login`.
 - Concurrent 401s share one in-flight refresh.
 - `logout` calls `POST /auth/logout` and always clears local state, even if the
-  request fails. `logoutAll` calls `POST /auth/logout-all` and clears state.
+  request fails. `logoutAll` calls `POST /auth/logout-all` and clears state
+  (also when the request fails).
+- Only these two explicit sign-outs call `notifySignedOut({accountId, userId})`
+  before the state becomes `anonymous`; an expired session (401), a failed
+  login, a failed bootstrap and a change of user do not. The registered
+  subscriber removes the signed-out user's unsent Trading drafts from
+  `sessionStorage`; markers of sent requests with an unknown outcome stay
+  ([tz-trading-refactor.md](tz-trading-refactor.md) §15). A failing subscriber
+  never keeps the user signed in.
 - Revoking another session (`DELETE /auth/sessions/{id}`) is done from
   Settings; the current session cannot be revoked there.
 

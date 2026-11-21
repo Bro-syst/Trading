@@ -26,8 +26,8 @@ Current implemented areas (module `admin`):
 - administrator list/detail/create (e-mail + initial password);
 - administrator block/archive/session revoke (not on oneself).
 
-Client management under the same prefix (`/clients*`, `/client-users/*`) is
-owned by `client_iam`; see [client_contour.md](client_contour.md).
+Staff/client-user management under the same prefix (`/staff`,
+`/client-users/*`) is owned by `client_iam`; see [client_contour.md](client_contour.md).
 
 Not available on the web (CLI `scripts/platform_admin_cli.py` only): unblock an
 administrator, replace another administrator's password, reset another

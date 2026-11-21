@@ -2,7 +2,8 @@
 
 Status: `done` (measured 2026-11-21, after the Trading UI was ported from
 the legacy SQLite cabinet; the findings were handled on branch
-`refactor/client-trading`, awaiting merge — see the Result column and
+`refactor/client-trading`, merged into `main` on 2026-11-21 (`f685a32`; the pre-testing
+changes followed in `bf07e25`) — see the Result column and
 [tz-trading-refactor.md](tz-trading-refactor.md)).
 
 The application shell is in good shape: one route table, one layout route

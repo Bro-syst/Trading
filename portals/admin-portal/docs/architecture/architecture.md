@@ -16,13 +16,15 @@ product scope (see [OTC Desk overview](../../../docs/product/otc-desk-overview.m
   "change own password" form;
 - administrator management (`Admins`): list, detail, create with email +
   initial password, block, archive, revoke sessions;
-- client management (`Clients`): client accounts and their users, lifecycle
-  commands, session revocation, TOTP reset and password replacement;
+- staff management (`Clients` module, route `/staff`): the users of the single
+  Trading workspace account (resolved by the server, no account id in the UI),
+  adding a user, lifecycle commands, session revocation, TOTP reset and
+  password replacement;
 - own settings (`Settings`, `AdminSecurity`): account summary, theme, locale,
   own TOTP, own sessions.
 
-`Clients` is an administrator-only view of Client IAM. It uses only
-`/api/admin/v1/clients*` and `/api/admin/v1/client-users*` and never calls the
+`Clients` is an administrator-only view of Client IAM users. It uses only
+`/api/admin/v1/staff` and `/api/admin/v1/client-users/*` and never calls the
 Client Portal namespace `/api/client/v1/*`. Whether administrators may act in
 the Client Portal is an open decision
 ([ADR-0002](../../../docs/adr/0002-admin-access-to-client-portal.md)); until it
@@ -82,7 +84,7 @@ New functionality grows through a domain module under `src/modules/<Domain>`.
 A module may contain `api`, `model`, `pages`, `ui`, `lib`, `types` and tests.
 Move code to `src/shared` only after real app-local reuse exists.
 
-Example: in `src/modules/Clients` the list/detail/form/command models stay
+Example: in `src/modules/Clients` the list/form/command models stay
 distinct from transport DTOs; client persistence and lifecycle decisions
 remain backend-owned.
 

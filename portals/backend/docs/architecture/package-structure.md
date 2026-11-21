@@ -139,13 +139,13 @@ Do not add module business rules to shared infrastructure.
 `src/app/modules/client_iam` follows the same
 module layout and owns account/user/status/TOTP/challenge data, application use
 cases, a client-facing `/api/client/v1/*` adapter and an admin-authenticated
-`/api/admin/v1/clients*` adapter. It owns API-neutral account/user
+`/api/admin/v1/staff` + `/api/admin/v1/client-users/*` adapter. It owns API-neutral account/user
 application and persistence layers, `api/`,
 `application/auth_*` and `infrastructure/db/auth_repository.py` for Client
 password/session behavior, plus `application/totp_*`,
 `infrastructure/db/totp_repository.py` and the TOTP routes.
 The Client adapters are consumed by `client-portal` at singleton head
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 The Admin module may authenticate the management actor, but it must not own or
 import Client IAM ORM/repository internals. Generic cryptography, cookie, JWT

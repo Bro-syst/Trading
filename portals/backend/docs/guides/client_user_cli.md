@@ -5,10 +5,12 @@ Status: `active_operator_guide`
 This guide describes the implemented Client identity bootstrap and recovery
 commands. Client HTTP APIs and the browser application are documented
 separately; the CLI is an operator interface, not a replacement for them. The
-day-to-day path is the Admin Portal (`POST /api/admin/v1/clients` and related
-routes); the CLI mirrors it for bootstrap and recovery. `create-account`
-creates the account and its first user with role `client_admin`; CLI actions
-are audited as `ops.client_account.*` / `ops.client_user.*`.
+day-to-day path is the Admin Portal page `Сотрудники` (`/staff`), which uses
+`GET`/`POST /api/admin/v1/staff` and `/api/admin/v1/client-users/{id}/...`
+(there is no account-creation route in the Trading application); the CLI
+covers bootstrap and recovery. Outside Trading, `create-account` creates the
+account and its first user with role `client_admin`; CLI actions are audited
+as `ops.client_account.*` / `ops.client_user.*`.
 
 Trading allows exactly one Client account (the staff workspace, unique index
 `uq_client_accounts_trading_workspace`). Migration `0016_trading_workspace`

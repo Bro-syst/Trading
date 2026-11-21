@@ -43,7 +43,7 @@ application operations.
 
 ## Migration and deployment
 
-The singleton Alembic head is `0015_session_lifecycle`. Before deploying API,
+The singleton Alembic head is `0016_trading_workspace`. Before deploying API,
 workers or operator commands:
 
 1. stop old writers or keep them behind the normal maintenance fence;
@@ -51,7 +51,7 @@ workers or operator commands:
 3. set `OTC_MIGRATION_ENVIRONMENT` to the target environment;
 4. run `poetry run alembic upgrade head` from `backend/`;
 5. verify `poetry run alembic current` reports only
-   `0015_session_lifecycle`;
+   `0016_trading_workspace`;
 6. deploy the compatible API, password worker and scheduled retention command;
 7. smoke Admin and Client login, refresh, session list and logout.
 
