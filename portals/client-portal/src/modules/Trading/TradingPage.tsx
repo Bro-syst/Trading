@@ -14,7 +14,7 @@ import {
 import { CardDetails } from './CardDetails'
 import { OfferCard } from './OfferCard'
 import { cardSchema } from './tradingSchema'
-import { usePersistedSnapshot, usePersistedValue } from './persistedState'
+import { removePersisted, subscribePersisted, usePersistedSnapshot, usePersistedValue } from './persistedState'
 import { CreateOffer } from './CreateOffer'
 import { Lifecycle } from './Lifecycle'
 import { RecipientQueue } from './RecipientQueue'
@@ -97,40 +97,37 @@ export function TradingPage() {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [, updateCreated] = useState(0)
   const [savedEdit, setSavedEdit] = useState<{ owner: string; card: Card } | null>(null)
   const currentOwner = user ? createStorageKeys(user.clientAccountId, user.userId).draft : ''
   const lifecycleKey = user ? lifecycleStorageKey(storageOwner(user.clientAccountId, user.userId)) : ''
   const lifecyclePending = !!usePersistedValue(lifecycleKey || null)
   const resultKey = user ? createStorageKeys(user.clientAccountId, user.userId).result : null
+  const resultRaw = usePersistedValue(resultKey)
   let created: Card | null = null
-  if (resultKey) {
+  if (resultRaw) {
     try {
-      const raw = sessionStorage.getItem(resultKey)
-      const parsed = raw ? cardSchema.safeParse(JSON.parse(raw)) : null
+      const parsed = cardSchema.safeParse(JSON.parse(resultRaw))
       created = parsed?.success ? parsed.data : null
     } catch {
       created = null
     }
   }
   const attachmentKey = user ? createStorageKeys(user.clientAccountId, user.userId).attachmentResultPrefix : null
+  const attachmentRaw = usePersistedValue(created && attachmentKey ? attachmentKey + created.term_id : null)
   let hasAttachments = false
   let attachmentFiles: { name: string; size: number }[] | null = null
-  if (created && attachmentKey) {
-    const raw = sessionStorage.getItem(attachmentKey + created.term_id)
-    if (raw) {
-      hasAttachments = true
-      try {
-        const parsed = z
-          .object({
-            termId: z.literal(created.term_id),
-            files: z.array(z.object({ name: z.string(), size: z.number().int().positive() })).min(1),
-          })
-          .safeParse(JSON.parse(raw))
-        if (parsed.success) attachmentFiles = parsed.data.files
-      } catch {
-        /* damaged evidence stays visible and requires manual review */
-      }
+  if (created && attachmentRaw) {
+    hasAttachments = true
+    try {
+      const parsed = z
+        .object({
+          termId: z.literal(created.term_id),
+          files: z.array(z.object({ name: z.string(), size: z.number().int().positive() })).min(1),
+        })
+        .safeParse(JSON.parse(attachmentRaw))
+      if (parsed.success) attachmentFiles = parsed.data.files
+    } catch {
+      /* damaged evidence stays visible and requires manual review */
     }
   }
   const attachmentOwner = user ? storageOwner(user.clientAccountId, user.userId) : ''
@@ -140,17 +137,18 @@ export function TradingPage() {
   const createdUpload = usePersistedValue(createdUploadKey || null)
   const createdShare = usePersistedValue(createdUploadKey ? uploadShareKey(createdUploadKey) : null)
   const attachmentBusy = !!createdUploadKey && (!!createdUpload || !!createdShare || fileWork)
-  useEffect(() => {
-    const completed = (event: Event) => {
-      if ((event as CustomEvent).detail === resultKey) {
-        updateCreated((value) => value + 1)
-        setCreating(false)
-        void client.resetQueries({ queryKey: ['trading-search'] })
-      }
-    }
-    window.addEventListener('trading-create-completed', completed)
-    return () => window.removeEventListener('trading-create-completed', completed)
-  }, [resultKey, client])
+  useEffect(
+    () =>
+      subscribePersisted((key) => {
+        // A creation that ends after its form was closed (or replaced by the form of a remounted page) cannot call
+        // onCreated: the announced result closes the form and resets the list. onCreated does the same for a live form.
+        if (resultKey && key === resultKey && sessionStorage.getItem(resultKey)) {
+          setCreating(false)
+          void client.resetQueries({ queryKey: ['trading-search'] })
+        }
+      }),
+    [resultKey, client],
+  )
   const [draft, setDraft] = useState<Filters>(() => ({
     date: localDate(),
     q: '',
@@ -461,7 +459,6 @@ export function TradingPage() {
                 onClose={() => setCreating(false)}
                 onCreated={(date, item) => {
                   void item
-                  updateCreated((value) => value + 1)
                   const clean = {
                     ...draft,
                     date,
@@ -480,9 +477,7 @@ export function TradingPage() {
                   }
                   setDraft(clean)
                   setFilters(clean)
-                  // The completion event has already reset the list when the form closed by itself. Only the
-                  // "back to offers" button after an upload comes without the event; it needs its own reset.
-                  if (!client.isFetching({ queryKey: ['trading-search', clean] })) applySearch(clean)
+                  applySearch(clean)
                   setCreating(false)
                 }}
               />
@@ -517,13 +512,12 @@ export function TradingPage() {
                 ) : (
                   <p role="alert">Сведения о выбранных файлах повреждены. Проверьте документы вручную.</p>
                 )}
-                <DocumentUpload card={created} onUpdated={() => updateCreated((value) => value + 1)} />
+                <DocumentUpload card={created} onUpdated={() => {}} />
                 <button
                   type="button"
                   disabled={attachmentBusy}
                   onClick={() => {
-                    if (attachmentKey) sessionStorage.removeItem(attachmentKey + created.term_id)
-                    updateCreated((value) => value + 1)
+                    if (attachmentKey) removePersisted(attachmentKey + created.term_id)
                   }}
                 >
                   Сверил выбранные файлы и продолжить
@@ -535,8 +529,7 @@ export function TradingPage() {
               className="secondary"
               disabled={hasAttachments}
               onClick={() => {
-                if (resultKey) sessionStorage.removeItem(resultKey)
-                updateCreated((value) => value + 1)
+                if (resultKey) removePersisted(resultKey)
               }}
             >
               Закрыть результат

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
+import { announcePersisted } from './persistedState'
 import { cardSchema } from './tradingSchema'
 import { DocumentUpload, validateDocumentFiles } from './DocumentUpload'
 import type { ApiError } from '@/core/api/errors'
@@ -321,12 +322,13 @@ function CreateOfferForm({
       if (alive.current && files.length) {
         setPending(null)
         setCreatedWithFiles(result.item)
+      } else if (alive.current) {
+        setPending(null)
+        onCreated(payload.date, result.item)
       } else {
-        window.dispatchEvent(new CustomEvent('trading-create-completed', { detail: resultKey }))
-        if (alive.current) {
-          setPending(null)
-          onCreated(payload.date, result.item)
-        }
+        // The form is gone, so onCreated cannot tell the page (possibly a newer one) that the creation ended:
+        // announce the stored result. A live form reports through onCreated, which makes the one announcement.
+        announcePersisted(resultKey)
       }
     } catch (caught) {
       const status = (caught as ApiError).status

@@ -84,3 +84,16 @@ test('the review of the created offer stays locked during an upload and unlocks 
   expect(sessionStorage.getItem(uploadKey)).toBeNull()
   await waitFor(() => expect(review()).toBeEnabled())
 })
+
+test('closing the result removes it from the page and from the storage', async () => {
+  sessionStorage.removeItem(attachmentKey)
+  render(
+    <QueryClientProvider client={createPortalQueryClient()}>
+      <TradingPage />
+    </QueryClientProvider>,
+  )
+  expect(screen.getByRole('heading', { name: 'Предложение создано: Результат' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Закрыть результат' }))
+  expect(screen.queryByRole('heading', { name: 'Предложение создано: Результат' })).not.toBeInTheDocument()
+  expect(sessionStorage.getItem(resultKey)).toBeNull()
+})

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
@@ -84,6 +84,7 @@ test('retrying after a failed refresh hides the old error while the request runs
 test('an equal list that arrives after a creation during file work is still reported as possibly changed', async () => {
   let searches = 0
   let finish!: (value: unknown) => void
+  let complete!: (value: unknown) => void
   route(() => {
     searches++
     if (searches === 1) return Promise.resolve(answer('Пример'))
@@ -91,18 +92,34 @@ test('an equal list that arrives after a creation during file work is still repo
       finish = resolve
     })
   })
+  post.mockReturnValueOnce(
+    new Promise((resolve) => {
+      complete = resolve
+    }),
+  )
   mount()
   await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
   const input = screen.getByLabelText('Файлы компании') as HTMLInputElement
   await userEvent.upload(input, new File(['x'], 'важный.txt'))
-  act(() => {
-    window.dispatchEvent(
-      new CustomEvent('trading-create-completed', { detail: 'trading-create-result-v2:account-a:user-a' }),
-    )
+  // The creation is started, its form is closed, and the answer arrives while the file is still selected.
+  await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
+  await screen.findByRole('option', { name: 'Чат' })
+  const dialog = within(document.querySelector('.create-offer-dialog') as HTMLElement)
+  await userEvent.selectOptions(dialog.getByLabelText('Тип предложения'), 'company')
+  await userEvent.selectOptions(dialog.getByLabelText('Чат-источник'), '2')
+  await userEvent.type(dialog.getByLabelText('Название компании'), 'Создаваемая')
+  await userEvent.click(dialog.getByRole('button', { name: 'Создать предложение' }))
+  await userEvent.click(dialog.getByRole('button', { name: 'Закрыть форму создания' }))
+  expect(searches).toBe(1)
+  await act(async () => {
+    complete({
+      data: { item: { ...card, company: 'Создаваемая' }, term_id: card.term_id, invoice_id: null, duplicate: false },
+    })
   })
   await waitFor(() => expect(searches).toBe(2))
   finish(answer('Пример'))
   expect(await screen.findByText(/они могли измениться/)).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Предложение создано: Создаваемая' })).toBeInTheDocument()
   expect(input.files?.[0]).toBeDefined()
 })
 
@@ -130,13 +147,12 @@ test('returning to previously applied filters does not show the old list before 
   expect(await screen.findByText('Третий список', { selector: 'strong' })).toBeInTheDocument()
 })
 
-// Known residual difference to the revision counter: the completion event resets the entry of the filters still on
-// screen before onCreated switches to the cleared ones, so one extra request goes out for the old filters. Step 4
-// (one completion signal) removes it; the expected number for custom filters then becomes 1.
+// The creation reports once (onCreated, or the announced result when its form is gone), so a creation under custom
+// filters requests only the cleared list, as it did with the revision counter.
 test.each([
-  { name: 'default filters', query: '', extra: 0 },
-  { name: 'custom filters', query: 'пример', extra: 1 },
-])('a creation under $name requests the cleared list', async ({ query, extra }) => {
+  { name: 'default filters', query: '' },
+  { name: 'custom filters', query: 'пример' },
+])('a creation under $name requests the cleared list exactly once', async ({ query }) => {
   const urls: string[] = []
   route((url) => {
     urls.push(url)
@@ -162,5 +178,5 @@ test.each([
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
   })
-  expect(urls.length - before).toBe(1 + extra)
+  expect(urls.length - before).toBe(1)
 })
