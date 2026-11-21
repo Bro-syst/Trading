@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
+import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
 import {
   commonTextKey,
   confirmKey,
@@ -47,7 +48,6 @@ function readOtherDrafts(key: string): Record<string, string> {
   }
 }
 const inflight = new Set<string>()
-const eventName = 'trading-preparation-state'
 export function TransferPreparation({
   owner,
   date,
@@ -111,17 +111,13 @@ function Preparation({
   const key = prepareKey(owner)
   const refreshKey = prepareRefreshKey(key)
   const [needsRefresh, setNeedsRefresh] = useState(() => !!sessionStorage.getItem(refreshKey))
-  const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
+  const raw = usePersistedValue(key)
   const [chosen, setChosen] = useState<Array<{ id: number; version: string }>>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [block, setBlock] = useState<Block | null>(null)
-  const [, refreshConfirmation] = useState(0)
-  useEffect(() => {
-    const listener = () => refreshConfirmation((x) => x + 1)
-    window.addEventListener('trading-confirm-state', listener)
-    return () => window.removeEventListener('trading-confirm-state', listener)
-  }, [])
+  // The confirmation of the shown block is written by TransferConfirmation.
+  const blockConfirmation = usePersistedValue(block ? confirmKey(owner, block.id) : null)
   const [blockInput, setBlockInput] = useState(() => {
     try {
       return String(JSON.parse(sessionStorage.getItem(key) ?? '{}').blockId ?? '')
@@ -141,15 +137,10 @@ function Preparation({
   const [otherText, setOtherText] = useState(() => readOtherDrafts(textOtherKey(textKey)))
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === key) setRaw(sessionStorage.getItem(key))
-    }
-    window.addEventListener(eventName, listener)
     return () => {
       alive.current = false
-      window.removeEventListener(eventName, listener)
     }
-  }, [key])
+  }, [])
   useEffect(() => {
     setChosen([])
     setPreview(null)
@@ -186,7 +177,6 @@ function Preparation({
     )
     setPreview(null)
   }
-  const announce = () => window.dispatchEvent(new CustomEvent(eventName, { detail: key }))
   const start = async () => {
     if (
       lock.current ||
@@ -205,10 +195,8 @@ function Preparation({
       versions: Object.fromEntries(selected.map((item) => [String(item.id), item.version])),
     }
     const snapshot: Intent = { payload, blockId: null }
-    sessionStorage.setItem(key, JSON.stringify(snapshot))
-    setRaw(JSON.stringify(snapshot))
+    setPersisted(key, JSON.stringify(snapshot))
     inflight.add(key)
-    announce()
     lock.current = true
     setBusy(true)
     setMessage('')
@@ -220,15 +208,13 @@ function Preparation({
         result.task_ids.some((id, index) => id !== payload.task_ids[index])
       )
         throw new Error('invalid response')
-      sessionStorage.setItem(key, JSON.stringify({ payload, blockId: result.id }))
-      announce()
+      setPersisted(key, JSON.stringify({ payload, blockId: result.id }))
       if (alive.current) setMessage('Блок создан. Проверьте его актуальное состояние.')
     } catch {
       if (alive.current)
         setMessage('Результат подготовки не подтверждён. Блок мог быть создан; автоматический повтор запрещён.')
     } finally {
       inflight.delete(key)
-      announce()
       lock.current = false
       if (alive.current) setBusy(false)
     }
@@ -243,9 +229,7 @@ function Preparation({
     }
     if (!intent.blockId || intent.manualId) {
       const known = { ...intent, blockId: id, manualId: true }
-      sessionStorage.setItem(key, JSON.stringify(known))
-      setRaw(JSON.stringify(known))
-      announce()
+      setPersisted(key, JSON.stringify(known))
     }
     lock.current = true
     setBusy(true)
@@ -603,9 +587,7 @@ function Preparation({
                   sessionStorage.setItem(archiveKey, JSON.stringify([...archive, intent]))
                   sessionStorage.setItem(refreshKey, '1')
                   setNeedsRefresh(true)
-                  sessionStorage.removeItem(key)
-                  setRaw(null)
-                  announce()
+                  removePersisted(key)
                   setChosen([])
                   setMessage('Исход остался неизвестным; отправка не подтверждена.')
                 }}
@@ -660,12 +642,10 @@ function Preparation({
               />
               <button
                 type="button"
-                disabled={!!sessionStorage.getItem(confirmKey(owner, block.id))}
+                disabled={!!blockConfirmation}
                 onClick={() => {
                   if (sessionStorage.getItem(confirmKey(owner, block.id))) return
-                  sessionStorage.removeItem(key)
-                  setRaw(null)
-                  announce()
+                  removePersisted(key)
                   setBlock(null)
                   setChosen([])
                   setMessage('Блок закрыт. Подготовка не означает отправку.')

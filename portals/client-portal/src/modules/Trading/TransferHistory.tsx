@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
+import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
 import { confirmKey, correctionDraftKey, correctionKey, repeatBlockKey } from './storageKeys'
 import { TransferConfirmation } from './TransferConfirmation'
 import { fetchHistory, fetchRepeatBlock, postCorrection, type Send } from './tradingTransferApi'
@@ -11,7 +12,6 @@ const pendingSchema = z.object({
   correctionId: z.number().int().positive().nullable(),
 })
 const running = new Set<string>()
-const eventName = 'trading-correction-state'
 export function TransferHistory({
   owner,
   autoOpen = false,
@@ -27,8 +27,9 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
   const key = correctionKey(owner)
   const [repeatBlock, setRepeatBlock] = useState<unknown>(null)
   const [repeatId, setRepeatId] = useState(() => sessionStorage.getItem(repeatBlockKey(owner)) ?? '')
-  const [, repeatUpdate] = useState(0)
-  const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
+  const raw = usePersistedValue(key)
+  // The confirmation of the repeated block is written by TransferConfirmation.
+  const repeatConfirmation = usePersistedValue(repeatId ? confirmKey(owner, repeatId) : null)
   const [open, setOpen] = useState(false)
   const [sends, setSends] = useState<Send[] | null>(null)
   const [choice, setChoice] = useState<Send | null>(null)
@@ -41,24 +42,14 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === key) setRaw(sessionStorage.getItem(key))
-    }
-    window.addEventListener(eventName, listener)
     return () => {
       alive.current = false
-      window.removeEventListener(eventName, listener)
     }
-  }, [key])
+  }, [])
   const draftKey = choice ? correctionDraftKey(key, choice.id) : ''
   useEffect(() => {
     if (choice && !raw && draftKey) sessionStorage.setItem(draftKey, JSON.stringify({ reason, cancels }))
   }, [choice, raw, draftKey, reason, cancels])
-  useEffect(() => {
-    const listener = () => repeatUpdate((value) => value + 1)
-    window.addEventListener('trading-confirm-state', listener)
-    return () => window.removeEventListener('trading-confirm-state', listener)
-  }, [])
   let pending: z.infer<typeof pendingSchema> | null = null
   try {
     if (raw) pending = pendingSchema.parse(JSON.parse(raw))
@@ -76,7 +67,6 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
       void initialLoad.current()
     }
   }
-  const announce = () => window.dispatchEvent(new CustomEvent(eventName, { detail: key }))
   const load = async () => {
     if (lock.current || running.has(key)) {
       if (autoOpen && active) reloadRequested.current = true
@@ -154,10 +144,8 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
       before: choice.corrections.map((item) => item.id),
       correctionId: null,
     }
-    sessionStorage.setItem(key, JSON.stringify(snapshot))
-    setRaw(JSON.stringify(snapshot))
+    setPersisted(key, JSON.stringify(snapshot))
     running.add(key)
-    announce()
     lock.current = true
     setBusy(true)
     setMessage('')
@@ -167,14 +155,12 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
         reason: snapshot.reason,
         cancels: snapshot.cancels,
       })
-      sessionStorage.setItem(key, JSON.stringify({ ...snapshot, correctionId: result.correction_id }))
-      announce()
+      setPersisted(key, JSON.stringify({ ...snapshot, correctionId: result.correction_id }))
       if (alive.current) setMessage('Исправление записано; обновите и сверьте историю.')
     } catch {
       if (alive.current) setMessage('Результат исправления не подтверждён или отклонён; обновите и сверьте историю.')
     } finally {
       running.delete(key)
-      announce()
       lock.current = false
       if (alive.current) setBusy(false)
       drainReload()
@@ -223,13 +209,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
                 ))}
                 <button
                   type="button"
-                  disabled={
-                    busy ||
-                    !!raw ||
-                    (!!repeatId &&
-                      Number(repeatId) !== send.block_id &&
-                      !!sessionStorage.getItem(confirmKey(owner, repeatId)))
-                  }
+                  disabled={busy || !!raw || (!!repeatId && Number(repeatId) !== send.block_id && !!repeatConfirmation)}
                   onClick={() => {
                     void openRepeat(send.block_id)
                   }}
@@ -282,7 +262,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
           />
           <button
             type="button"
-            disabled={!!sessionStorage.getItem(confirmKey(owner, repeatId))}
+            disabled={!!repeatConfirmation}
             onClick={() => {
               if (sessionStorage.getItem(confirmKey(owner, repeatId))) return
               sessionStorage.removeItem(repeatBlockKey(owner))
@@ -325,10 +305,8 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
             type="button"
             disabled={busy}
             onClick={() => {
-              sessionStorage.removeItem(key)
               sessionStorage.removeItem(correctionDraftKey(key, pending.sendId))
-              setRaw(null)
-              announce()
+              removePersisted(key)
               setChoice(null)
               setReason('')
               setCompared(false)

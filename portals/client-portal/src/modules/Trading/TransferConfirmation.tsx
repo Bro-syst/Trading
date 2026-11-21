@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import type { ApiError } from '@/core/api/errors'
+import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
 import { confirmDraftKey, confirmKey } from './storageKeys'
 import {
   confirmationBlockSchema,
@@ -42,7 +43,6 @@ const pendingSchema = z.object({
   ambiguous: z.boolean().optional(),
   rejected: z.boolean().optional(),
 })
-const eventName = 'trading-confirm-state'
 const running = new Set<string>()
 export function TransferConfirmation({
   owner,
@@ -100,7 +100,7 @@ function Confirmation({
       corrections: Array<{ id: number; reason: string; cancels: boolean | number }>
     }>
   >([])
-  const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
+  const raw = usePersistedValue(key)
   const [tasks, setTasks] = useState<number[]>(saved.success ? saved.data.tasks : repeatMode ? [] : block.task_ids)
   const [documents, setDocuments] = useState<number[]>(saved.success ? saved.data.documents : [])
   const [actualText, setActualText] = useState(saved.success ? saved.data.actualText : '')
@@ -115,15 +115,10 @@ function Confirmation({
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === key) setRaw(sessionStorage.getItem(key))
-    }
-    window.addEventListener(eventName, listener)
     return () => {
       alive.current = false
-      window.removeEventListener(eventName, listener)
     }
-  }, [key])
+  }, [])
   const initial = useRef(true)
   useEffect(() => {
     if (initial.current) {
@@ -151,7 +146,6 @@ function Confirmation({
   } catch {
     /* damaged snapshot blocks new writes */
   }
-  const announce = () => window.dispatchEvent(new CustomEvent(eventName, { detail: key }))
   const candidate = new Map(current.document_candidates.map((doc) => [doc.id, doc]))
   const included = new Set(current.documents.map((doc) => doc.id))
   const exceptional = documents.some((id) => !candidate.get(id)?.ready || !included.has(id))
@@ -193,9 +187,7 @@ function Confirmation({
         version: current.version,
       }
       const snapshot = { payload, confirmed: false, sendIds: [], warning: null, ambiguous: false, rejected: false }
-      sessionStorage.setItem(key, JSON.stringify(snapshot))
-      setRaw(JSON.stringify(snapshot))
-      announce()
+      setPersisted(key, JSON.stringify(snapshot))
     }
     lock.current = true
     running.add(key)
@@ -209,7 +201,7 @@ function Confirmation({
         new Set(result.send_ids).size !== result.send_ids.length
       )
         throw new Error('invalid result')
-      sessionStorage.setItem(
+      setPersisted(
         key,
         JSON.stringify({
           payload,
@@ -220,14 +212,13 @@ function Confirmation({
           rejected: false,
         }),
       )
-      announce()
       if (alive.current) {
         setMessage('Фактическая передача записана. Непереданные позиции остаются в очереди.')
         onDone()
       }
     } catch (caught) {
       const rejected = (caught as ApiError).status === 409
-      sessionStorage.setItem(
+      setPersisted(
         key,
         JSON.stringify({
           payload,
@@ -238,7 +229,6 @@ function Confirmation({
           rejected,
         }),
       )
-      announce()
       if (alive.current)
         setMessage(
           rejected
@@ -247,7 +237,6 @@ function Confirmation({
         )
     } finally {
       running.delete(key)
-      announce()
       lock.current = false
       if (alive.current) setBusy(false)
     }
@@ -426,9 +415,7 @@ function Confirmation({
                       staleConfirmed: p.stale_send_confirmed,
                     }),
                   )
-                  sessionStorage.removeItem(key)
-                  setRaw(null)
-                  announce()
+                  removePersisted(key)
                   setReviewed(false)
                   setMessage('Снимок завершён. Проверьте ввод перед отдельной новой записью.')
                 }}
@@ -444,11 +431,9 @@ function Confirmation({
           type="button"
           disabled={busy}
           onClick={() => {
-            sessionStorage.removeItem(key)
             sessionStorage.removeItem(draftKey)
             initial.current = true
-            setRaw(null)
-            announce()
+            removePersisted(key)
             setMessage('Запись подтверждена.')
             onDone()
           }}
