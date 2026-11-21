@@ -8,15 +8,39 @@ import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 
 const api = vi.hoisted(() => ({
-  current: vi.fn(), refresh: vi.fn(), login: vi.fn(), verifyTotp: vi.fn(), logout: vi.fn(), logoutAll: vi.fn(),
-  sessions: vi.fn(), revokeSession: vi.fn(), totpStatus: vi.fn(), beginTotpEnrollment: vi.fn(), confirmTotpEnrollment: vi.fn(), disableTotp: vi.fn(),
+  current: vi.fn(),
+  refresh: vi.fn(),
+  login: vi.fn(),
+  verifyTotp: vi.fn(),
+  logout: vi.fn(),
+  logoutAll: vi.fn(),
+  sessions: vi.fn(),
+  revokeSession: vi.fn(),
+  totpStatus: vi.fn(),
+  beginTotpEnrollment: vi.fn(),
+  confirmTotpEnrollment: vi.fn(),
+  disableTotp: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
 
-const current = { kind: 'authenticated', user: { userId: 'u1', clientAccountId: 'account-1', email: 'client@example.test', roleCode: 'client_user' }, csrfCookieName: 'runtime_csrf' }
+const current = {
+  kind: 'authenticated',
+  user: { userId: 'u1', clientAccountId: 'account-1', email: 'client@example.test', roleCode: 'client_user' },
+  csrfCookieName: 'runtime_csrf',
+}
 
 function renderPage() {
-  return render(<QueryClientProvider client={createPortalQueryClient()}><MemoryRouter><I18nProvider><AuthProvider><SettingsPage /></AuthProvider></I18nProvider></MemoryRouter></QueryClientProvider>)
+  return render(
+    <QueryClientProvider client={createPortalQueryClient()}>
+      <MemoryRouter>
+        <I18nProvider>
+          <AuthProvider>
+            <SettingsPage />
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 }
 
 describe('minimal Settings page', () => {
@@ -25,8 +49,28 @@ describe('minimal Settings page', () => {
     Object.values(api).forEach((mock) => mock.mockReset())
     api.current.mockResolvedValue(current)
     api.sessions.mockResolvedValue([
-      { id: 'current-session', issuedAt: '2029-01-01T00:00:00Z', lastSeenAt: '2029-01-01T01:00:00Z', expiresAt: '2030-01-01T00:00:00Z', idleExpiresAt: '2029-01-01T02:00:00Z', current: true, status: 'active', revokedAt: null, revocationReason: null },
-      { id: 'other-session', issuedAt: '2029-02-01T00:00:00Z', lastSeenAt: '2029-02-01T01:00:00Z', expiresAt: '2030-02-01T00:00:00Z', idleExpiresAt: '2029-02-01T02:00:00Z', current: false, status: 'active', revokedAt: null, revocationReason: null },
+      {
+        id: 'current-session',
+        issuedAt: '2029-01-01T00:00:00Z',
+        lastSeenAt: '2029-01-01T01:00:00Z',
+        expiresAt: '2030-01-01T00:00:00Z',
+        idleExpiresAt: '2029-01-01T02:00:00Z',
+        current: true,
+        status: 'active',
+        revokedAt: null,
+        revocationReason: null,
+      },
+      {
+        id: 'other-session',
+        issuedAt: '2029-02-01T00:00:00Z',
+        lastSeenAt: '2029-02-01T01:00:00Z',
+        expiresAt: '2030-02-01T00:00:00Z',
+        idleExpiresAt: '2029-02-01T02:00:00Z',
+        current: false,
+        status: 'active',
+        revokedAt: null,
+        revocationReason: null,
+      },
     ])
     api.totpStatus.mockResolvedValue({ kind: 'disabled' })
   })

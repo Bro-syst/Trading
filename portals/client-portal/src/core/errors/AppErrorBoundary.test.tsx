@@ -15,7 +15,9 @@ test('client application boundary renders a localized safe fallback and bounded 
   const reactError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   render(
     <I18nProvider>
-      <AppErrorBoundary><FailedSurface /></AppErrorBoundary>
+      <AppErrorBoundary>
+        <FailedSurface />
+      </AppErrorBoundary>
     </I18nProvider>,
   )
 

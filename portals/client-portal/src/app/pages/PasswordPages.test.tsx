@@ -6,7 +6,9 @@ import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { PasswordResetConfirmPage, PasswordResetRequestPage, PasswordSetupPage } from './PasswordPages'
 
 const api = vi.hoisted(() => ({
-  setupPassword: vi.fn(), requestPasswordReset: vi.fn(), confirmPasswordReset: vi.fn(),
+  setupPassword: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  confirmPasswordReset: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
 
@@ -83,7 +85,11 @@ describe('public password capability pages', () => {
   })
 
   test('reset confirm renders consumed and network failures as safe local text', async () => {
-    api.confirmPasswordReset.mockRejectedValueOnce({ kind: 'conflict', status: 409, code: 'client_password_token_already_consumed' })
+    api.confirmPasswordReset.mockRejectedValueOnce({
+      kind: 'conflict',
+      status: 409,
+      code: 'client_password_token_already_consumed',
+    })
     renderPage('/password/reset/confirm#reset_token=opaque-reset-token', <PasswordResetConfirmPage />)
     await userEvent.type(screen.getByLabelText('New password'), 'StrongPassword123')
     await userEvent.type(screen.getByLabelText('Confirm password'), 'StrongPassword123')

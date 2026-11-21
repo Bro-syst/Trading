@@ -8,7 +8,9 @@ function Harness({ submitting = false }: { submitting?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <I18nProvider>
-      <button type="button" onClick={() => setOpen(true)}>Open confirmation</button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open confirmation
+      </button>
       <ConfirmDialog
         isOpen={open}
         title="Confirm security action"
@@ -18,7 +20,10 @@ function Harness({ submitting = false }: { submitting?: boolean }) {
         onConfirm={() => setOpen(false)}
         onCancel={() => setOpen(false)}
       >
-        <label>Verification code<input disabled={submitting} /></label>
+        <label>
+          Verification code
+          <input disabled={submitting} />
+        </label>
       </ConfirmDialog>
     </I18nProvider>
   )

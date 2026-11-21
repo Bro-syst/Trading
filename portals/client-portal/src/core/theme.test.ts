@@ -12,7 +12,10 @@ function mockMatchMedia(dark: boolean) {
   return { query, listeners }
 }
 
-afterEach(() => { vi.unstubAllGlobals(); delete document.documentElement.dataset.theme })
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete document.documentElement.dataset.theme
+})
 
 describe('theme resolution', () => {
   it('defaults to the system theme and falls back to light without matchMedia', () => {

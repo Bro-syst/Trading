@@ -33,9 +33,7 @@ export function ConfirmDialog({
 
   useEffect(() => {
     if (!isOpen) return
-    previousFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const frame = requestAnimationFrame(() => {
@@ -66,9 +64,11 @@ export function ConfirmDialog({
       }
       if (event.key !== 'Tab') return
       const focusable = dialogRef.current
-        ? Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-          'button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
-        )).filter((element) => !element.hasAttribute('disabled'))
+        ? Array.from(
+            dialogRef.current.querySelectorAll<HTMLElement>(
+              'button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((element) => !element.hasAttribute('disabled'))
         : []
       if (focusable.length === 0) {
         event.preventDefault()
@@ -110,7 +110,14 @@ export function ConfirmDialog({
           <button ref={cancelRef} type="button" className="secondary" disabled={isSubmitting} onClick={onCancel}>
             {t('common_cancel')}
           </button>
-          <button type="button" className="danger" disabled={isSubmitting} onClick={() => { void onConfirm() }}>
+          <button
+            type="button"
+            className="danger"
+            disabled={isSubmitting}
+            onClick={() => {
+              void onConfirm()
+            }}
+          >
             {confirmLabel}
           </button>
         </div>

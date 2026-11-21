@@ -5,7 +5,11 @@ import { useI18n } from './useI18n'
 
 function Probe() {
   const { locale, setLocale, t } = useI18n()
-  return <button type="button" onClick={() => setLocale(locale === 'en' ? 'ru' : 'en')}>{t('settings')}</button>
+  return (
+    <button type="button" onClick={() => setLocale(locale === 'en' ? 'ru' : 'en')}>
+      {t('settings')}
+    </button>
+  )
 }
 
 function InterpolationProbe() {
@@ -18,7 +22,11 @@ beforeEach(() => {
 })
 
 test('switches local messages and persists only the client locale preference', async () => {
-  render(<I18nProvider><Probe /></I18nProvider>)
+  render(
+    <I18nProvider>
+      <Probe />
+    </I18nProvider>,
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
   expect(screen.getByRole('button', { name: 'Настройки' })).toBeInTheDocument()
   expect(localStorage.getItem('otc_client_portal:locale')).toBe('ru')
@@ -31,6 +39,10 @@ test('fails explicitly outside the locale provider', () => {
 })
 
 test('interpolates typed catalog values without requiring modern String.replaceAll support', () => {
-  render(<I18nProvider><InterpolationProbe /></I18nProvider>)
+  render(
+    <I18nProvider>
+      <InterpolationProbe />
+    </I18nProvider>,
+  )
   expect(screen.getByText('3 sessions were revoked.')).toBeInTheDocument()
 })

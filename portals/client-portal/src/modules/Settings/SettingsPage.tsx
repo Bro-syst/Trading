@@ -29,9 +29,7 @@ export function SettingsPage() {
     },
   })
   const sessions = sessionsQuery.data ?? null
-  const queryError = sessionsQuery.error
-    ? safeErrorMessage(sessionsQuery.error, 'general', t)
-    : ''
+  const queryError = sessionsQuery.error ? safeErrorMessage(sessionsQuery.error, 'general', t) : ''
   const visibleError = sessionsError || queryError
 
   const loadSessions = async () => {
@@ -76,39 +74,92 @@ export function SettingsPage() {
 
   return (
     <div className="settings-grid">
-      <header><h1>{t('settings')}</h1><p>{t('settings_intro')}</p></header>
+      <header>
+        <h1>{t('settings')}</h1>
+        <p>{t('settings_intro')}</p>
+      </header>
       <section className="card" aria-labelledby="profile-title">
         <h2 id="profile-title">{t('general')}</h2>
         <dl>
-          <div><dt>{t('profile_email')}</dt><dd>{user?.email ?? t('common_unavailable')}</dd></div>
-          <div><dt>{t('profile_role')}</dt><dd>{user ? t('profile_employee') : t('common_unavailable')}</dd></div>
+          <div>
+            <dt>{t('profile_email')}</dt>
+            <dd>{user?.email ?? t('common_unavailable')}</dd>
+          </div>
+          <div>
+            <dt>{t('profile_role')}</dt>
+            <dd>{user ? t('profile_employee') : t('common_unavailable')}</dd>
+          </div>
         </dl>
-        <div className="setting-row"><span>{t('appearance')}</span><button type="button" role="switch" aria-checked={theme === 'dark'} aria-label={t('dark_theme')} onClick={changeTheme}>{t(theme === 'dark' ? 'theme_dark' : 'theme_light')}</button></div>
-        <label>{t('language')}<select value={locale} onChange={(event) => setLocale(event.target.value as ClientLocale)}><option value="en">{t('locale_en')}</option><option value="ru">{t('locale_ru')}</option></select></label>
+        <div className="setting-row">
+          <span>{t('appearance')}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme === 'dark'}
+            aria-label={t('dark_theme')}
+            onClick={changeTheme}
+          >
+            {t(theme === 'dark' ? 'theme_dark' : 'theme_light')}
+          </button>
+        </div>
+        <label>
+          {t('language')}
+          <select value={locale} onChange={(event) => setLocale(event.target.value as ClientLocale)}>
+            <option value="en">{t('locale_en')}</option>
+            <option value="ru">{t('locale_ru')}</option>
+          </select>
+        </label>
       </section>
       <section className="card" aria-labelledby="sessions-title">
         <h2 id="sessions-title">{t('sessions_title')}</h2>
         {sessionsQuery.isPending && <p>{t('sessions_loading')}</p>}
         {visibleError && <p role="alert">{visibleError}</p>}
-        {visibleError && <button type="button" onClick={() => { void loadSessions() }}>{t('sessions_retry')}</button>}
+        {visibleError && (
+          <button
+            type="button"
+            onClick={() => {
+              void loadSessions()
+            }}
+          >
+            {t('sessions_retry')}
+          </button>
+        )}
         {sessions?.length === 0 && <p>{t('sessions_empty')}</p>}
         {sessions && sessions.length > 0 && (
           <ul className="session-list">
             {sessions.map((session) => (
               <li key={session.id}>
                 <strong>{session.id}</strong>
-                <span>{t('sessions_last_active')} <time dateTime={session.lastSeenAt}>{session.lastSeenAt}</time></span>
-                <span>{t('sessions_idle_expiry')} <time dateTime={session.idleExpiresAt}>{session.idleExpiresAt}</time></span>
-                <span>{t('sessions_absolute_expiry')} <time dateTime={session.expiresAt}>{session.expiresAt}</time></span>
-                {session.current
-                  ? <button type="button" disabled aria-label={t('sessions_current')}>{t('sessions_current')}</button>
-                  : <button type="button" aria-label={t('sessions_revoke_named', { id: session.id })} onClick={() => setRevokeId(session.id)}>{t('sessions_revoke')}</button>}
+                <span>
+                  {t('sessions_last_active')} <time dateTime={session.lastSeenAt}>{session.lastSeenAt}</time>
+                </span>
+                <span>
+                  {t('sessions_idle_expiry')} <time dateTime={session.idleExpiresAt}>{session.idleExpiresAt}</time>
+                </span>
+                <span>
+                  {t('sessions_absolute_expiry')} <time dateTime={session.expiresAt}>{session.expiresAt}</time>
+                </span>
+                {session.current ? (
+                  <button type="button" disabled aria-label={t('sessions_current')}>
+                    {t('sessions_current')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={t('sessions_revoke_named', { id: session.id })}
+                    onClick={() => setRevokeId(session.id)}
+                  >
+                    {t('sessions_revoke')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         )}
         {notice && <p role="status">{notice}</p>}
-        <button type="button" className="danger" onClick={() => setLogoutAllConfirm(true)}>{t('sessions_logout_all')}</button>
+        <button type="button" className="danger" onClick={() => setLogoutAllConfirm(true)}>
+          {t('sessions_logout_all')}
+        </button>
       </section>
       <ClientTotpPanel />
       <ConfirmDialog

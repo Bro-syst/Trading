@@ -31,9 +31,7 @@ export function preparePasswordAccessToken(
 
   return {
     token,
-    safeUrl: location.hash || rejectedQuerySecret
-      ? `${location.pathname}${safeSearch ? `?${safeSearch}` : ''}`
-      : null,
+    safeUrl: location.hash || rejectedQuerySecret ? `${location.pathname}${safeSearch ? `?${safeSearch}` : ''}` : null,
   }
 }
 

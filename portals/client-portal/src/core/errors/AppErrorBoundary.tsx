@@ -7,6 +7,8 @@ type BoundaryProps = {
   title: string
   description: string
   reloadLabel: string
+  /** Render inside the app shell (keeps navigation) instead of a full-page screen. */
+  inline?: boolean
 }
 
 type BoundaryState = { failed: boolean }
@@ -24,28 +26,36 @@ class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 
   render() {
     if (!this.state.failed) return this.props.children
-    return (
-      <main className="public-shell">
-        <section className="card public-card" role="alert">
-          <h1>{this.props.title}</h1>
-          <p>{this.props.description}</p>
-          <button type="button" onClick={() => window.location.reload()}>
-            {this.props.reloadLabel}
-          </button>
-        </section>
-      </main>
+    const failure = (
+      <section className="card public-card" role="alert">
+        <h1>{this.props.title}</h1>
+        <p>{this.props.description}</p>
+        <button type="button" onClick={() => window.location.reload()}>
+          {this.props.reloadLabel}
+        </button>
+      </section>
     )
+    return this.props.inline ? failure : <main className="public-shell">{failure}</main>
+  }
+}
+
+function useBoundaryCopy() {
+  const { t } = useI18n()
+  return {
+    title: t('app_error_title'),
+    description: t('app_error_description'),
+    reloadLabel: t('app_error_reload'),
   }
 }
 
 export function AppErrorBoundary({ children }: { children: ReactNode }) {
-  const { t } = useI18n()
+  return <ErrorBoundary {...useBoundaryCopy()}>{children}</ErrorBoundary>
+}
+
+/** Contains a crashing page inside the shell; remount it per route (`key`) so navigation recovers. */
+export function PageErrorBoundary({ children }: { children: ReactNode }) {
   return (
-    <ErrorBoundary
-      title={t('app_error_title')}
-      description={t('app_error_description')}
-      reloadLabel={t('app_error_reload')}
-    >
+    <ErrorBoundary inline {...useBoundaryCopy()}>
       {children}
     </ErrorBoundary>
   )

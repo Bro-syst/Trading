@@ -9,18 +9,30 @@ import { LoginPage } from './LoginPage'
 import { preferences } from '@/core/preferences'
 
 const api = vi.hoisted(() => ({
-  current: vi.fn(), refresh: vi.fn(), login: vi.fn(), verifyTotp: vi.fn(),
-  logout: vi.fn(), logoutAll: vi.fn(),
+  current: vi.fn(),
+  refresh: vi.fn(),
+  login: vi.fn(),
+  verifyTotp: vi.fn(),
+  logout: vi.fn(),
+  logoutAll: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
 
-const session = { kind: 'authenticated', user: { userId: 'u1', clientAccountId: 'a1', email: 'client@example.test', roleCode: 'client_admin' }, csrfCookieName: 'client_csrf_runtime' }
+const session = {
+  kind: 'authenticated',
+  user: { userId: 'u1', clientAccountId: 'a1', email: 'client@example.test', roleCode: 'client_admin' },
+  csrfCookieName: 'client_csrf_runtime',
+}
 
 function renderPage() {
   return render(
     <QueryClientProvider client={createPortalQueryClient()}>
       <MemoryRouter initialEntries={['/login']}>
-        <I18nProvider><AuthProvider><LoginPage /></AuthProvider></I18nProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <LoginPage />
+          </AuthProvider>
+        </I18nProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -42,7 +54,11 @@ describe('LoginPage real TOTP flow', () => {
   })
 
   test('clears password before inline TOTP and authenticates only after verification', async () => {
-    api.login.mockResolvedValue({ kind: 'totp_required', challengeToken: 'opaque-challenge', expiresAt: '2030-01-01T00:00:00Z' })
+    api.login.mockResolvedValue({
+      kind: 'totp_required',
+      challengeToken: 'opaque-challenge',
+      expiresAt: '2030-01-01T00:00:00Z',
+    })
     api.verifyTotp.mockResolvedValue(session)
     renderPage()
     const password = await screen.findByLabelText('Password')
@@ -60,7 +76,11 @@ describe('LoginPage real TOTP flow', () => {
   })
 
   test('keeps a usable challenge for a wrong code and clears terminal challenge states', async () => {
-    api.login.mockResolvedValue({ kind: 'totp_required', challengeToken: 'opaque-challenge', expiresAt: '2030-01-01T00:00:00Z' })
+    api.login.mockResolvedValue({
+      kind: 'totp_required',
+      challengeToken: 'opaque-challenge',
+      expiresAt: '2030-01-01T00:00:00Z',
+    })
     api.verifyTotp
       .mockRejectedValueOnce({ kind: 'validation', status: 400, code: 'totp_code_invalid' })
       .mockRejectedValueOnce({ kind: 'unauthorized', status: 401, code: 'client_login_challenge_expired' })
@@ -80,7 +100,11 @@ describe('LoginPage real TOTP flow', () => {
   })
 
   test('Back clears the memory-only challenge', async () => {
-    api.login.mockResolvedValue({ kind: 'totp_required', challengeToken: 'opaque-challenge', expiresAt: '2030-01-01T00:00:00Z' })
+    api.login.mockResolvedValue({
+      kind: 'totp_required',
+      challengeToken: 'opaque-challenge',
+      expiresAt: '2030-01-01T00:00:00Z',
+    })
     renderPage()
     await userEvent.type(await screen.findByLabelText('Email'), 'client@example.test')
     await userEvent.type(screen.getByLabelText('Password'), 'very-secret-password')
@@ -99,7 +123,11 @@ describe('LoginPage real TOTP flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('credentials or code')
     expect(screen.getByLabelText('Password')).toHaveValue('')
 
-    api.login.mockResolvedValue({ kind: 'totp_required', challengeToken: 'opaque-challenge', expiresAt: '2030-01-01T00:00:00Z' })
+    api.login.mockResolvedValue({
+      kind: 'totp_required',
+      challengeToken: 'opaque-challenge',
+      expiresAt: '2030-01-01T00:00:00Z',
+    })
     await userEvent.type(screen.getByLabelText('Password'), 'very-secret-password')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await userEvent.type(await screen.findByLabelText('Authenticator code'), '12')
@@ -135,7 +163,12 @@ test('password visibility toggles without submission and remains keyboard access
 test('visibility toggle is disabled while signing in and password is hidden after a failed attempt', async () => {
   api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
   let reject!: (error: unknown) => void
-  api.login.mockImplementation(() => new Promise((_resolve, fail) => { reject = fail }))
+  api.login.mockImplementation(
+    () =>
+      new Promise((_resolve, fail) => {
+        reject = fail
+      }),
+  )
   renderPage()
   await userEvent.type(await screen.findByLabelText('Email'), 'client@example.test')
   await userEvent.type(screen.getByLabelText('Password'), 'secret')
@@ -158,5 +191,7 @@ test('password control uses the selected Russian language', async () => {
     expect(show).toHaveAttribute('title', 'Показать пароль')
     await userEvent.click(show)
     expect(screen.getByRole('button', { name: 'Скрыть пароль' })).toHaveAttribute('title', 'Скрыть пароль')
-  } finally { preferences.setLocale('en') }
+  } finally {
+    preferences.setLocale('en')
+  }
 })

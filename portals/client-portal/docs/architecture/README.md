@@ -23,6 +23,8 @@ system boundaries live in [portal contours](../../../docs/architecture/portal-co
 8. [tz-writing-rules.md](tz-writing-rules.md) — what a feature spec must contain.
 9. [architecture-review-checklist.md](architecture-review-checklist.md) — review
    and acceptance checklist.
+10. [trading-audit.md](trading-audit.md) — measured problems of `modules/Trading`
+    and the order in which they are fixed.
 
 ## Current scope
 

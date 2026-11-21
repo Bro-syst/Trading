@@ -8,14 +8,81 @@ const identity = vi.hoisted(() => ({ userId: 'user-a', clientAccountId: 'account
 vi.mock('@/core/auth/useAuth', () => ({ useAuth: () => ({ user: identity }) }))
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: { get, post } }))
-const card = { term_id: 1, company: 'Пример', inn: null, source_chat: 'Чат', date: '2026-11-20', offer_type: 'invoice', terms: { category: 'Запчасти', rate: '10', rate_unit: '%', rate_text: '10% по исходнику', conditions: 'Без предоплаты', restrictions: 'Только Москва', rate_type: 'комиссия', rate_basis: 'от суммы', color: 'green', color_source: 'сообщение', color_date: '2026-11-20', vat: '10%', payment: 'перевод' }, client_fields: {bik: '123456789', account: '12345678901234567890'}, client_comment: {text: 'Уточнить сроки'}, source_platform: 'telegram', final_rate: '12', markup: '2', vat_condition: {value: 'НДС 10%', status: 'explicit'}, company_vat: {value: null, conflict: true}, invoice: {number: '42', date: '2026-11-19', due_date: '2026-11-30', subject: 'Материалы', vat: 'НДС 10%', description: 'Счёт на материалы', amount: '500', currency: 'RUB', field_provenance: {amount: {document_id: 4, operator_text: 'Напечатанная сумма', share_url: 'secret-provenance'}}, discrepancies: ['Несовпадение суммы']}, public_text: {stale: true, preview: 'Проверяемый текст'}, source_path: '/secret/path', documents: [{share_url: 'secret-token'}], unknown: ['category'], match: 'possible' }
-function mount() { return render(<QueryClientProvider client={createPortalQueryClient()}><TradingPage /></QueryClientProvider>) }
-afterEach(() => { vi.useRealTimers() })
+const card = {
+  term_id: 1,
+  company: 'Пример',
+  inn: null,
+  source_chat: 'Чат',
+  date: '2026-11-20',
+  offer_type: 'invoice',
+  terms: {
+    category: 'Запчасти',
+    rate: '10',
+    rate_unit: '%',
+    rate_text: '10% по исходнику',
+    conditions: 'Без предоплаты',
+    restrictions: 'Только Москва',
+    rate_type: 'комиссия',
+    rate_basis: 'от суммы',
+    color: 'green',
+    color_source: 'сообщение',
+    color_date: '2026-11-20',
+    vat: '10%',
+    payment: 'перевод',
+  },
+  client_fields: { bik: '123456789', account: '12345678901234567890' },
+  client_comment: { text: 'Уточнить сроки' },
+  source_platform: 'telegram',
+  final_rate: '12',
+  markup: '2',
+  vat_condition: { value: 'НДС 10%', status: 'explicit' },
+  company_vat: { value: null, conflict: true },
+  invoice: {
+    number: '42',
+    date: '2026-11-19',
+    due_date: '2026-11-30',
+    subject: 'Материалы',
+    vat: 'НДС 10%',
+    description: 'Счёт на материалы',
+    amount: '500',
+    currency: 'RUB',
+    field_provenance: {
+      amount: { document_id: 4, operator_text: 'Напечатанная сумма', share_url: 'secret-provenance' },
+    },
+    discrepancies: ['Несовпадение суммы'],
+  },
+  public_text: { stale: true, preview: 'Проверяемый текст' },
+  source_path: '/secret/path',
+  documents: [{ share_url: 'secret-token' }],
+  unknown: ['category'],
+  match: 'possible',
+}
+function mount() {
+  return render(
+    <QueryClientProvider client={createPortalQueryClient()}>
+      <TradingPage />
+    </QueryClientProvider>,
+  )
+}
+afterEach(() => {
+  vi.useRealTimers()
+})
 beforeEach(() => {
   // Fixtures use 2026-11-20 as "today"; pin only Date so timers and waitFor keep working.
-  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-20T12:00:00'))
-  identity.userId = 'user-a'; identity.clientAccountId = 'account-a'; get.mockReset(); post.mockReset(); sessionStorage.clear()
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [{ id: 2, name: 'Чат', count: 1 }] } : { results: [card], coverage_warning: 'История неполная' } }))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-20T12:00:00'))
+  identity.userId = 'user-a'
+  identity.clientAccountId = 'account-a'
+  get.mockReset()
+  post.mockReset()
+  sessionStorage.clear()
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [{ id: 2, name: 'Чат', count: 1 }] }
+        : { results: [card], coverage_warning: 'История неполная' },
+    }),
+  )
 })
 test('sends date and filters, shows uncertainty and opens the returned card', async () => {
   mount()
@@ -52,19 +119,40 @@ test('sends date and filters, shows uncertainty and opens the returned card', as
   await userEvent.type(screen.getByLabelText('Поиск'), 'Пример')
   await userEvent.selectOptions(screen.getByLabelText('Тип предложения'), 'invoice')
   await userEvent.click(screen.getByRole('button', { name: 'Найти' }))
-  await waitFor(() => expect(get.mock.calls.some(([url]) => url.includes('/search?') && url.includes('date=2026-11-20') && url.includes('source_chat_id=2') && url.includes('offer_type=invoice') && url.includes('q='))).toBe(true))
+  await waitFor(() =>
+    expect(
+      get.mock.calls.some(
+        ([url]) =>
+          url.includes('/search?') &&
+          url.includes('date=2026-11-20') &&
+          url.includes('source_chat_id=2') &&
+          url.includes('offer_type=invoice') &&
+          url.includes('q='),
+      ),
+    ).toBe(true),
+  )
 })
 test('shows an empty result and retains coverage warning', async () => {
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' },
+    }),
+  )
   mount()
   expect(await screen.findByText('Ничего не найдено за выбранную дату.')).toBeInTheDocument()
   expect(screen.getByText('История неполная')).toBeInTheDocument()
 })
 test('shows a retryable search error', async () => {
-  get.mockImplementation((url: string) => url.includes('/sources') ? Promise.resolve({ data: { sources: [] } }) : Promise.reject(new Error('offline')))
+  get.mockImplementation((url: string) =>
+    url.includes('/sources') ? Promise.resolve({ data: { sources: [] } }) : Promise.reject(new Error('offline')),
+  )
   mount()
   expect(await screen.findByText(/Не удалось загрузить предложения/)).toBeInTheDocument()
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' },
+    }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
   expect(await screen.findByText('Ничего не найдено за выбранную дату.')).toBeInTheDocument()
 })
@@ -72,8 +160,14 @@ test('a delayed previous search cannot replace the current results', async () =>
   let resolveOld!: (value: unknown) => void
   get.mockImplementation((url: string) => {
     if (url.includes('/sources')) return Promise.resolve({ data: { sources: [] } })
-    if (url.includes('q=old')) return new Promise((resolve) => { resolveOld = resolve })
-    if (url.includes('q=new')) return Promise.resolve({ data: { results: [{ ...card, company: 'Новый результат' }], coverage_warning: 'История неполная' } })
+    if (url.includes('q=old'))
+      return new Promise((resolve) => {
+        resolveOld = resolve
+      })
+    if (url.includes('q=new'))
+      return Promise.resolve({
+        data: { results: [{ ...card, company: 'Новый результат' }], coverage_warning: 'История неполная' },
+      })
     return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
   })
   mount()
@@ -91,9 +185,34 @@ test('a delayed previous search cannot replace the current results', async () =>
   expect(screen.getByText('Новый результат', { selector: 'strong' })).toBeInTheDocument()
 })
 test('separates review results and preserves explicit client fields', async () => {
-  const manual = { ...card, company: 'Ручные условия', terms: { rate: '8', rate_unit: 'percent', notes: 'Дополнительные условия', color: 'red' }, client_fields: { subject: 'Согласованное назначение', final_rate: '15', delivery: 'Завтра' }, unknown: ['invoice_review'], match: 'possible', public_text: { stale: false } }
-  const full = { ...card, term_id: 2, company: 'Без замечаний', offer_type: 'company', terms: {source_rate: '9'}, client_fields: {}, invoice: null, documents: [], unknown: [], match: 'full' }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [manual, full], coverage_warning: 'История неполная' } }))
+  const manual = {
+    ...card,
+    company: 'Ручные условия',
+    terms: { rate: '8', rate_unit: 'percent', notes: 'Дополнительные условия', color: 'red' },
+    client_fields: { subject: 'Согласованное назначение', final_rate: '15', delivery: 'Завтра' },
+    unknown: ['invoice_review'],
+    match: 'possible',
+    public_text: { stale: false },
+  }
+  const full = {
+    ...card,
+    term_id: 2,
+    company: 'Без замечаний',
+    offer_type: 'company',
+    terms: { source_rate: '9' },
+    client_fields: {},
+    invoice: null,
+    documents: [],
+    unknown: [],
+    match: 'full',
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : { results: [manual, full], coverage_warning: 'История неполная' },
+    }),
+  )
   mount()
   expect(await screen.findByRole('heading', { name: 'Предложения · 1' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Предложения с вопросами на проверке · 1' })).toBeInTheDocument()
@@ -109,16 +228,47 @@ test('separates review results and preserves explicit client fields', async () =
   expect(screen.getByText(/красный · основание/)).toBeInTheDocument()
 })
 test('allows retrying the source catalogue after failure', async () => {
-  get.mockImplementation((url: string) => url.includes('/sources') ? Promise.reject(new Error('offline')) : Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    url.includes('/sources')
+      ? Promise.reject(new Error('offline'))
+      : Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } }),
+  )
   mount()
   expect(await screen.findByText(/Не удалось загрузить источники/)).toBeInTheDocument()
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [{ id: 2, name: 'Чат', count: 1 }] } : { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [{ id: 2, name: 'Чат', count: 1 }] }
+        : { results: [], coverage_warning: 'История неполная' },
+    }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
   expect(await screen.findByRole('option', { name: 'Чат · 1' })).toBeInTheDocument()
 })
 test('shows unspecified and conflicting fields without inventing values', async () => {
-  const sparse = { ...card, terms: { conditions: { other: 'неструктурированное' }, restrictions: ['одно', 'два'], original_rate: '7', rate_unit: 'percent' }, client_fields: {}, vat_condition: {status: 'conflict'}, company_vat: {value: 'Без НДС', conflict: false}, source_platform: null, invoice: {discrepancies: [], field_provenance: {other: {share_url: 'private'}}}, public_text: null, documents: [], unknown: ['new_reason'], match: 'possible' }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [sparse], coverage_warning: 'История неполная' } }))
+  const sparse = {
+    ...card,
+    terms: {
+      conditions: { other: 'неструктурированное' },
+      restrictions: ['одно', 'два'],
+      original_rate: '7',
+      rate_unit: 'percent',
+    },
+    client_fields: {},
+    vat_condition: { status: 'conflict' },
+    company_vat: { value: 'Без НДС', conflict: false },
+    source_platform: null,
+    invoice: { discrepancies: [], field_provenance: { other: { share_url: 'private' } } },
+    public_text: null,
+    documents: [],
+    unknown: ['new_reason'],
+    match: 'possible',
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources') ? { sources: [] } : { results: [sparse], coverage_warning: 'История неполная' },
+    }),
+  )
   mount()
   await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
   await userEvent.click(await screen.findByText('Просмотреть карточку'))
@@ -132,8 +282,16 @@ test('shows unspecified and conflicting fields without inventing values', async 
 })
 
 test('labels saved text and absent invoice provenance', async () => {
-  const saved = { ...card, invoice: { number: '42' }, public_text: { revision: 5, stale: false, preview: 'Сохранённый текст' } }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [saved], coverage_warning: 'История неполная' } }))
+  const saved = {
+    ...card,
+    invoice: { number: '42' },
+    public_text: { revision: 5, stale: false, preview: 'Сохранённый текст' },
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources') ? { sources: [] } : { results: [saved], coverage_warning: 'История неполная' },
+    }),
+  )
   mount()
   await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
   await userEvent.click(await screen.findByText('Просмотреть карточку'))
@@ -166,7 +324,15 @@ test('loads catalogues, validates comparable rates, sends all filters and resets
   await waitFor(() => {
     const url = get.mock.calls.filter(([path]) => path.includes('/search?')).at(-1)![0] as string
     const params = new URLSearchParams(url.split('?')[1])
-    expect(Object.fromEntries(params)).toMatchObject({ group: 'Стройматериалы', vat_condition: 'не указан', max_duration: '30', min_rate: '5', max_rate: '15', rate_type: 'комиссия', rate_basis: 'от суммы' })
+    expect(Object.fromEntries(params)).toMatchObject({
+      group: 'Стройматериалы',
+      vat_condition: 'не указан',
+      max_duration: '30',
+      min_rate: '5',
+      max_rate: '15',
+      rate_type: 'комиссия',
+      rate_basis: 'от суммы',
+    })
   })
   expect(await screen.findByText(/группа Стройматериалы; НДС не указан/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
@@ -174,11 +340,27 @@ test('loads catalogues, validates comparable rates, sends all filters and resets
   expect(screen.getByLabelText('Исходная ставка не менее, %')).toHaveValue(null)
 })
 test('catalogue failures allow independent retry', async () => {
-  get.mockImplementation((url: string) => url.includes('/product-groups') || url.includes('/vat-options') ? Promise.reject(new Error('offline')) : Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    url.includes('/product-groups') || url.includes('/vat-options')
+      ? Promise.reject(new Error('offline'))
+      : Promise.resolve({
+          data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' },
+        }),
+  )
   mount()
   expect(await screen.findByText(/Не удалось загрузить товарные группы/)).toBeInTheDocument()
   expect(await screen.findByText(/Не удалось загрузить условия НДС/)).toBeInTheDocument()
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/product-groups') ? { groups: ['Группа'] } : url.includes('/vat-options') ? { values: ['не указан'] } : url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/product-groups')
+        ? { groups: ['Группа'] }
+        : url.includes('/vat-options')
+          ? { values: ['не указан'] }
+          : url.includes('/sources')
+            ? { sources: [] }
+            : { results: [], coverage_warning: 'История неполная' },
+    }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Повторить группы' }))
   await userEvent.click(screen.getByRole('button', { name: 'Повторить НДС' }))
   expect(await screen.findByRole('option', { name: 'Группа' })).toBeInTheDocument()
@@ -191,7 +373,9 @@ test('repeated search and reset request fresh results for previously visited fil
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: [] } })
     searches++
-    return Promise.resolve({ data: { results: [{ ...card, company: `Результат ${searches}` }], coverage_warning: 'История неполная' } })
+    return Promise.resolve({
+      data: { results: [{ ...card, company: `Результат ${searches}` }], coverage_warning: 'История неполная' },
+    })
   })
   mount()
   expect(await screen.findByText('Результат 1', { selector: 'strong' })).toBeInTheDocument()
@@ -212,9 +396,15 @@ test('reopening the page refreshes the initial search even with a shared cache',
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: [] } })
     searches++
-    return Promise.resolve({ data: { results: [{ ...card, company: `Открытие ${searches}` }], coverage_warning: 'История неполная' } })
+    return Promise.resolve({
+      data: { results: [{ ...card, company: `Открытие ${searches}` }], coverage_warning: 'История неполная' },
+    })
   })
-  const page = () => <QueryClientProvider client={client}><TradingPage /></QueryClientProvider>
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <TradingPage />
+    </QueryClientProvider>
+  )
   const view = render(page())
   expect(await screen.findByText('Открытие 1', { selector: 'strong' })).toBeInTheDocument()
   view.unmount()
@@ -226,18 +416,28 @@ test('reopening the page refreshes the initial search even with a shared cache',
 test('creation displays the saved card and refreshes the selected date list', async () => {
   let searches = 0
   get.mockImplementation((url: string) => {
-    if (url.includes('/chat-directory')) return Promise.resolve({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
+    if (url.includes('/chat-directory'))
+      return Promise.resolve({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
     if (url.includes('/sources')) return Promise.resolve({ data: { sources: [] } })
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: ['не указан'] } })
-    searches++; return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
+    searches++
+    return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
   })
-  post.mockResolvedValue({ data: { item: { ...card, offer_type: 'company', invoice: null }, term_id: card.term_id, invoice_id: null, duplicate: false } })
+  post.mockResolvedValue({
+    data: {
+      item: { ...card, offer_type: 'company', invoice: null },
+      term_id: card.term_id,
+      invoice_id: null,
+      duplicate: false,
+    },
+  })
   mount()
   await screen.findByText('Ничего не найдено за выбранную дату.')
   await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
   await screen.findByRole('option', { name: 'Чат' })
-  await userEvent.selectOptions(screen.getAllByLabelText('Тип предложения')[0], 'company'); await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
+  await userEvent.selectOptions(screen.getAllByLabelText('Тип предложения')[0], 'company')
+  await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
   await userEvent.type(screen.getByLabelText('Название компании'), 'Пример')
   await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
   expect(await screen.findByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
@@ -247,21 +447,35 @@ test('creation displays the saved card and refreshes the selected date list', as
 test('shows confirmed result after leaving before response and returning', async () => {
   let complete!: (value: unknown) => void
   get.mockImplementation((url: string) => {
-    if (url.includes('/chat-directory')) return Promise.resolve({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
+    if (url.includes('/chat-directory'))
+      return Promise.resolve({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
     if (url.includes('/sources')) return Promise.resolve({ data: { sources: [] } })
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: ['не указан'] } })
     return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
   })
-  post.mockImplementation(() => new Promise((resolve) => { complete = resolve }))
+  post.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve
+      }),
+  )
   const view = mount()
   await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
   await screen.findByRole('option', { name: 'Чат' })
-  await userEvent.selectOptions(screen.getAllByLabelText('Тип предложения')[0], 'company'); await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
+  await userEvent.selectOptions(screen.getAllByLabelText('Тип предложения')[0], 'company')
+  await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
   await userEvent.type(screen.getByLabelText('Название компании'), 'Пример')
   await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
   view.unmount()
-  complete({ data: { item: { ...card, offer_type: 'company', invoice: null }, term_id: card.term_id, invoice_id: null, duplicate: false } })
+  complete({
+    data: {
+      item: { ...card, offer_type: 'company', invoice: null },
+      term_id: card.term_id,
+      invoice_id: null,
+      duplicate: false,
+    },
+  })
   await waitFor(() => expect(sessionStorage.getItem('trading-create-result-v2:account-a:user-a')).not.toBeNull())
   expect(sessionStorage.getItem('trading-create-pending-v2:account-a:user-a')).toBeNull()
   mount()
@@ -273,24 +487,39 @@ test('shows confirmed result after leaving before response and returning', async
 test('completion after remount updates the open page and closes the pending form', async () => {
   let complete!: (value: unknown) => void
   get.mockImplementation((url: string) => {
-    if (url.includes('/chat-directory')) return Promise.resolve({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
+    if (url.includes('/chat-directory'))
+      return Promise.resolve({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
     if (url.includes('/sources')) return Promise.resolve({ data: { sources: [] } })
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: ['не указан'] } })
     return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
   })
-  post.mockImplementation(() => new Promise((resolve) => { complete = resolve }))
+  post.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve
+      }),
+  )
   const view = mount()
   await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
   await screen.findByRole('option', { name: 'Чат' })
-  await userEvent.selectOptions(screen.getAllByLabelText('Тип предложения')[0], 'company'); await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
+  await userEvent.selectOptions(screen.getAllByLabelText('Тип предложения')[0], 'company')
+  await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
   await userEvent.type(screen.getByLabelText('Название компании'), 'Пример')
   await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
-  view.unmount(); mount()
+  view.unmount()
+  mount()
   expect(screen.getByText(/Есть незавершённая попытка/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
   expect(screen.getByRole('button', { name: 'Повторить создание' })).toBeInTheDocument()
-  complete({ data: { item: { ...card, offer_type: 'company', invoice: null }, term_id: card.term_id, invoice_id: null, duplicate: false } })
+  complete({
+    data: {
+      item: { ...card, offer_type: 'company', invoice: null },
+      term_id: card.term_id,
+      invoice_id: null,
+      duplicate: false,
+    },
+  })
   expect(await screen.findByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Повторить создание' })).not.toBeInTheDocument()
 })
@@ -307,9 +536,38 @@ test('confirmed result is visible only to its owner', () => {
 })
 
 test('opens source from search result without disturbing an editor draft', async () => {
-  const editable = { ...card, offer_type: 'company', message_id: 7, version: 'v1', public_text: { revision: null }, client_comment: { revision: null, text: '' }, operator_review: { revision: null, accepted: false, stale: false } }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: ['не указан'] } : url.includes('/messages/7') ? { id: 7, text: 'Сообщение источника', date: '2026-11-20', time: null, author: null, chat: 'Чат', platform: null } : { results: [editable], coverage_warning: 'История неполная' } }))
-  mount(); await screen.findByText('Пример', { selector: 'strong' })
+  const editable = {
+    ...card,
+    offer_type: 'company',
+    message_id: 7,
+    version: 'v1',
+    public_text: { revision: null },
+    client_comment: { revision: null, text: '' },
+    operator_review: { revision: null, accepted: false, stale: false },
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: ['не указан'] }
+            : url.includes('/messages/7')
+              ? {
+                  id: 7,
+                  text: 'Сообщение источника',
+                  date: '2026-11-20',
+                  time: null,
+                  author: null,
+                  chat: 'Чат',
+                  platform: null,
+                }
+              : { results: [editable], coverage_warning: 'История неполная' },
+    }),
+  )
+  mount()
+  await screen.findByText('Пример', { selector: 'strong' })
   await userEvent.click(screen.getByText('Пример', { selector: 'strong' }).closest('summary')!)
   await userEvent.type(screen.getByLabelText('Комментарий для клиента'), 'Черновик')
   await userEvent.click(screen.getByRole('button', { name: 'Открыть исходное сообщение' }))
@@ -318,14 +576,53 @@ test('opens source from search result without disturbing an editor draft', async
 })
 
 test('in-flight withdrawal disables card editing and file selection', async () => {
- const item = { ...card, offer_type: 'company', invoice: null, version: 'v1', public_text: { revision: 1 }, client_comment: { revision: 2 }, operator_review: { revision: 3 }, documents: [], company_documents: [] }
- get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: ['не указан'] } : { results: [item], coverage_warning: 'История неполная' } }))
- post.mockImplementation(() => new Promise(() => {})); mount(); await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!); await userEvent.click(screen.getByRole('button', { name: 'Снять предложение' })); await userEvent.type(screen.getByLabelText('Причина'), 'Причина'); await userEvent.click(screen.getByRole('button', { name: 'Подтвердить снятие' })); await waitFor(() => expect(post).toHaveBeenCalled()); expect(screen.getByLabelText('Название компании')).toBeDisabled(); expect(screen.getByLabelText('Файлы компании')).toBeDisabled()
+  const item = {
+    ...card,
+    offer_type: 'company',
+    invoice: null,
+    version: 'v1',
+    public_text: { revision: 1 },
+    client_comment: { revision: 2 },
+    operator_review: { revision: 3 },
+    documents: [],
+    company_documents: [],
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: ['не указан'] }
+            : { results: [item], coverage_warning: 'История неполная' },
+    }),
+  )
+  post.mockImplementation(() => new Promise(() => {}))
+  mount()
+  await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
+  await userEvent.click(screen.getByRole('button', { name: 'Снять предложение' }))
+  await userEvent.type(screen.getByLabelText('Причина'), 'Причина')
+  await userEvent.click(screen.getByRole('button', { name: 'Подтвердить снятие' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(screen.getByLabelText('Название компании')).toBeDisabled()
+  expect(screen.getByLabelText('Файлы компании')).toBeDisabled()
 })
 
 test('selects a card in place without opening it and keeps bulk controls in sync', async () => {
-  const selectable = { ...card, version: 'v1', public_text: { revision: 1, stale: false }, client_comment: { revision: 1, text: '' } }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : { results: [selectable], coverage_warning: 'История неполная' } }))
+  const selectable = {
+    ...card,
+    version: 'v1',
+    public_text: { revision: 1, stale: false },
+    client_comment: { revision: 1, text: '' },
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : { results: [selectable], coverage_warning: 'История неполная' },
+    }),
+  )
   mount()
   const checkbox = await screen.findByRole('checkbox', { name: 'Выбрать предложение Пример, вариант 1' })
   const offer = checkbox.closest('li')!
@@ -352,10 +649,21 @@ test('a late search result does not discard a selected file and requires explici
   const client = createPortalQueryClient()
   get.mockImplementation((url: string) => {
     if (url.includes('/sources')) return Promise.resolve({ data: { sources: [] } })
-    if (url.includes('/search?')) { searches++; return searches === 1 ? Promise.resolve({ data: { results: [fileCard], coverage_warning: 'История неполная' } }) : new Promise((resolve) => { finish = resolve }) }
+    if (url.includes('/search?')) {
+      searches++
+      return searches === 1
+        ? Promise.resolve({ data: { results: [fileCard], coverage_warning: 'История неполная' } })
+        : new Promise((resolve) => {
+            finish = resolve
+          })
+    }
     return Promise.resolve({ data: url.includes('/product-groups') ? { groups: [] } : { values: [] } })
   })
-  render(<QueryClientProvider client={client}><TradingPage /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <TradingPage />
+    </QueryClientProvider>,
+  )
   await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
   void client.refetchQueries({ queryKey: ['trading-search'] })
   await waitFor(() => expect(searches).toBe(2))
@@ -373,7 +681,19 @@ test('a late search result does not discard a selected file and requires explici
 })
 
 test('closing creation retains the draft and requires an explicit type on a fresh form', async () => {
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('chat-directory') ? { chats: [{ id: 2, name: 'Источник', hidden: false }] } : url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: ['не указан'] } : { results: [], coverage_warning: 'История неполная' } }))
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('chat-directory')
+        ? { chats: [{ id: 2, name: 'Источник', hidden: false }] }
+        : url.includes('/sources')
+          ? { sources: [] }
+          : url.includes('/product-groups')
+            ? { groups: [] }
+            : url.includes('/vat-options')
+              ? { values: ['не указан'] }
+              : { results: [], coverage_warning: 'История неполная' },
+    }),
+  )
   mount()
   await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
   const form = screen.getByRole('heading', { name: 'Новое предложение' }).closest('section')!
@@ -394,52 +714,113 @@ test('source toolbar refreshes search and sources but refuses while a card draft
   await screen.findByText('Пример', { selector: 'strong' })
   const sources = () => get.mock.calls.filter(([url]) => url.includes('/sources')).length
   const searches = () => get.mock.calls.filter(([url]) => url.includes('/search?')).length
-  const beforeSources = sources(); const beforeSearches = searches()
+  const beforeSources = sources()
+  const beforeSearches = searches()
   await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
   await waitFor(() => expect(sources()).toBeGreaterThan(beforeSources))
   await waitFor(() => expect(searches()).toBeGreaterThan(beforeSearches))
-  const afterSources = sources(); const afterSearches = searches()
+  const afterSources = sources()
+  const afterSearches = searches()
   const date = (screen.getByLabelText('Дата') as HTMLInputElement).value
   sessionStorage.setItem(`trading-card-draft-v1:account-a:user-a:${date}:1`, '{}')
   await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
   expect(screen.getByText(/черновиками карточек перед обновлением/)).toBeInTheDocument()
-  expect(sources()).toBe(afterSources); expect(searches()).toBe(afterSearches)
+  expect(sources()).toBe(afterSources)
+  expect(searches()).toBe(afterSearches)
 })
 
 test('refresh allows clean card and public text drafts but blocks damaged or changed snapshots', async () => {
   const current = { ...card, version: 'v1', public_text: { text: 'Текущий текст', revision: 3, stale: false } }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: [] } : { results: [current], coverage_warning: 'История неполная' } }))
-  mount(); await screen.findByText('Пример', { selector: 'strong' })
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: [] }
+            : { results: [current], coverage_warning: 'История неполная' },
+    }),
+  )
+  mount()
+  await screen.findByText('Пример', { selector: 'strong' })
   const date = (screen.getByLabelText('Дата') as HTMLInputElement).value
   const cardKey = `trading-card-draft-v1:account-a:user-a:${date}:1`
   const textKey = `trading-public-text-v1:account-a:user-a:${date}:1`
-  sessionStorage.setItem(cardKey, JSON.stringify({ fields: {}, base: { version: 'v1', public_revision: 3, comment_revision: null, review_revision: null }, blocked: false }))
+  sessionStorage.setItem(
+    cardKey,
+    JSON.stringify({
+      fields: {},
+      base: { version: 'v1', public_revision: 3, comment_revision: null, review_revision: null },
+      blocked: false,
+    }),
+  )
   sessionStorage.setItem(textKey, JSON.stringify({ text: 'Текущий текст', version: 'v1', revision: 3, blocked: false }))
   const count = () => get.mock.calls.filter(([url]) => url.includes('/search?')).length
-  const before = count(); await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' })); await waitFor(() => expect(count()).toBeGreaterThan(before))
+  const before = count()
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
+  await waitFor(() => expect(count()).toBeGreaterThan(before))
   sessionStorage.setItem(textKey, JSON.stringify({ text: 'Несохранённый', version: 'v1', revision: 3, blocked: false }))
-  const after = count(); await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' })); expect(screen.getByText(/черновиками карточек перед обновлением/)).toBeInTheDocument(); expect(count()).toBe(after)
-  sessionStorage.removeItem(textKey); sessionStorage.setItem(cardKey, '{')
-  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' })); expect(count()).toBe(after)
+  const after = count()
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
+  expect(screen.getByText(/черновиками карточек перед обновлением/)).toBeInTheDocument()
+  expect(count()).toBe(after)
+  sessionStorage.removeItem(textKey)
+  sessionStorage.setItem(cardKey, '{')
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
+  expect(count()).toBe(after)
 })
 
 test('refresh applies the chosen date and current filters to both sources and search', async () => {
-  mount(); await screen.findByText('Пример', { selector: 'strong' })
+  mount()
+  await screen.findByText('Пример', { selector: 'strong' })
   const date = screen.getByLabelText('Дата')
-  await userEvent.clear(date); await userEvent.type(date, '2026-11-21')
+  await userEvent.clear(date)
+  await userEvent.type(date, '2026-11-21')
   await userEvent.type(screen.getByLabelText('Поиск'), 'Новый')
   await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
-  await waitFor(() => expect(get.mock.calls.some(([url]) => url.includes('/search?') && url.includes('date=2026-11-21') && url.includes('q='))).toBe(true))
-  expect(get.mock.calls.some(([url, config]) => url === '/api/client/v1/trading/sources' && config?.params?.date === '2026-11-21')).toBe(true)
+  await waitFor(() =>
+    expect(
+      get.mock.calls.some(([url]) => url.includes('/search?') && url.includes('date=2026-11-21') && url.includes('q=')),
+    ).toBe(true),
+  )
+  expect(
+    get.mock.calls.some(
+      ([url, config]) => url === '/api/client/v1/trading/sources' && config?.params?.date === '2026-11-21',
+    ),
+  ).toBe(true)
 })
 
 test('refresh accepts a real editor field returned to its original value', async () => {
-  const editable = { ...card, offer_type: 'company', invoice: null, version: 'v1', public_text: { revision: null, text: '', stale: false, preview: '', warnings: [] }, client_comment: { revision: null, text: '' }, operator_review: { revision: null, accepted: false, stale: false }, client_fields: { subject: 'Оригинал' }, documents: [], company_documents: [] }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: ['не указан'] } : { results: [editable], coverage_warning: 'История неполная' } }))
-  mount(); await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
+  const editable = {
+    ...card,
+    offer_type: 'company',
+    invoice: null,
+    version: 'v1',
+    public_text: { revision: null, text: '', stale: false, preview: '', warnings: [] },
+    client_comment: { revision: null, text: '' },
+    operator_review: { revision: null, accepted: false, stale: false },
+    client_fields: { subject: 'Оригинал' },
+    documents: [],
+    company_documents: [],
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: ['не указан'] }
+            : { results: [editable], coverage_warning: 'История неполная' },
+    }),
+  )
+  mount()
+  await userEvent.click((await screen.findByText('Пример', { selector: 'strong' })).closest('summary')!)
   const field = screen.getAllByLabelText('Назначение').at(-1)!
   await userEvent.type(field, ' изменение')
-  await userEvent.clear(field); await userEvent.type(field, 'Оригинал')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'Оригинал')
   const before = get.mock.calls.filter(([url]) => url.includes('/search?')).length
   await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
   await waitFor(() => expect(get.mock.calls.filter(([url]) => url.includes('/search?')).length).toBeGreaterThan(before))
@@ -447,32 +828,105 @@ test('refresh accepts a real editor field returned to its original value', async
 })
 
 test('refresh compares restored field values against client values and source fallbacks', async () => {
-  const editable = { ...card, offer_type: 'company', invoice: null, version: 'v1', terms: { category: 'Материалы', price: '12', delivery: 'Завтра' }, final_rate: null, client_fields: { bik: null }, documents: [], company_documents: [] }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: [] } : { results: [editable], coverage_warning: 'История неполная' } }))
-  mount(); await screen.findByText('Пример', { selector: 'strong' })
+  const editable = {
+    ...card,
+    offer_type: 'company',
+    invoice: null,
+    version: 'v1',
+    terms: { category: 'Материалы', price: '12', delivery: 'Завтра' },
+    final_rate: null,
+    client_fields: { bik: null },
+    documents: [],
+    company_documents: [],
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: [] }
+            : { results: [editable], coverage_warning: 'История неполная' },
+    }),
+  )
+  mount()
+  await screen.findByText('Пример', { selector: 'strong' })
   const date = (screen.getByLabelText('Дата') as HTMLInputElement).value
   const key = `trading-card-draft-v1:account-a:user-a:${date}:1`
   const base = { version: 'v1', public_revision: null, comment_revision: null, review_revision: null }
   const count = () => get.mock.calls.filter(([url]) => url.includes('/search?')).length
-  sessionStorage.setItem(key, JSON.stringify({ fields: { subject: 'Материалы', final_rate: '12', delivery: 'Завтра', bik: '', account: '' }, base, blocked: false }))
-  const before = count(); await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' })); await waitFor(() => expect(count()).toBeGreaterThan(before))
-  const after = count(); sessionStorage.setItem(key, JSON.stringify({ fields: { bik: '123' }, base, blocked: false }))
-  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' })); expect(screen.getByText(/черновиками карточек перед обновлением/)).toBeInTheDocument(); expect(count()).toBe(after)
-  sessionStorage.setItem(key, JSON.stringify({ fields: { subject: 'Материалы' }, base: { ...base, version: 'old' }, blocked: false }))
-  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' })); expect(count()).toBe(after)
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({
+      fields: { subject: 'Материалы', final_rate: '12', delivery: 'Завтра', bik: '', account: '' },
+      base,
+      blocked: false,
+    }),
+  )
+  const before = count()
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
+  await waitFor(() => expect(count()).toBeGreaterThan(before))
+  const after = count()
+  sessionStorage.setItem(key, JSON.stringify({ fields: { bik: '123' }, base, blocked: false }))
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
+  expect(screen.getByText(/черновиками карточек перед обновлением/)).toBeInTheDocument()
+  expect(count()).toBe(after)
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({ fields: { subject: 'Материалы' }, base: { ...base, version: 'old' }, blocked: false }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
+  expect(count()).toBe(after)
 })
 
 test.each([
-  [{ purpose: 'Цель', recipient_rate: 7, delivery_time: 'Позже' }, null, { subject: 'Цель', final_rate: '7', delivery: 'Позже' }],
-  [{ purposes: 'Другая цель', final_rate: '8', duration_text: 'Срок' }, null, { subject: 'Другая цель', final_rate: '8', delivery: 'Срок' }],
+  [
+    { purpose: 'Цель', recipient_rate: 7, delivery_time: 'Позже' },
+    null,
+    { subject: 'Цель', final_rate: '7', delivery: 'Позже' },
+  ],
+  [
+    { purposes: 'Другая цель', final_rate: '8', duration_text: 'Срок' },
+    null,
+    { subject: 'Другая цель', final_rate: '8', delivery: 'Срок' },
+  ],
   [{ assignment: 'Работы', price: '9', duration: 2 }, null, { subject: 'Работы', final_rate: '9', delivery: '2' }],
   [{}, { subject: 'Оплата' }, { subject: 'Оплата', final_rate: '', delivery: '' }],
 ])('refresh recognizes equivalent source fallback values %#', async (terms, invoice, fields) => {
-  const item = { ...card, offer_type: invoice ? 'invoice' : 'company', terms, invoice, version: 'v1', final_rate: null, client_fields: {}, documents: [], company_documents: [] }
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('/sources') ? { sources: [] } : url.includes('/product-groups') ? { groups: [] } : url.includes('/vat-options') ? { values: [] } : { results: [item], coverage_warning: 'История неполная' } }))
-  mount(); await screen.findByText('Пример', { selector: 'strong' })
+  const item = {
+    ...card,
+    offer_type: invoice ? 'invoice' : 'company',
+    terms,
+    invoice,
+    version: 'v1',
+    final_rate: null,
+    client_fields: {},
+    documents: [],
+    company_documents: [],
+  }
+  get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: [] }
+            : { results: [item], coverage_warning: 'История неполная' },
+    }),
+  )
+  mount()
+  await screen.findByText('Пример', { selector: 'strong' })
   const date = (screen.getByLabelText('Дата') as HTMLInputElement).value
-  sessionStorage.setItem(`trading-card-draft-v1:account-a:user-a:${date}:1`, JSON.stringify({ fields, base: { version: 'v1', public_revision: null, comment_revision: null, review_revision: null }, blocked: false }))
+  sessionStorage.setItem(
+    `trading-card-draft-v1:account-a:user-a:${date}:1`,
+    JSON.stringify({
+      fields,
+      base: { version: 'v1', public_revision: null, comment_revision: null, review_revision: null },
+      blocked: false,
+    }),
+  )
   const before = get.mock.calls.filter(([url]) => url.includes('/search?')).length
   await userEvent.click(screen.getByRole('button', { name: 'Обновить предложения' }))
   await waitFor(() => expect(get.mock.calls.filter(([url]) => url.includes('/search?')).length).toBeGreaterThan(before))

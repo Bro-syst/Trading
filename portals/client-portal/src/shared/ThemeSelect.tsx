@@ -14,7 +14,11 @@ export function ThemeSelect() {
   return (
     <label className="theme-control">
       <span className="sr-only">{t('theme_select')}</span>
-      <select value={choice} aria-label={t('theme_select')} onChange={(event) => change(event.target.value as ThemeChoice)}>
+      <select
+        value={choice}
+        aria-label={t('theme_select')}
+        onChange={(event) => change(event.target.value as ThemeChoice)}
+      >
         <option value="system">{t('theme_system')}</option>
         <option value="light">{t('theme_light')}</option>
         <option value="dark">{t('theme_dark')}</option>

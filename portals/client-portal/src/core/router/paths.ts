@@ -1,3 +1,4 @@
-/** Landing page of an authenticated session (root redirect and default post-login target). */
-export const HOME_PATH = '/trading'
+export const TRADING_PATH = '/trading'
 export const SETTINGS_PATH = '/settings'
+/** Landing page of an authenticated session (root redirect and default post-login target). */
+export const HOME_PATH = TRADING_PATH

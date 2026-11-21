@@ -8,9 +8,13 @@ describe('isolated safe client preferences', () => {
     expect(preferences.getLocale()).toBe('ru')
     expect(preferences.getTheme()).toBe('dark')
     expect(preferences.getLastLoginEmail()).toBe('client@example.test')
-    expect(Object.keys(localStorage)).toEqual(expect.arrayContaining([
-      `${CLIENT_STORAGE_PREFIX}locale`, `${CLIENT_STORAGE_PREFIX}theme`, `${CLIENT_STORAGE_PREFIX}last_login_email`,
-    ]))
+    expect(Object.keys(localStorage)).toEqual(
+      expect.arrayContaining([
+        `${CLIENT_STORAGE_PREFIX}locale`,
+        `${CLIENT_STORAGE_PREFIX}theme`,
+        `${CLIENT_STORAGE_PREFIX}last_login_email`,
+      ]),
+    )
     expect(Object.keys(localStorage).every((key) => key.startsWith(CLIENT_STORAGE_PREFIX))).toBe(true)
   })
 
@@ -19,7 +23,9 @@ describe('isolated safe client preferences', () => {
     localStorage.setItem(`${CLIENT_STORAGE_PREFIX}theme`, 'invalid')
     expect(preferences.getLocale()).toBe('en')
     expect(preferences.getTheme()).toBe('light')
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('unavailable') })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('unavailable')
+    })
     expect(preferences.getLastLoginEmail()).toBe('')
   })
 })

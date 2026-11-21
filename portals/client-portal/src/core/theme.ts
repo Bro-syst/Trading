@@ -18,7 +18,9 @@ export function applyTheme(choice: ThemeChoice = preferences.getThemeChoice()) {
 export function watchSystemTheme() {
   if (typeof window.matchMedia !== 'function') return () => undefined
   const query = window.matchMedia(DARK_QUERY)
-  const listener = () => { if (preferences.getThemeChoice() === 'system') applyTheme('system') }
+  const listener = () => {
+    if (preferences.getThemeChoice() === 'system') applyTheme('system')
+  }
   query.addEventListener?.('change', listener)
   return () => query.removeEventListener?.('change', listener)
 }

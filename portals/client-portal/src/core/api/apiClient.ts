@@ -5,19 +5,29 @@ import { preferences } from '@/core/preferences'
 import { mapApiError } from './errors'
 
 declare module 'axios' {
-  interface AxiosRequestConfig { skipAuthRefresh?: boolean; _retry?: boolean }
+  interface AxiosRequestConfig {
+    skipAuthRefresh?: boolean
+    _retry?: boolean
+  }
 }
 
 const PREFIX = '/api/client/v1'
 const REFRESH = `${PREFIX}/auth/refresh`
 const authOperations = [
-  `${PREFIX}/auth/login`, REFRESH, `${PREFIX}/auth/logout`, `${PREFIX}/auth/logout-all`,
-  `${PREFIX}/auth/totp/verify`, `${PREFIX}/auth/password-setup/confirm`,
-  `${PREFIX}/auth/password-reset/request`, `${PREFIX}/auth/password-reset/confirm`,
+  `${PREFIX}/auth/login`,
+  REFRESH,
+  `${PREFIX}/auth/logout`,
+  `${PREFIX}/auth/logout-all`,
+  `${PREFIX}/auth/totp/verify`,
+  `${PREFIX}/auth/password-setup/confirm`,
+  `${PREFIX}/auth/password-reset/request`,
+  `${PREFIX}/auth/password-reset/confirm`,
 ]
 const publicAuthOperations = [
-  `${PREFIX}/auth/login`, `${PREFIX}/auth/totp/verify`,
-  `${PREFIX}/auth/password-setup/confirm`, `${PREFIX}/auth/password-reset/request`,
+  `${PREFIX}/auth/login`,
+  `${PREFIX}/auth/totp/verify`,
+  `${PREFIX}/auth/password-setup/confirm`,
+  `${PREFIX}/auth/password-reset/request`,
   `${PREFIX}/auth/password-reset/confirm`,
 ]
 const safeMethods = new Set(['get', 'head', 'options'])
@@ -47,7 +57,10 @@ export function setupRequestMetadataInterceptor(client: AxiosInstance) {
 function readCookie(name: string) {
   if (!name) return ''
   const prefix = `${name}=`
-  const found = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix))
+  const found = document.cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix))
   return found ? decodeURIComponent(found.slice(prefix.length)) : ''
 }
 
@@ -77,31 +90,42 @@ export function setupAuthInterceptor(client: AxiosInstance) {
   let refreshPromise: Promise<void> | null = null
   const refresh = () => {
     if (!refreshPromise) {
-      refreshPromise = client.post(REFRESH, {}, { skipAuthRefresh: true }).then(() => undefined).finally(() => { refreshPromise = null })
+      refreshPromise = client
+        .post(REFRESH, {}, { skipAuthRefresh: true })
+        .then(() => undefined)
+        .finally(() => {
+          refreshPromise = null
+        })
     }
     return refreshPromise
   }
-  client.interceptors.response.use((response) => response, async (error) => {
-    const status = error?.response?.status
-    const config = error?.config ?? {}
-    const url = String(config.url ?? '')
-    if (status === 401 && !config.skipAuthRefresh && !config._retry && !isAuthOperation(url)) {
-      config._retry = true
-      try {
-        await refresh()
-      } catch {
-        emitUnauthorized()
-        return Promise.reject(error)
+  client.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const status = error?.response?.status
+      const config = error?.config ?? {}
+      const url = String(config.url ?? '')
+      if (status === 401 && !config.skipAuthRefresh && !config._retry && !isAuthOperation(url)) {
+        config._retry = true
+        try {
+          await refresh()
+        } catch {
+          emitUnauthorized()
+          return Promise.reject(error)
+        }
+        return client(config)
       }
-      return client(config)
-    }
-    if (status === 401 && url !== REFRESH && !isPublicAuthOperation(url)) emitUnauthorized()
-    return Promise.reject(error)
-  })
+      if (status === 401 && url !== REFRESH && !isPublicAuthOperation(url)) emitUnauthorized()
+      return Promise.reject(error)
+    },
+  )
 }
 
 export function setupErrorInterceptor(client: AxiosInstance) {
-  client.interceptors.response.use((response) => response, (error) => Promise.reject(mapApiError(error)))
+  client.interceptors.response.use(
+    (response) => response,
+    (error) => Promise.reject(mapApiError(error)),
+  )
 }
 
 export function createApiClient() {

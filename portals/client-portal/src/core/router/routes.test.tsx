@@ -3,25 +3,51 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '@/core/auth/AuthProvider'
-import { AppRoutes } from './routes'
+import { AppRoutes } from './AppRoutes'
 import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 
 const api = vi.hoisted(() => ({
-  current: vi.fn(), refresh: vi.fn(), login: vi.fn(), verifyTotp: vi.fn(), logout: vi.fn(), logoutAll: vi.fn(),
-  sessions: vi.fn(), revokeSession: vi.fn(), totpStatus: vi.fn(), beginTotpEnrollment: vi.fn(), confirmTotpEnrollment: vi.fn(), disableTotp: vi.fn(),
-  setupPassword: vi.fn(), requestPasswordReset: vi.fn(), confirmPasswordReset: vi.fn(),
+  current: vi.fn(),
+  refresh: vi.fn(),
+  login: vi.fn(),
+  verifyTotp: vi.fn(),
+  logout: vi.fn(),
+  logoutAll: vi.fn(),
+  sessions: vi.fn(),
+  revokeSession: vi.fn(),
+  totpStatus: vi.fn(),
+  beginTotpEnrollment: vi.fn(),
+  confirmTotpEnrollment: vi.fn(),
+  disableTotp: vi.fn(),
+  setupPassword: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  confirmPasswordReset: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
-vi.mock('@/modules/Trading/TradingPage', () => ({ TradingPage: () => <h1>Trading workspace</h1> }))
+const tradingPage = vi.hoisted(() => ({ crash: false }))
+vi.mock('@/modules/Trading/TradingPage', () => ({
+  TradingPage: () => {
+    if (tradingPage.crash) throw new Error('page crashed')
+    return <h1>Trading workspace</h1>
+  },
+}))
 
-const authenticated = { kind: 'authenticated', user: { userId: 'u1', clientAccountId: 'a1', email: 'client@example.test', roleCode: 'client_admin' }, csrfCookieName: 'runtime_csrf' }
+const authenticated = {
+  kind: 'authenticated',
+  user: { userId: 'u1', clientAccountId: 'a1', email: 'client@example.test', roleCode: 'client_admin' },
+  csrfCookieName: 'runtime_csrf',
+}
 
 function route(path: string) {
   return render(
     <QueryClientProvider client={createPortalQueryClient()}>
       <MemoryRouter initialEntries={[path]}>
-        <I18nProvider><AuthProvider><AppRoutes /></AuthProvider></I18nProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </I18nProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -30,6 +56,7 @@ function route(path: string) {
 describe('frozen client route tree and shell', () => {
   beforeEach(() => {
     Object.values(api).forEach((mock) => mock.mockReset())
+    tradingPage.crash = false
     api.sessions.mockResolvedValue([])
     api.totpStatus.mockResolvedValue({ kind: 'disabled' })
   })
@@ -84,12 +111,18 @@ describe('frozen client route tree and shell', () => {
   })
 
   test.each(['/login', '/password/setup', '/password/reset', '/password/reset/confirm'])(
-    'mounts exact public capability route %s', async (path) => {
+    'mounts exact public capability route %s',
+    async (path) => {
       api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
       route(path)
-      const expectedHeading = path === '/login' ? 'Sign in'
-        : path === '/password/setup' ? 'Set your password'
-          : path === '/password/reset' ? 'Password access' : 'Reset your password'
+      const expectedHeading =
+        path === '/login'
+          ? 'Sign in'
+          : path === '/password/setup'
+            ? 'Set your password'
+            : path === '/password/reset'
+              ? 'Password access'
+              : 'Reset your password'
       expect(await screen.findByRole('heading', { name: expectedHeading })).toBeInTheDocument()
     },
   )
@@ -119,5 +152,29 @@ describe('frozen client route tree and shell', () => {
     route('/settings')
     await userEvent.click(await screen.findByRole('button', { name: 'Logout' }))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  test('a crashing page is contained inside the shell and navigation recovers', async () => {
+    api.current.mockResolvedValue(authenticated)
+    tradingPage.crash = true
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    route('/trading')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Client Portal could not continue')
+    expect(screen.getByRole('navigation', { name: 'Client navigation' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    consoleError.mockRestore()
+  })
+
+  test('document title follows the current section and the page language follows the locale', async () => {
+    api.current.mockResolvedValue(authenticated)
+    route('/settings')
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(document.title).toBe('Settings · OTC Desk Client Portal')
+    expect(document.documentElement.lang).toBe('en')
+    await userEvent.click(screen.getByRole('link', { name: 'Offers' }))
+    await screen.findByRole('heading', { name: 'Trading workspace' })
+    expect(document.title).toBe('Offers · OTC Desk Client Portal')
   })
 })

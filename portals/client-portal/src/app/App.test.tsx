@@ -2,9 +2,21 @@ import { render, screen } from '@testing-library/react'
 import { App } from './App'
 
 const api = vi.hoisted(() => ({
-  current: vi.fn(), refresh: vi.fn(), login: vi.fn(), verifyTotp: vi.fn(), logout: vi.fn(), logoutAll: vi.fn(),
-  sessions: vi.fn(), revokeSession: vi.fn(), totpStatus: vi.fn(), beginTotpEnrollment: vi.fn(), confirmTotpEnrollment: vi.fn(), disableTotp: vi.fn(),
-  setupPassword: vi.fn(), requestPasswordReset: vi.fn(), confirmPasswordReset: vi.fn(),
+  current: vi.fn(),
+  refresh: vi.fn(),
+  login: vi.fn(),
+  verifyTotp: vi.fn(),
+  logout: vi.fn(),
+  logoutAll: vi.fn(),
+  sessions: vi.fn(),
+  revokeSession: vi.fn(),
+  totpStatus: vi.fn(),
+  beginTotpEnrollment: vi.fn(),
+  confirmTotpEnrollment: vi.fn(),
+  disableTotp: vi.fn(),
+  setupPassword: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  confirmPasswordReset: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
 

@@ -34,8 +34,9 @@ describe('parseClientEnvironment', () => {
   })
 
   it('rejects cleartext cross-origin API configuration in production', () => {
-    expect(() => parseClientEnvironment({ apiBaseUrl: 'http://client.example.test' }, true))
-      .toThrow('must use HTTPS in production')
+    expect(() => parseClientEnvironment({ apiBaseUrl: 'http://client.example.test' }, true)).toThrow(
+      'must use HTTPS in production',
+    )
   })
 
   it('allows an empty same-origin base URL in production', () => {

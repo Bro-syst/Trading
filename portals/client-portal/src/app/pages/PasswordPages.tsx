@@ -43,18 +43,38 @@ function PasswordForm({
     return (
       <p role="status">
         {kind === 'setup' ? t('password_setup_complete') : t('password_reset_complete')}
-        {typeof result === 'number' && result > 0
-          ? ` ${t('password_sessions_revoked', { count: result })}`
-          : ''}
+        {typeof result === 'number' && result > 0 ? ` ${t('password_sessions_revoked', { count: result })}` : ''}
       </p>
     )
   }
   return (
-    <form onSubmit={(event) => { void submit(event) }}>
-      <label>{t('password_new')}<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-      <label>{t('password_confirm')}<input type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
+    <form
+      onSubmit={(event) => {
+        void submit(event)
+      }}
+    >
+      <label>
+        {t('password_new')}
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      </label>
+      <label>
+        {t('password_confirm')}
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={confirmation}
+          onChange={(event) => setConfirmation(event.target.value)}
+        />
+      </label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={pending}>{pending ? t('password_submitting') : t(kind === 'setup' ? 'password_set' : 'password_reset')}</button>
+      <button type="submit" disabled={pending}>
+        {pending ? t('password_submitting') : t(kind === 'setup' ? 'password_set' : 'password_reset')}
+      </button>
     </form>
   )
 }
@@ -68,15 +88,30 @@ function TokenPage({ kind }: { kind: 'setup' | 'reset' }) {
     scrubPasswordAccessLocation(passwordAccess)
   }, [passwordAccess])
   const title = t(kind === 'setup' ? 'password_setup_title' : 'password_reset_title')
-  if (!token) return <PublicShell title={title}><p role="alert">{t('password_link_invalid')}</p><Link to="/login">{t('return_to_login')}</Link></PublicShell>
-  const action = kind === 'setup'
-    ? (password: string) => clientApi.setupPassword(token, password)
-    : (password: string) => clientApi.confirmPasswordReset(token, password)
-  return <PublicShell title={title}><PasswordForm action={action} kind={kind} /></PublicShell>
+  if (!token)
+    return (
+      <PublicShell title={title}>
+        <p role="alert">{t('password_link_invalid')}</p>
+        <Link to="/login">{t('return_to_login')}</Link>
+      </PublicShell>
+    )
+  const action =
+    kind === 'setup'
+      ? (password: string) => clientApi.setupPassword(token, password)
+      : (password: string) => clientApi.confirmPasswordReset(token, password)
+  return (
+    <PublicShell title={title}>
+      <PasswordForm action={action} kind={kind} />
+    </PublicShell>
+  )
 }
 
-export function PasswordSetupPage() { return <TokenPage kind="setup" /> }
-export function PasswordResetConfirmPage() { return <TokenPage kind="reset" /> }
+export function PasswordSetupPage() {
+  return <TokenPage kind="setup" />
+}
+export function PasswordResetConfirmPage() {
+  return <TokenPage kind="reset" />
+}
 
 export function PasswordResetRequestPage() {
   const { t } = useI18n()
@@ -86,7 +121,10 @@ export function PasswordResetRequestPage() {
   const [pending, setPending] = useState(false)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!email.includes('@')) { setError(t('auth_invalid_email')); return }
+    if (!email.includes('@')) {
+      setError(t('auth_invalid_email'))
+      return
+    }
     setError('')
     setPending(true)
     try {
@@ -101,11 +139,22 @@ export function PasswordResetRequestPage() {
   return (
     <PublicShell title={t('password_access')}>
       <p>{t('password_reset_help')}</p>
-      {complete ? <p role="status">{t('password_reset_accepted')}</p> : (
-        <form onSubmit={(event) => { void submit(event) }}>
-          <label>{t('auth_email')}<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      {complete ? (
+        <p role="status">{t('password_reset_accepted')}</p>
+      ) : (
+        <form
+          onSubmit={(event) => {
+            void submit(event)
+          }}
+        >
+          <label>
+            {t('auth_email')}
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          </label>
           {error && <p role="alert">{error}</p>}
-          <button type="submit" disabled={pending}>{pending ? t('password_requesting') : t('password_request_reset')}</button>
+          <button type="submit" disabled={pending}>
+            {pending ? t('password_requesting') : t('password_request_reset')}
+          </button>
         </form>
       )}
       <Link to="/login">{t('return_to_login')}</Link>

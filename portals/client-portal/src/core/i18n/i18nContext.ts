@@ -40,7 +40,8 @@ const enMessages = {
   auth_verify: 'Verify',
   auth_verifying: 'Verifying…',
   auth_back: 'Back',
-  password_policy: 'Use at least 8 characters with uppercase, lowercase, and a digit, and enter the same password twice.',
+  password_policy:
+    'Use at least 8 characters with uppercase, lowercase, and a digit, and enter the same password twice.',
   password_new: 'New password',
   password_confirm: 'Confirm password',
   password_submitting: 'Submitting…',

@@ -2,9 +2,16 @@
 
 Status: `active_policy`
 
-All routes are declared in one table, `src/core/router/routes.tsx`
-(`useRoutes`). Every routed page is `lazy()`-loaded through a public export and
-rendered inside one `Suspense` with a localized loading status.
+All routes are declared in one table, `appRoutes` in
+`src/core/router/routes.tsx` (a plain `RouteObject[]`). The `AppRoutes`
+component (`AppRoutes.tsx`) renders it with `useRoutes` inside one `Suspense`
+with a localized loading status. Every routed page is `lazy()`-loaded through a
+public export.
+
+The portal intentionally stays on `BrowserRouter` + `useRoutes`: it has no
+route loaders or actions (server state lives in TanStack Query). Move to
+`createBrowserRouter` only if a feature needs `useBlocker` (unsaved-changes
+prompt) or route-level `errorElement`/`lazy`.
 
 ## Current routes
 
@@ -19,15 +26,25 @@ rendered inside one `Suspense` with a localized loading status.
 | `/settings` | protected | `SettingsPage` | Profile, sessions, TOTP, theme and locale. |
 | `*` | public | `NotFoundPage` | Link back to `/login`. |
 
-Route paths used by more than one file (`HOME_PATH`, `SETTINGS_PATH`) live in
-`src/core/router/paths.ts`.
+Route paths used by more than one file (`TRADING_PATH`, `SETTINGS_PATH`,
+`HOME_PATH`) live in `src/core/router/paths.ts`.
 
 ## Layout route
 
 All protected pages are children of one pathless layout route,
-`ProtectedLayout` = `RequireAuth` + `AppShell` + `<Outlet />`. A page never
-wraps itself in the guard or the shell, so the guard cannot be forgotten and
-the shell stays mounted while navigating between protected pages.
+`ProtectedLayout` = `RequireAuth` + `AppShell` + `PageErrorBoundary` +
+`<Outlet />`. A page never wraps itself in the guard or the shell, so the guard
+cannot be forgotten and the shell stays mounted while navigating between
+protected pages.
+
+`PageErrorBoundary` is keyed by the pathname: a crashing page shows a localized
+error **inside** the shell (navigation stays usable) and the next navigation
+mounts a clean boundary. The outer `AppErrorBoundary` remains the last resort
+for failures outside a page (providers, shell).
+
+`AppShell` also sets `document.title` (`<section> · <brand>`) from the menu
+entry that matches the current path; `I18nProvider` keeps `<html lang>` equal
+to the selected locale.
 
 Password pages do not redirect authenticated users.
 

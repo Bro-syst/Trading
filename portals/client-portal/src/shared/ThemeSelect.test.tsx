@@ -5,7 +5,11 @@ import { preferences } from '@/core/preferences'
 import { ThemeSelect } from '@/shared/ThemeSelect'
 
 test('theme selector stores the choice and applies the resolved theme', async () => {
-  render(<I18nProvider><ThemeSelect /></I18nProvider>)
+  render(
+    <I18nProvider>
+      <ThemeSelect />
+    </I18nProvider>,
+  )
   const select = screen.getByLabelText('Color theme')
   expect(select).toHaveValue('system')
   await userEvent.selectOptions(select, 'dark')

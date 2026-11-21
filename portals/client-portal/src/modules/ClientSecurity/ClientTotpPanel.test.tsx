@@ -7,7 +7,10 @@ import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 
 const api = vi.hoisted(() => ({
-  totpStatus: vi.fn(), beginTotpEnrollment: vi.fn(), confirmTotpEnrollment: vi.fn(), disableTotp: vi.fn(),
+  totpStatus: vi.fn(),
+  beginTotpEnrollment: vi.fn(),
+  confirmTotpEnrollment: vi.fn(),
+  disableTotp: vi.fn(),
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
 
@@ -27,7 +30,14 @@ describe('ClientTotpPanel secret lifecycle', () => {
 
   test('loads disabled, keeps provisioning memory-only and clears it after confirmation', async () => {
     api.totpStatus.mockResolvedValue({ kind: 'disabled' })
-    api.beginTotpEnrollment.mockResolvedValue({ kind: 'pending', enrollmentId: 'e1', expiresAt: '2030-01-01T00:00:00Z', issuer: 'OTC Desk', accountLabel: 'client@example.test', provisioning: { uri: 'otpauth://secret-uri', manualKey: 'MANUAL-SECRET' } })
+    api.beginTotpEnrollment.mockResolvedValue({
+      kind: 'pending',
+      enrollmentId: 'e1',
+      expiresAt: '2030-01-01T00:00:00Z',
+      issuer: 'OTC Desk',
+      accountLabel: 'client@example.test',
+      provisioning: { uri: 'otpauth://secret-uri', manualKey: 'MANUAL-SECRET' },
+    })
     api.confirmTotpEnrollment.mockResolvedValue({ kind: 'enabled' })
     render(<ClientTotpPanel />)
     await userEvent.click(await screen.findByRole('button', { name: 'Set up authenticator' }))
@@ -40,8 +50,22 @@ describe('ClientTotpPanel secret lifecycle', () => {
   })
 
   test('pending summary requires explicit replacement to obtain setup material', async () => {
-    api.totpStatus.mockResolvedValue({ kind: 'pending', enrollmentId: 'e1', expiresAt: '2030-01-01T00:00:00Z', issuer: 'OTC Desk', accountLabel: 'client@example.test', provisioning: null })
-    api.beginTotpEnrollment.mockResolvedValue({ kind: 'pending', enrollmentId: 'e2', expiresAt: '2030-01-02T00:00:00Z', issuer: 'OTC Desk', accountLabel: 'client@example.test', provisioning: { uri: 'otpauth://replacement', manualKey: 'REPLACEMENT-KEY' } })
+    api.totpStatus.mockResolvedValue({
+      kind: 'pending',
+      enrollmentId: 'e1',
+      expiresAt: '2030-01-01T00:00:00Z',
+      issuer: 'OTC Desk',
+      accountLabel: 'client@example.test',
+      provisioning: null,
+    })
+    api.beginTotpEnrollment.mockResolvedValue({
+      kind: 'pending',
+      enrollmentId: 'e2',
+      expiresAt: '2030-01-02T00:00:00Z',
+      issuer: 'OTC Desk',
+      accountLabel: 'client@example.test',
+      provisioning: { uri: 'otpauth://replacement', manualKey: 'REPLACEMENT-KEY' },
+    })
     render(<ClientTotpPanel />)
     expect(await screen.findByText(/pending setup exists/i)).toBeInTheDocument()
     expect(screen.queryByLabelText('Confirmation code')).not.toBeInTheDocument()
@@ -51,7 +75,14 @@ describe('ClientTotpPanel secret lifecycle', () => {
 
   test('clears provisioning material after the server rejects a terminal enrollment', async () => {
     api.totpStatus.mockResolvedValue({ kind: 'disabled' })
-    api.beginTotpEnrollment.mockResolvedValue({ kind: 'pending', enrollmentId: 'e1', expiresAt: '2030-01-01T00:00:00Z', issuer: 'OTC Desk', accountLabel: 'client@example.test', provisioning: { uri: 'otpauth://expired-secret', manualKey: 'EXPIRED-SECRET' } })
+    api.beginTotpEnrollment.mockResolvedValue({
+      kind: 'pending',
+      enrollmentId: 'e1',
+      expiresAt: '2030-01-01T00:00:00Z',
+      issuer: 'OTC Desk',
+      accountLabel: 'client@example.test',
+      provisioning: { uri: 'otpauth://expired-secret', manualKey: 'EXPIRED-SECRET' },
+    })
     api.confirmTotpEnrollment.mockRejectedValue({ kind: 'validation', code: 'totp_enrollment_invalid' })
     render(<ClientTotpPanel />)
     await userEvent.click(await screen.findByRole('button', { name: 'Set up authenticator' }))

@@ -1,19 +1,43 @@
 import { isAxiosError } from 'axios'
 
-export type ApiErrorKind = 'network' | 'timeout' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'locked' | 'validation' | 'server' | 'unknown'
+export type ApiErrorKind =
+  | 'network'
+  | 'timeout'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'locked'
+  | 'validation'
+  | 'server'
+  | 'unknown'
 
 const backendCodes = [
-  'invalid_credentials', 'client_account_inactive', 'client_user_inactive',
-  'client_login_temporarily_locked', 'client_login_challenge_invalid',
-  'client_login_challenge_expired', 'client_login_challenge_consumed',
-  'client_login_challenge_attempts_exceeded', 'totp_code_invalid',
-  'totp_enrollment_invalid', 'client_session_missing',
-  'client_access_token_invalid', 'client_refresh_missing', 'client_refresh_invalid',
-  'client_refresh_reuse_detected', 'client_session_invalid',
-  'client_session_expired', 'client_session_not_found',
-  'client_current_session_revoke_forbidden', 'client_password_token_invalid',
-  'client_password_token_expired', 'client_password_token_already_consumed',
-  'client_public_origin_forbidden', 'csrf_failed', 'password_policy_failed',
+  'invalid_credentials',
+  'client_account_inactive',
+  'client_user_inactive',
+  'client_login_temporarily_locked',
+  'client_login_challenge_invalid',
+  'client_login_challenge_expired',
+  'client_login_challenge_consumed',
+  'client_login_challenge_attempts_exceeded',
+  'totp_code_invalid',
+  'totp_enrollment_invalid',
+  'client_session_missing',
+  'client_access_token_invalid',
+  'client_refresh_missing',
+  'client_refresh_invalid',
+  'client_refresh_reuse_detected',
+  'client_session_invalid',
+  'client_session_expired',
+  'client_session_not_found',
+  'client_current_session_revoke_forbidden',
+  'client_password_token_invalid',
+  'client_password_token_expired',
+  'client_password_token_already_consumed',
+  'client_public_origin_forbidden',
+  'csrf_failed',
+  'password_policy_failed',
   'validation_error',
 ] as const
 
@@ -22,15 +46,28 @@ export type ApiErrorCode = (typeof backendCodes)[number] | (typeof localCodes)[n
 export type ApiError = { kind: ApiErrorKind; status?: number; code?: ApiErrorCode; requestId?: string }
 
 const codeSet = new Set<string>([...backendCodes, ...localCodes])
-const kindSet = new Set<string>(['network', 'timeout', 'unauthorized', 'forbidden', 'not_found', 'conflict', 'locked', 'validation', 'server', 'unknown'])
+const kindSet = new Set<string>([
+  'network',
+  'timeout',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'locked',
+  'validation',
+  'server',
+  'unknown',
+])
 const requestIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 
 function readStatus(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value >= 100 && value <= 599 ? value : undefined
+  return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value >= 100 && value <= 599
+    ? value
+    : undefined
 }
 
 function readCode(value: unknown) {
-  return typeof value === 'string' && codeSet.has(value) ? value as ApiErrorCode : undefined
+  return typeof value === 'string' && codeSet.has(value) ? (value as ApiErrorCode) : undefined
 }
 
 function readRequestId(value: unknown) {
@@ -52,11 +89,16 @@ function safeMetadata(response: unknown) {
 export function projectApiError(error: unknown): ApiError {
   if (!error || typeof error !== 'object') return { kind: 'unknown' }
   const source = error as Record<string, unknown>
-  const kind = typeof source.kind === 'string' && kindSet.has(source.kind) ? source.kind as ApiErrorKind : 'unknown'
+  const kind = typeof source.kind === 'string' && kindSet.has(source.kind) ? (source.kind as ApiErrorKind) : 'unknown'
   const status = readStatus(source.status)
   const code = readCode(source.code)
   const requestId = readRequestId(source.requestId)
-  return { kind, ...(status === undefined ? {} : { status }), ...(code ? { code } : {}), ...(requestId ? { requestId } : {}) }
+  return {
+    kind,
+    ...(status === undefined ? {} : { status }),
+    ...(code ? { code } : {}),
+    ...(requestId ? { requestId } : {}),
+  }
 }
 
 export function mapApiError(error: unknown): ApiError {
@@ -77,7 +119,10 @@ export function mapApiError(error: unknown): ApiError {
   return { kind: 'unknown', ...safe }
 }
 
-export function decodeApiResponse<T, R>(response: { data: T; status?: unknown; headers?: unknown }, decoder: (data: T) => R): R {
+export function decodeApiResponse<T, R>(
+  response: { data: T; status?: unknown; headers?: unknown },
+  decoder: (data: T) => R,
+): R {
   try {
     return decoder(response.data)
   } catch {
@@ -91,26 +136,25 @@ export function safeErrorMessage(
   translate?: (key: import('@/core/i18n/i18nContext').MessageKey) => string,
 ) {
   const safe = projectApiError(error)
-  const key = context === 'password' && safe.code === 'client_password_token_already_consumed'
-    ? 'error_password_used'
-    : context === 'password' && (
-      safe.code === 'client_password_token_expired'
-      || safe.code === 'client_password_token_invalid'
-    )
-      ? 'error_password_invalid'
-      : context === 'login' || safe.code === 'totp_code_invalid'
-        ? 'error_login'
-        : safe.kind === 'network' || safe.kind === 'timeout'
-          ? 'error_network'
-          : safe.kind === 'forbidden'
-            ? 'error_forbidden'
-            : safe.kind === 'not_found'
-              ? 'error_not_found'
-              : safe.kind === 'conflict'
-                ? 'error_conflict'
-                : safe.kind === 'locked'
-                  ? 'error_locked'
-                  : 'error_general'
+  const key =
+    context === 'password' && safe.code === 'client_password_token_already_consumed'
+      ? 'error_password_used'
+      : context === 'password' &&
+          (safe.code === 'client_password_token_expired' || safe.code === 'client_password_token_invalid')
+        ? 'error_password_invalid'
+        : context === 'login' || safe.code === 'totp_code_invalid'
+          ? 'error_login'
+          : safe.kind === 'network' || safe.kind === 'timeout'
+            ? 'error_network'
+            : safe.kind === 'forbidden'
+              ? 'error_forbidden'
+              : safe.kind === 'not_found'
+                ? 'error_not_found'
+                : safe.kind === 'conflict'
+                  ? 'error_conflict'
+                  : safe.kind === 'locked'
+                    ? 'error_locked'
+                    : 'error_general'
   const fallback: Record<typeof key, string> = {
     error_password_used: 'This password link was already used.',
     error_password_invalid: 'This password link is invalid or expired.',

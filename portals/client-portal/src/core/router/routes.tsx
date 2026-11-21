@@ -1,9 +1,7 @@
-import { lazy, Suspense } from 'react'
-import { Navigate, Outlet, useRoutes } from 'react-router-dom'
-import { useI18n } from '@/core/i18n/useI18n'
-import { HOME_PATH, SETTINGS_PATH } from '@/core/router/paths'
-import { RequireAuth } from '@/core/router/RequireAuth'
-import { AppShell } from '@/shared/AppShell'
+import { lazy } from 'react'
+import { Navigate, type RouteObject } from 'react-router-dom'
+import { HOME_PATH, SETTINGS_PATH, TRADING_PATH } from '@/core/router/paths'
+import { ProtectedLayout } from '@/core/router/ProtectedLayout'
 
 const lazyPage = <T extends Record<string, React.ComponentType>>(load: () => Promise<T>, name: keyof T) =>
   lazy(() => load().then((module) => ({ default: module[name] })))
@@ -16,27 +14,19 @@ const TradingPage = lazyPage(() => import('@/modules/Trading/TradingPage'), 'Tra
 const SettingsPage = lazyPage(() => import('@/modules/Settings'), 'SettingsPage')
 const NotFoundPage = lazyPage(() => import('@/shared/NotFoundPage'), 'NotFoundPage')
 
-/** Layout route: one guard and one shell for every authenticated page. */
-function ProtectedLayout() {
-  return <RequireAuth><AppShell><Outlet /></AppShell></RequireAuth>
-}
-
-export function AppRoutes() {
-  const { t } = useI18n()
-  const element = useRoutes([
-    { path: '/login', element: <LoginPage /> },
-    { path: '/password/setup', element: <PasswordSetupPage /> },
-    { path: '/password/reset', element: <PasswordResetRequestPage /> },
-    { path: '/password/reset/confirm', element: <PasswordResetConfirmPage /> },
-    {
-      element: <ProtectedLayout />,
-      children: [
-        { path: '/', element: <Navigate to={HOME_PATH} replace /> },
-        { path: '/trading', element: <TradingPage /> },
-        { path: SETTINGS_PATH, element: <SettingsPage /> },
-      ],
-    },
-    { path: '*', element: <NotFoundPage /> },
-  ])
-  return <Suspense fallback={<main><p role="status">{t('route_loading_page')}</p></main>}>{element}</Suspense>
-}
+/** The whole route tree. To add a page: lazy-import it here and add a menu entry in `shared/navigation.tsx`. */
+export const appRoutes: RouteObject[] = [
+  { path: '/login', element: <LoginPage /> },
+  { path: '/password/setup', element: <PasswordSetupPage /> },
+  { path: '/password/reset', element: <PasswordResetRequestPage /> },
+  { path: '/password/reset/confirm', element: <PasswordResetConfirmPage /> },
+  {
+    element: <ProtectedLayout />,
+    children: [
+      { path: '/', element: <Navigate to={HOME_PATH} replace /> },
+      { path: TRADING_PATH, element: <TradingPage /> },
+      { path: SETTINGS_PATH, element: <SettingsPage /> },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
+]

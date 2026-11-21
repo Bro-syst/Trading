@@ -46,11 +46,14 @@ a mocked frontend.
 - **State:** server data in TanStack Query; UI state local to the component;
   context only for app-wide concerns (auth, i18n). No global store.
 - **Styling:** design tokens only; add a token before adding a colour.
+- **Formatting:** Prettier (`npm run format`, checked by `npm run format:check`);
+  do not hand-wrap or write one-line components.
 - **Size:** split a component when it mixes data loading, state machines and
-  markup, or grows beyond a screenful. `modules/Trading` still has dense
-  files (`TradingPage`, `RecipientQueue`, `CardEditor`); new code there should
-  extract hooks/components instead of extending them, and existing behaviour is
-  guarded by its tests.
+  markup, or grows beyond a screenful. `modules/Trading` still has very large
+  files (`TradingPage`, `RecipientQueue`, `CardEditor`, `TransferPreparation`);
+  new code there should extract hooks/components instead of extending them.
+  The measured problems and the order of fixing them are in
+  [trading-audit.md](trading-audit.md).
 - **Copy:** `Trading` UI text is Russian-only today; the rest of the app uses
   the typed `en`/`ru` catalog.
 
@@ -75,7 +78,7 @@ a mocked frontend.
 8. **Tests**: per [testing-strategy.md](testing-strategy.md).
 9. **Docs**: update `backend-contracts.md`, `routing-rules.md`,
    `package-structure.md` and the client README feature list.
-10. **Verify**: `npm run lint && npm run test:coverage && npm run build`.
+10. **Verify**: `npm run format:check && npm run lint && npm run test:coverage && npm run build`.
 
 ## Local development tips
 
