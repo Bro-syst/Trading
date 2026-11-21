@@ -85,7 +85,7 @@ beforeEach(() => {
   })
 })
 
-describe('create-offer window (TradingPage)', () => {
+describe('create-offer window (TradingPage) (текущее поведение; намеренно меняется на шаге 5 ТЗ)', () => {
   async function open() {
     mountPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Новое предложение' }))
@@ -93,14 +93,14 @@ describe('create-offer window (TradingPage)', () => {
     await within(form).findByRole('option', { name: 'Источник' })
     return form
   }
-  test('is not exposed as a dialog and receives no initial focus', async () => {
+  test('is not exposed as a dialog and receives no initial focus (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const form = await open()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(form.closest('.create-offer-dialog')).not.toBeNull()
     expect(form.contains(document.activeElement)).toBe(false)
     expect(document.body.style.overflow).toBe('')
   })
-  test('Escape and a click on the backdrop do not close it', async () => {
+  test('Escape and a click on the backdrop do not close it (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const form = await open()
     await userEvent.type(within(form).getByLabelText('Название компании'), 'Остаётся')
     await userEvent.keyboard('{Escape}')
@@ -111,7 +111,7 @@ describe('create-offer window (TradingPage)', () => {
     expect(screen.getByRole('heading', { name: 'Новое предложение' })).toBeInTheDocument()
     expect(within(form).getByLabelText('Название компании')).toHaveValue('Остаётся')
   })
-  test('Tab is not trapped: focus leaves the window from its last control', async () => {
+  test('Tab is not trapped: focus leaves the window from its last control (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const form = await open()
     const submit = within(form).getByRole('button', { name: 'Создать предложение' })
     submit.focus()
@@ -124,7 +124,7 @@ describe('create-offer window (TradingPage)', () => {
     await userEvent.tab({ shift: true })
     expect(form.contains(document.activeElement)).toBe(false)
   })
-  test('the explicit close button closes it, keeps the draft and returns no focus to the trigger', async () => {
+  test('the explicit close button closes it, keeps the draft and returns no focus to the trigger (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const form = await open()
     await userEvent.type(within(form).getByLabelText('Название компании'), 'Сохранить')
     await userEvent.click(within(form).getByRole('button', { name: 'Закрыть форму создания' }))
@@ -158,7 +158,7 @@ describe('create-offer window (TradingPage)', () => {
   })
 })
 
-describe('chat-management window (RecipientQueue)', () => {
+describe('chat-management window (RecipientQueue) (текущее поведение; намеренно меняется на шаге 5 ТЗ)', () => {
   async function open() {
     mountPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Чаты-получатели' }))
@@ -169,13 +169,13 @@ describe('chat-management window (RecipientQueue)', () => {
     await within(dialog).findByLabelText('Название нового чата')
     return dialog
   }
-  test('is not exposed as a dialog, receives no focus and does not lock page scroll', async () => {
+  test('is not exposed as a dialog, receives no focus and does not lock page scroll (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const dialog = await open()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(dialog.contains(document.activeElement)).toBe(false)
     expect(document.body.style.overflow).toBe('')
   })
-  test('Escape and a click on the backdrop do not close it', async () => {
+  test('Escape and a click on the backdrop do not close it (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const dialog = await open()
     await userEvent.keyboard('{Escape}')
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -183,14 +183,14 @@ describe('chat-management window (RecipientQueue)', () => {
     await userEvent.click(dialog.parentElement!)
     expect(screen.getByRole('heading', { name: 'Управление чатами', level: 3 })).toBeInTheDocument()
   })
-  test('Tab is not trapped', async () => {
+  test('Tab is not trapped (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const dialog = await open()
     const close = within(dialog).getByRole('button', { name: 'Закрыть' })
     close.focus()
     await userEvent.tab()
     expect(dialog.contains(document.activeElement)).toBe(false)
   })
-  test('both the toggle and the close button close it; no focus is restored', async () => {
+  test('both the toggle and the close button close it; no focus is restored (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
     const dialog = await open()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть' }))
     expect(screen.queryByRole('heading', { name: 'Управление чатами', level: 3 })).not.toBeInTheDocument()

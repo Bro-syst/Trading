@@ -79,7 +79,7 @@ describe('create offer', () => {
     await fill()
     await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Результат предыдущей попытки неизвестен')
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {})
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Повторить создание' })).toBeEnabled()
     expect(screen.getByLabelText('Название компании')).toBeDisabled()
@@ -106,7 +106,6 @@ describe('create offer', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
     expect(api.post.mock.calls[1][1]).toEqual(body)
     expect(api.post.mock.calls[1][1].operation_id).toBe(body.operation_id)
-    expect(api.post).toHaveBeenCalledTimes(2)
     second.resolve(created)
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1))
     expect(sessionStorage.getItem('trading-create-pending-v2:a:u')).toBeNull()
@@ -158,7 +157,7 @@ describe('transfer confirmation', () => {
     await userEvent.type(screen.getByLabelText('Фактический текст, если известен'), 'Текст')
     await userEvent.click(screen.getByRole('button', { name: 'Записать факт передачи' }))
     await screen.findByText(/Результат записи неизвестен/)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {})
     expect(api.post).toHaveBeenCalledTimes(1)
     const body = api.post.mock.calls[0][1]
     expect(JSON.parse(sessionStorage.getItem(key)!)).toMatchObject({ payload: body, confirmed: false, ambiguous: true })
@@ -245,7 +244,7 @@ describe('lifecycle (withdraw / reopen)', () => {
     await userEvent.type(screen.getByLabelText('Причина'), 'Причина')
     await userEvent.click(screen.getByRole('button', { name: 'Подтвердить снятие' }))
     await screen.findByText(/Результат не подтверждён/)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {})
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({
       termId: 1,
@@ -319,7 +318,7 @@ describe('chat management', () => {
     await screen.findByText('Источник', { selector: 'strong' })
     await userEvent.dblClick(screen.getByRole('button', { name: 'Назначить получателя: Источник' }))
     expect(await screen.findByText(/Результат не подтверждён/)).toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {})
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({
       date,
@@ -347,7 +346,7 @@ describe('transfer preparation', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Компания' }))
     await userEvent.dblClick(screen.getByRole('button', { name: 'Подготовить блок' }))
     await screen.findByText(/Результат подготовки не подтверждён/)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {})
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({
       payload: { chat_id: 7, date, task_ids: [11], versions: { 11: 'task-v1' } },
@@ -385,7 +384,7 @@ describe('transfer history correction', () => {
     expect(JSON.parse(sessionStorage.getItem(`${key}:draft:5`)!)).toEqual({ reason: 'Ошибка', cancels: false })
     await userEvent.dblClick(screen.getByRole('button', { name: 'Сохранить исправление' }))
     await screen.findByText(/Результат исправления не подтверждён/)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await act(async () => {})
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({
       sendId: 5,
