@@ -13,13 +13,26 @@ from app.infrastructure.security.contours import PortalContour
 from app.infrastructure.security.session_lifecycle import SessionRevocationReason
 from app.modules.auth_hub.infrastructure.db.models import AuthHubAccountModel
 from app.modules.client_iam.application.dto import ClientAccount, ClientUser
-from app.modules.client_iam.application.errors import ClientUserEmailConflict
+from app.modules.client_iam.application.errors import (
+    ClientUserEmailConflict,
+    ClientWorkspaceConflict,
+)
 from app.modules.client_iam.infrastructure.db.models import (
     ClientAccountModel,
     ClientUserModel,
 )
 
 _AUTH_ACCOUNT_INVARIANT_ERROR = "Client Auth Hub account invariant is broken."
+_WORKSPACE_INDEX = "uq_client_accounts_trading_workspace"
+
+
+def _is_workspace_conflict(exc: IntegrityError) -> bool:
+    """Recognise the single-workspace unique index without exposing driver text."""
+    driver_error = exc.orig
+    constraint = getattr(driver_error, "constraint_name", None) or getattr(
+        getattr(driver_error, "__cause__", None), "constraint_name", None
+    )
+    return constraint == _WORKSPACE_INDEX or _WORKSPACE_INDEX in str(driver_error)
 
 
 class SQLAlchemyClientIAMRepository:
@@ -29,7 +42,12 @@ class SQLAlchemyClientIAMRepository:
     async def create_account(self, *, now: datetime) -> ClientAccount:
         model = ClientAccountModel(status="active", updated_at=now)
         self.session.add(model)
-        await self.session.flush()
+        try:
+            await self.session.flush()
+        except IntegrityError as exc:
+            if _is_workspace_conflict(exc):
+                raise ClientWorkspaceConflict from exc
+            raise
         await self.session.refresh(model)
         return _account_from_model(model)
 

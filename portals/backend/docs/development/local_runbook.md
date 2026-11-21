@@ -319,7 +319,10 @@ run. The gate must pass before a change is handed to review.
    with the administrator created above.
 2. Open `Clients`, create a client with e-mail + initial password (or use
    `client_user_cli.py create-account`). The first user gets role
-   `client_admin`.
+   `client_admin`. In the Trading database (head `0016_trading_workspace`) the
+   single account already exists: add users with `client_user_cli.py add-user
+   --account-id <id from list-accounts>`; `create-account` fails there by design
+   (see the Client IAM Operator CLI Guide).
 3. Start the Client Portal (`client-portal/`, `npm run dev`) and sign in with
    that e-mail and password.
 

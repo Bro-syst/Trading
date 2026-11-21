@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
+import io
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -113,6 +116,71 @@ def test_requires_explicit_reconciliation_without_changing_legacy_data(
             await engine.dispose()
 
     asyncio.run(assert_unavailable())
+
+
+def test_cli_create_account_on_seeded_workspace_fails_clearly_and_changes_nothing(
+    workspace_database: tuple[Config, str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config, url = workspace_database
+    command.upgrade(config, "head")
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    cli = importlib.import_module("scripts.client_user_cli")
+
+    def run(*arguments: str) -> int:
+        monkeypatch.setattr(sys, "stdin", io.StringIO("Strong-local-Password1\n"))
+        return cli.main([*arguments, "--env", "test", "--password-stdin"])
+
+    seeded, users, _ = asyncio.run(_read_workspace(url))
+    assert len(seeded) == 1 and users == []
+    audit_before = asyncio.run(_count_audit_events(url))
+
+    for _ in range(2):  # the failed attempt must be repeatable and side-effect free
+        assert run("create-account", "--email", "owner@example.test") == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "already exists" in captured.err
+        assert "list-accounts" in captured.err and "add-user" in captured.err
+        assert "database operation failed" not in captured.err
+        assert "uq_client_accounts" not in captured.err
+        assert asyncio.run(_read_workspace(url))[:2] == (seeded, [])
+        assert asyncio.run(_count_audit_events(url)) == audit_before
+
+    # The documented path: add the first user to the seeded workspace account.
+    assert (
+        run(
+            "add-user",
+            "--account-id",
+            str(seeded[0]),
+            "--email",
+            "owner@example.test",
+            "--role",
+            "client_admin",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    accounts, users, _ = asyncio.run(_read_workspace(url))
+    assert accounts == seeded and len(users) == 1
+    audit_after = asyncio.run(_count_audit_events(url))
+    assert run("create-account", "--email", "second@example.test") == 1
+    assert "already exists" in capsys.readouterr().err
+    assert asyncio.run(_read_workspace(url))[:2] == (accounts, users)
+    assert asyncio.run(_count_audit_events(url)) == audit_after
+
+
+async def _count_audit_events(url: str) -> int:
+    engine, factory = _factory(url)
+    try:
+        async with factory() as session:
+            return (
+                await session.execute(text("SELECT count(*) FROM security_audit_events"))
+            ).scalar_one()
+    finally:
+        await engine.dispose()
 
 
 async def _insert_accounts(url: str, statuses: tuple[str, ...]) -> list[UUID]:
