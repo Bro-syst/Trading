@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
+import {
+  announcePersisted,
+  removePersisted,
+  setPersisted,
+  usePersistedChanges,
+  usePersistedValue,
+} from './persistedState'
 import { chatManagementKey } from './storageKeys'
 import { fetchChatDirectory, postChatOperation, type ChatDirectoryEntry } from './tradingTransferApi'
 
@@ -38,14 +45,15 @@ function describe(op: Operation) {
 }
 export function ChatManagement({ owner, date, onUpdated }: { owner: string; date: string; onUpdated: () => void }) {
   const key = chatManagementKey(owner)
-  const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
+  const raw = usePersistedValue(key)
+  // The in-flight set is not part of the stored value: render again when a request of this key ends.
+  usePersistedChanges(key)
   const [directory, setDirectory] = useState<Chat[] | null>(null)
   const [name, setName] = useState('')
   const [platform, setPlatform] = useState<'telegram' | 'whatsapp' | ''>('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [compared, setCompared] = useState(false)
-  const [, updateFlight] = useState(0)
   const alive = useRef(true)
   const lock = useRef(false)
   useEffect(() => {
@@ -54,13 +62,6 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       alive.current = false
     }
   }, [])
-  useEffect(() => {
-    const changed = (event: Event) => {
-      if ((event as CustomEvent).detail === key) updateFlight((value) => value + 1)
-    }
-    window.addEventListener('trading-chat-flight', changed)
-    return () => window.removeEventListener('trading-chat-flight', changed)
-  }, [key])
   let pending: z.infer<typeof pendingSchema> | null = null
   try {
     pending = raw ? pendingSchema.parse(JSON.parse(raw)) : null
@@ -101,9 +102,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       return
     }
     const payload = { date, operation }
-    const encoded = JSON.stringify(payload)
-    sessionStorage.setItem(key, encoded)
-    setRaw(encoded)
+    setPersisted(key, JSON.stringify(payload))
     setCompared(false)
     setMessage('')
     lock.current = true
@@ -118,14 +117,13 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     } finally {
       inFlight.delete(key)
       lock.current = false
-      window.dispatchEvent(new CustomEvent('trading-chat-flight', { detail: key }))
+      announcePersisted(key)
       if (alive.current) setBusy(false)
     }
   }
   const finish = () => {
     if (!pending || !compared || busy || inFlight.has(key)) return
-    sessionStorage.removeItem(key)
-    setRaw(null)
+    removePersisted(key)
     setCompared(false)
     setName('')
     setPlatform('')
