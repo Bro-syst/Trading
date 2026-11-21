@@ -12,7 +12,7 @@ directory before production code is written.
 
 OTC Desk Backend is the API/BFF for two implemented, isolated portal
 contours. The current singleton Alembic head is
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 Current active runtime scope:
 
@@ -35,8 +35,8 @@ Implemented portal foundation:
   infrastructure, contour-specific settings);
 - `client_iam` account/user persistence and CLI;
 - `/api/client/v1/*` password/session/TOTP APIs and real TOTP login challenge;
-- `/api/admin/v1/clients*` client-management family and Admin Portal `Clients`
-  consumers at protected `/clients` and `/clients/:clientAccountId` routes;
+- `/api/admin/v1/staff` + `/client-users/*` management family and Admin Portal
+  consumers at the protected `/staff` route;
 - separate Client Portal with public password routes and protected Settings/
   Logout shell.
 

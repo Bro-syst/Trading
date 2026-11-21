@@ -52,7 +52,7 @@ May own:
 Must not own:
 
 - role hierarchy unless reviewed TZ adds it;
-- Client IAM records or routes (the `/clients*` adapter lives in `client_iam`
+- Client IAM records or routes (the `/staff` and `/client-users/*` adapter lives in `client_iam`
   and only reuses `admin.api.dependencies.AdminPrincipalDep`/`AdminCSRFDep`);
 - OTC business workflows (quotes, orders, deals, settlement); Admin-facing
   routes of a business module belong to that module;
@@ -97,7 +97,7 @@ factor/enrollment/challenge persistence, application policy, Client routes and
 CLI reset. Roles `client_admin` and `client_user` are stored and returned but
 currently grant no different Client Portal permissions; a business module that
 needs role-based rules must specify them in its TZ. Its Client families are consumed by the implemented Client Portal at
-singleton head `0015_session_lifecycle`.
+singleton head `0016_trading_workspace`.
 
 Must not own generic password hashing, secret protection, cookie/JWT algorithms,
 shared session mechanics, Admin identities or future product records. Business

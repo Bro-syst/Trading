@@ -65,7 +65,8 @@ Backend sources:
 [`backend/src/app/modules/admin/api/router.py`](../../../backend/src/app/modules/admin/api/router.py)
 (auth, sessions, TOTP, admins) and
 [`backend/src/app/modules/client_iam/api/admin_router.py`](../../../backend/src/app/modules/client_iam/api/admin_router.py)
-(clients, client users). Both are mounted under `/api/admin/v1`.
+(staff, client users). Both are mounted under `/api/admin/v1`. The backend
+route `GET /api/admin/v1/client-users/{id}` exists but this app does not call it.
 
 Route families consumed by this app:
 
@@ -75,7 +76,7 @@ Route families consumed by this app:
 | `/api/admin/v1/users/me` | `core/auth` |
 | `/api/admin/v1/auth/totp*` (own factor management) | `AdminSecurity` |
 | `/api/admin/v1/admins*` | `Admins` |
-| `/api/admin/v1/clients*`, `/api/admin/v1/client-users*` | `Clients` |
+| `/api/admin/v1/staff`, `/api/admin/v1/client-users/:id/*` | `Clients` |
 
 No module calls `/api/client/v1/*`; `Clients` tests assert this. The frontend
 diagnostics sink (`core/diagnostics`) writes a fixed-schema event to the
@@ -119,16 +120,8 @@ the `token` member of the POST JSON body.
 | `POST` | `/api/admin/v1/auth/totp/enrollment` | `AdminSecurity` | `integration_ready` | `adminSecurityApi` and TOTP panel tests cover enrollment mapping. |
 | `POST` | `/api/admin/v1/auth/totp/confirm` | `AdminSecurity` | `integration_ready` | `adminSecurityApi` and TOTP panel tests cover confirmation and validation errors. |
 | `POST` | `/api/admin/v1/auth/totp/disable` | `AdminSecurity` | `integration_ready` | `adminSecurityApi` and TOTP panel tests cover disable flow and safe error handling. |
-| `GET` | `/api/admin/v1/clients` | `Clients` | `integration_ready` | Contract tests cover pagination, ordering, DTO mapping and page states. |
-| `POST` | `/api/admin/v1/clients` | `Clients` | `integration_ready` | Contract tests cover Admin CSRF/idempotency, exact body/header and ephemeral-password handling. |
-| `GET` | `/api/admin/v1/clients/:clientAccountId` | `Clients` | `integration_ready` | Contract tests cover detail/errors, encoded UUID and strict DTO validation. |
-| `GET` | `/api/admin/v1/clients/:clientAccountId/users` | `Clients` | `integration_ready` | Contract tests cover account-scoped pagination and URL recovery. |
-| `POST` | `/api/admin/v1/clients/:clientAccountId/users` | `Clients` | `integration_ready` | Contract tests cover role/redaction/idempotency and pagination reset. |
-| `POST` | `/api/admin/v1/clients/:clientAccountId/block` | `Clients` | `integration_ready` | Confirmed lifecycle command with session revocation and authoritative refresh. |
-| `POST` | `/api/admin/v1/clients/:clientAccountId/unblock` | `Clients` | `integration_ready` | Confirmed repeat-safe lifecycle command with authoritative refresh. |
-| `POST` | `/api/admin/v1/clients/:clientAccountId/archive` | `Clients` | `integration_ready` | Confirmed terminal lifecycle command with read-only result. |
-| `POST` | `/api/admin/v1/clients/:clientAccountId/revoke-sessions` | `Clients` | `integration_ready` | Confirmed repeat-safe command with explicit revocation count. |
-| `GET` | `/api/admin/v1/client-users/:clientUserId` | `Clients` | `integration_ready` | Contract tests cover detail/errors, encoded UUID and strict DTO validation. |
+| `GET` | `/api/admin/v1/staff` | `Clients` | `integration_ready` | `clientsApi.test.ts` and the `StaffPage` suite cover the paged list (fixed limit, echoed offset), DTO mapping and page states. |
+| `POST` | `/api/admin/v1/staff` | `Clients` | `integration_ready` | `clientsApi.test.ts` covers the exact body (email + initial password only, no account id or role), `Idempotency-Key` and ephemeral-password handling. |
 | `POST` | `/api/admin/v1/client-users/:clientUserId/block` | `Clients` | `integration_ready` | Confirmed lifecycle command with session revocation. |
 | `POST` | `/api/admin/v1/client-users/:clientUserId/unblock` | `Clients` | `integration_ready` | Confirmed repeat-safe lifecycle command. |
 | `POST` | `/api/admin/v1/client-users/:clientUserId/archive` | `Clients` | `integration_ready` | Confirmed terminal lifecycle command with read-only result. |

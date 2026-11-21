@@ -9,15 +9,20 @@ Portal. Their sessions, cookies, CSRF policy and route namespaces are isolated.
   internal administrator management (administrators are peers; an admin
   creates another admin with e-mail + password);
 - client accounts containing one or more client users (`client_admin`,
-  `client_user`); there is no self-registration;
-- Admin client onboarding: `POST /api/admin/v1/clients` creates the account and
-  its first `client_admin` user from e-mail + initial password; further users
-  are added per account; Admin can replace a client user's password, block,
-  unblock or archive accounts/users, revoke sessions and reset TOTP;
+  `client_user`); there is no self-registration. Trading allows exactly one
+  account (the staff workspace, seeded by migration `0016_trading_workspace`);
+- Admin staff onboarding: `POST /api/admin/v1/staff` adds an employee
+  (`client_user`) to that workspace from e-mail + initial password and
+  `GET /api/admin/v1/staff` lists them (Admin Portal page `Сотрудники`,
+  `/staff`); the Admin can replace a client user's password, block, unblock or
+  archive a user, revoke sessions and reset TOTP via
+  `/api/admin/v1/client-users/{id}/...`. There are no account-creation or
+  account-lifecycle routes in the Admin API (the account is seeded by the
+  migration; account lifecycle is the operator CLI only);
 - Client password login, atomic inline TOTP challenge, sessions and security
   settings;
 - PostgreSQL persistence and Alembic migrations through
-  `0015_session_lifecycle`;
+  `0016_trading_workspace`;
 - protected password-reset delivery for both contours through the shared
   transactional SMTP worker;
 - request-correlated redacted JSON operational events and bounded Prometheus

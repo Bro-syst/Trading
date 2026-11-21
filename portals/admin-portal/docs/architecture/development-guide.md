@@ -32,6 +32,7 @@ If any of these are unknown, the correct first task is discovery/TZ work.
 Use local ownership:
 
 - admin user management belongs in `src/modules/Admins`;
+- staff (client user) management belongs in `src/modules/Clients`;
 - current admin settings belong in `src/modules/Settings`;
 - admin security factors belong in `src/modules/AdminSecurity`;
 - new domains belong in `src/modules/<Domain>`;

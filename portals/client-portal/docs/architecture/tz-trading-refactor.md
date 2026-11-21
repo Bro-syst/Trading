@@ -1,6 +1,6 @@
 # ТЗ: внутренний рефакторинг модуля Trading клиентского портала
 
-Статус: `done` — шаги 0–6 выполнены на ветке `refactor/client-trading` (worktree `Trading-refactor`), ожидают слияния в `main`.
+Статус: `done` — шаги 0–6 выполнены на ветке `refactor/client-trading` и слиты в `main` 21.11.2026 (`f685a32`); доработки §15 слиты в `bf07e25`.
 Открытые вопросы §14 остаются за пользователем и в рефакторинг не входили.
 
 ## 1. Цель и сценарии
@@ -51,7 +51,8 @@ modules/Trading/
                     создание, жизненный цикл, общий текст), tradingTransferApi.ts (чаты, очередь, блоки,
                     подтверждение, история, исправление), tradingFilesApi.ts (документы, ссылки, скачивание)
   model/            storageKeys.ts (все ключи sessionStorage), persistedState.ts (запись ключей с оповещением,
-                    хуки чтения), tradingSchema.ts, unknownLabels.ts, bankKey.ts
+                    хуки чтения), signOutCleanup.ts (удаление черновиков при явном выходе, §15),
+                    tradingSchema.ts, unknownLabels.ts, bankKey.ts
   ui/               компоненты (CardDetails, CardEditor, ChatManagement, CreateOffer, DocumentUpload, Documents,
                     Lifecycle, OfferCard, PublicTextEditor, RecipientQueue, RegistryReview, SourceMessage,
                     TransferConfirmation, TransferHistory, TransferPreparation), useModalFocus.ts
@@ -170,7 +171,7 @@ npm run test:coverage && npm run build`, затем независимое ре�
 
 Оставлено как есть (не регрессии): порядок параллельных GET при обновлении поиска (поиск раньше источников), больше
 чтений `sessionStorage` на нажатие клавиши в карточке (подписчики `useSyncExternalStore`), неочищаемая карта счётчиков
-в `persistedState.ts` (одна запись на ключ за жизнь вкладки), формула владельца в шести местах вместо `storageOwner()`.
+в `persistedState.ts` (одна запись на ключ за жизнь вкладки), формула владельца в шести местах вместо `storageOwner()` (позже заменена, §14 п. 3).
 
 ## 14. Документы и открытые вопросы
 

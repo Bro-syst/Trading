@@ -16,7 +16,7 @@ Current route groups (exact list: [API contract index](../api/target_api_contrac
   production ingress/firewall policy);
 - `/api/admin/v1/auth/*`, `/api/admin/v1/users/me`, `/api/admin/v1/admins*`
   (module `admin`);
-- `/api/admin/v1/clients*`, `/api/admin/v1/client-users/*` (module
+- `/api/admin/v1/staff`, `/api/admin/v1/client-users/*` (module
   `client_iam`, Admin-authenticated);
 - `/api/client/v1/auth/*`, `/api/client/v1/users/me` (module `client_iam`).
 

@@ -23,13 +23,12 @@ Source: [`src/core/router/routes.tsx`](../../src/core/router/routes.tsx).
 | `/` | redirect to `/admins` | `RequireAuth` | default landing route |
 | `/admins` | `AdminsPage` (`Admins`) | `RequireAuth` | list + create form |
 | `/admins/:adminId` | `AdminDetailPage` (`Admins`) | `RequireAuth` | detail + lifecycle commands |
-| `/clients` | `ClientsPage` (`Clients`) | `RequireAuth` | `?offset=` URL-owned pagination |
-| `/clients/:clientAccountId` | `ClientDetailPage` (`Clients`) | `RequireAuth` | UUID param; `?accountOffset=`, `?userOffset=` |
+| `/staff` | `StaffPage` (`Clients`) | `RequireAuth` | users of the Trading workspace account; `?offset=` URL-owned pagination |
 | `/settings` | `SettingsPage` (`Settings`) | `RequireAuth` | `?tab=security` selects the security tab |
 | `*` | `NotFoundPage` (`src/shared/pages`) | public | must stay last |
 
 Shell navigation (`src/shared/ui/AppShell/AppShell.tsx`, desktop and mobile)
-links to `/settings`, `/admins` and `/clients`.
+links to `/settings`, `/admins` and `/staff`, plus the logout action.
 
 ## Route Ownership
 
@@ -163,6 +162,6 @@ Route and navigation changes require tests proving:
 - unknown paths render `NotFoundPage`;
 - permission-gated routes render a safe state when the permission is absent.
 
-Paginated list/detail routes (such as `Clients`) additionally prove loading,
+Paginated list routes (such as `/staff`) additionally prove loading,
 empty, error, success, not-found, normalized pagination and post-command
 refresh/navigation behavior.

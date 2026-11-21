@@ -64,7 +64,7 @@ Client Portal password/session endpoints live under
 They reuse Auth Hub credential/setup/reset records without moving Client IAM
 policy into Auth Hub. `client_iam` owns TOTP endpoints/challenge; Auth Hub
 remains factor-policy neutral. The current singleton Alembic head is
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 Do not add new public `/api/v1/account-identity/*` behavior unless active architecture
 and TZ approve it.

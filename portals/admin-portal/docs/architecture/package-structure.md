@@ -21,7 +21,7 @@ admin-portal/
     setupTests.ts        Vitest setup (jest-dom)
   .env.example           VITE_* defaults
   .eslintrc.cjs
-  Dockerfile             production image (built from the repo root)
+  Dockerfile             production image (build context: portals/)
   index.html             title "OTC Desk Admin", Referrer-Policy no-referrer
   package.json           @otc/admin-panel
   postcss.config.cjs
@@ -94,7 +94,7 @@ is a real file to put there.
 | Module | Responsibility | Public exports (`index.ts`) |
 |---|---|---|
 | `Admins` | administrator list, detail, creation and lifecycle commands | `AdminsPage`, `AdminDetailPage` |
-| `Clients` | client accounts and users: list, detail, creation, lifecycle/security commands over `/api/admin/v1/clients*` and `/api/admin/v1/client-users*` | `ClientsPage`, `ClientDetailPage` |
+| `Clients` | staff (client users of the single Trading workspace account): paged list, add user, lifecycle/security commands over `/api/admin/v1/staff` and `/api/admin/v1/client-users/*` | `StaffPage` |
 | `Settings` | own account summary, theme/locale, own sessions | `SettingsPage` |
 | `AdminSecurity` | own TOTP enrollment, confirmation and disabling | `AdminTotpPanel` (used by `Settings`) |
 
@@ -156,7 +156,8 @@ required guard tests. Until then, do not delete this layer; extend it.
 All keys go through `getStorageKey()` in `src/shared/storage/storageKeys.ts`
 (namespace prefix `otc_admin_portal:`). Current
 keys: `last_login_email`, `locale_v1`, `theme_mode_v1`, `app_preferences_v1`,
-`sidebar.collapsed`. Only non-secret convenience data may be stored; see
+`sidebar.collapsed`. `public/theme-init.js` reads `theme_mode_v1` directly (it
+runs before the bundle) and must stay in sync with `ThemeProvider`. Only non-secret convenience data may be stored; see
 [`login-app-architecture.md`](login-app-architecture.md).
 
 ## Shared Code

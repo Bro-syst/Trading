@@ -25,6 +25,9 @@ system boundaries live in [portal contours](../../../docs/architecture/portal-co
    and acceptance checklist.
 10. [trading-audit.md](trading-audit.md) — measured problems of `modules/Trading`
     and the order in which they are fixed.
+11. [tz-trading-refactor.md](tz-trading-refactor.md) — spec of the Trading
+    refactor (in Russian): actual structure (§6), decisions (§14), pre-testing
+    changes and sign-out cleanup (§15).
 
 ## Current scope
 

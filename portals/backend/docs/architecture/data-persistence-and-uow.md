@@ -11,7 +11,7 @@ transaction rules.
 
 OTC Desk Backend owns one backend database/schema for both isolated portal
 contours. The current singleton Alembic head is
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 The contour migration is `0008_client_contour_foundation`. Its downgrade is
 allowed only while no `client_panel` row exists in any affected shared table.
@@ -35,11 +35,12 @@ differ):
 | `0008_client_contour_foundation.py` | `0008_client_contour_foundation` | allow `client_panel` in shared contour checks |
 | `0009_client_identity.py` | `0009_client_identity` | client accounts/users |
 | `0010_client_totp_challenge.py` | `0010_client_totp_challenge` | Client TOTP and login challenges |
-| `0011_client_management_idempotency.py` | `0011_client_admin_idempotency` | Admin client-creation idempotency |
+| `0011_client_management_idempotency.py` | `0011_client_admin_idempotency` | Admin client-management idempotency (now used by `POST /staff`) |
 | `0012_admin_totp_login_challenge.py` | `0012_admin_totp_challenge` | Admin login challenges |
 | `0013_totp_secret_aead.py` | `0013_totp_secret_aead` | AES-GCM TOTP envelopes |
 | `0014_password_delivery.py` | `0014_password_delivery` | protected password delivery |
 | `0015_session_lifecycle.py` | `0015_session_lifecycle` | idle expiry, revocation reasons, retention |
+| `0016_trading_workspace.py` | `0016_trading_workspace` | single Trading workspace: seeds one active `client_accounts` row on an empty database and adds unique index `uq_client_accounts_trading_workspace`; refuses multiple or non-active accounts (online migration only) |
 
 New migrations use the next free number, a file name equal to the revision id,
 and `down_revision` set to the current head.

@@ -6,7 +6,7 @@ Status: `active_architecture_rule`
 
 OTC Desk Backend has implemented Admin and Client Portal runtimes. This
 document defines their bidirectional isolation (current head
-`0015_session_lifecycle`).
+`0016_trading_workspace`).
 
 ## Scope
 

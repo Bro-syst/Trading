@@ -104,8 +104,8 @@ If backend is not ready, the TZ must say whether work is planning-only,
 mock-only or blocked.
 
 Admin Portal features may use only `/api/admin/v1/*`. The `Clients` module is
-the reference example: it lists every `/api/admin/v1/clients*` and
-`/api/admin/v1/client-users*` endpoint, its routes, confirmation, secret
+the reference example: it lists every `/api/admin/v1/staff` and
+`/api/admin/v1/client-users/*` endpoint, its routes, confirmation, secret
 handling, pagination and all UI states.
 
 ## Data Model And Mapping

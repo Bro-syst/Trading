@@ -21,7 +21,7 @@ audited as `operator.platform_admin.*`.
 - the CLI never logs the database URL, SQL, a password, a password hash or a raw
   exception;
 - every command checks the required Admin/Auth/Audit tables and the exact single
-  Alembic head `0015_session_lifecycle` before it can mutate state;
+  Alembic head `0016_trading_workspace` before it can mutate state;
 - every successful mutation and its security audit event commit atomically;
 - a service, repository or audit failure rolls the entire transaction back;
 - errors contain a stable `error_code` and a generated `correlation_id` for

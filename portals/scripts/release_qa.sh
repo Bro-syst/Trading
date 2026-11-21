@@ -26,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM HUP
 
-for package_dir in frontend client-portal qa; do
+for package_dir in admin-portal client-portal qa; do
   if [[ ! -d "$workspace_dir/$package_dir/node_modules" ]]; then
     echo "Missing dependencies in $package_dir; run npm ci there first." >&2
     exit 2
@@ -38,7 +38,7 @@ done
   COVERAGE_FILE="$qa_tmp_dir/backend.coverage" bash scripts/final_gate.sh
 )
 
-for package_dir in frontend client-portal qa; do
+for package_dir in admin-portal client-portal qa; do
   npm --prefix "$workspace_dir/$package_dir" ci --ignore-scripts --dry-run --offline
   npm --prefix "$workspace_dir/$package_dir" ls --depth=0
 done

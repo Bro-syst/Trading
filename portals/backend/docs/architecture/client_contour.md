@@ -9,7 +9,7 @@ Client Portal. The contour has isolated settings/JWT/cookies, auth/session
 constraints and atomic refresh rotation, account/user persistence, operator
 CLI, password/session routes and a real TOTP login challenge. The separate
 browser package is `client-portal/`. Current singleton Alembic head is
-`0015_session_lifecycle`.
+`0016_trading_workspace`.
 
 ## Ownership
 
@@ -21,7 +21,8 @@ browser package is `client-portal/`. Current singleton Alembic head is
   mechanics and shared session primitives; it does not branch on Client IAM
   business rules.
 - the client-facing adapter uses `/api/client/v1/*`; the Admin-authenticated
-  management adapter uses `/api/admin/v1/clients*`. Both call Client IAM
+  management adapter uses `/api/admin/v1/staff` and
+  `/api/admin/v1/client-users/*`. Both call Client IAM
   application interfaces and neither route layer owns transactions.
 - repositories never commit. Application services/Unit of Work own atomic
   state, session revocation, audit and idempotency changes.
@@ -53,12 +54,13 @@ effects, idempotency/retry rules and audit behavior before implementation.
 
 ## Onboarding And Access
 
-There is no self-registration. An administrator creates a client account with
-`POST /api/admin/v1/clients` (`email`, initial `password`, required
-`Idempotency-Key`); this creates the account and its first user with role
-`client_admin`. More users are added with
-`POST /api/admin/v1/clients/{client_account_id}/users` (`email`, `password`,
-`role_code` = `client_admin` | `client_user`). The administrator hands the
+There is no self-registration. Trading allows exactly one Client account (the
+staff workspace; unique index `uq_client_accounts_trading_workspace`), seeded by
+migration `0016_trading_workspace`, so the Admin API has no account-creation
+route. An administrator adds an employee to that account with
+`POST /api/admin/v1/staff` (`email`, initial `password`, required
+`Idempotency-Key`); the user gets role `client_user`. The operator CLI can also
+add users with either role (`add-user`). The administrator hands the
 initial password to the user outside the system and may replace it later
 (`POST /api/admin/v1/client-users/{client_user_id}/password`, which revokes
 that user's sessions). A user who forgets the password uses the e-mail reset
@@ -76,7 +78,8 @@ the admin gets a separate `client_user` account).
 
 Client accounts and users use `active`, `blocked`, `archived`; archive is
 terminal and application hard delete is forbidden. Account block/archive
-revokes sessions for all its users. A normalized email is unique within a
+revokes sessions for all its users (account lifecycle is available through the
+operator CLI only; the Admin API has no account routes). A normalized email is unique within a
 contour and may exist once in each contour.
 
 Passwords, session/refresh/setup/reset/challenge tokens and TOTP secrets are
@@ -90,8 +93,8 @@ verification.
 - contour configuration, JWT/cookies/shared constraints and refresh CAS;
 - Client IAM account/user persistence and operator CLI;
 - Client auth/session/password and TOTP APIs;
-- Admin client-management API;
-- protected Admin Portal `/clients` and `/clients/:clientAccountId` pages;
+- Admin staff/client-user management API (`/staff`, `/client-users/*`);
+- protected Admin Portal `/staff` page (`Сотрудники`);
 - separate Client Portal Settings/Logout application.
 
 Quotes/RFQ, orders, deals, settlement, balances, documents, chat, public

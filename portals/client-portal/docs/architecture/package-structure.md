@@ -6,7 +6,7 @@ Status: `active_policy`
 
 ```text
 client-portal/
-  Dockerfile            # build + non-root Nginx runtime (built from repo root)
+  Dockerfile            # build + non-root Nginx runtime (build context: portals/)
   index.html            # entry; <meta name="referrer" content="no-referrer">
   package.json          # @otc/client-portal; scripts dev/build/lint/test
   vite.config.ts        # dev server :5174, /api/client/v1 proxy, Vitest config
@@ -20,16 +20,19 @@ client-portal/
     securityBoundary.test.ts
     app/
       App.tsx           # provider tree
+      registerSignOutCleanup.ts  # wires the Trading draft cleanup to the explicit sign-out
       pages/            # LoginPage, PasswordPages (setup, reset request, reset confirm)
     core/
       api/              # apiClient (axios + interceptors), clientApi (endpoints + Zod), errors
-      auth/             # AuthProvider, AuthContext, useAuth, authRuntime, passwordAccessToken
+      auth/             # AuthProvider, AuthContext, useAuth, authRuntime (CSRF name, unauthorized and
+                        # signed-out subscriptions), passwordAccessToken
       config/           # env.ts (validated VITE_* config)
       diagnostics/      # frontendDiagnostics (fixed-schema console event)
-      errors/           # AppErrorBoundary
+      errors/           # AppErrorBoundary, PageErrorBoundary (inside the shell)
       i18n/             # I18nProvider, typed en/ru catalog, useI18n
       query/            # createPortalQueryClient
-      router/           # routes.tsx (route table + layout route), RequireAuth, paths
+      router/           # routes.tsx (route table), AppRoutes (useRoutes + Suspense), ProtectedLayout
+                        # (guard + shell + page boundary), RequireAuth, paths
       theme.ts          # resolve/apply light|dark|system, follow OS changes
       security/         # passwordPolicy (Zod)
       preferences.ts    # theme/locale/last-email in localStorage
@@ -59,7 +62,8 @@ modules/Trading/
   api/              # tradingApi.ts, tradingTransferApi.ts, tradingFilesApi.ts: every apiClient call,
                     # strict Zod decoding, queryOptions for the reference lists
   model/            # storageKeys.ts (all sessionStorage keys), persistedState.ts (write + notify,
-                    # useSyncExternalStore hooks), tradingSchema.ts, unknownLabels.ts, bankKey.ts
+                    # useSyncExternalStore hooks), signOutCleanup.ts (draft removal on explicit sign-out),
+                    # tradingSchema.ts, unknownLabels.ts, bankKey.ts
   ui/               # the 15 components and useModalFocus.ts
   pages/            # TradingPage.tsx and trading.css (only the page imports the stylesheet)
   Characterization.*.test.tsx   # cross-component behaviour tests stay at the module root
@@ -81,8 +85,9 @@ Tests of one component sit next to it; tests that mount the whole page are in `p
 
 ## Layout for new feature modules
 
-Today all endpoints live in `core/api/clientApi.ts`. That file is reserved for
-auth/session/TOTP/password. New OTC modules keep their own API and models:
+`core/api/clientApi.ts` holds the auth/session/TOTP/password endpoints and is
+reserved for them; Trading already keeps its own adapters in `modules/Trading/api/`.
+New OTC modules keep their own API and models:
 
 ```text
 src/modules/<Feature>/

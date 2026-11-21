@@ -85,7 +85,7 @@ Use a table:
 | --- | --- |
 | `docs/START_HERE.md` |  |
 | `docs/architecture/README.md` |  |
-| `docs/product/otc-desk-overview.md` (repository root) |  |
+| `docs/product/otc-desk-overview.md` (`portals/`) |  |
 | Selected product/feature doc or ADR |  |
 | API contract |  |
 | Existing code/tests |  |

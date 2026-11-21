@@ -16,10 +16,14 @@ tests and, for user-visible flows, browser journeys.
 - offline package-lock consistency for both portals and this QA package;
 - production Compose rendering and reproducible builds of all three images;
 - deterministic Chromium journeys for Admin password/TOTP login and creation
-  of an account-scoped client user;
-- deterministic Chromium journeys for Client password/TOTP login, account
-  settings, accessible session confirmation, logout-all and fragment-only
-  password setup;
+  of a staff user (`Сотрудники`);
+- deterministic Chromium journeys for Client password/TOTP login, Settings with
+  the employee profile, accessible session confirmation, logout-all and
+  fragment-only password setup;
+- deterministic Chromium journeys for the Trading page
+  (`qa/tests/client-trading.spec.ts`): page structure, focus containment/
+  restoration and Escape in the new-offer and chat-management windows, focus-ring
+  contrast, windows over the phone bottom navigation and Axe in both themes;
 - WCAG 2.0/2.1 A and AA Axe checks, keyboard focus containment/restoration and
   assertions that challenges, capabilities and passwords are not persisted in
   browser storage.

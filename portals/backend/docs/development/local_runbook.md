@@ -112,7 +112,7 @@ poetry run alembic heads
 Expected current Alembic head:
 
 ```text
-0015_session_lifecycle (head)
+0016_trading_workspace (head)
 ```
 
 Only for disposable local databases, reset local database schema:
@@ -141,7 +141,7 @@ poetry run python scripts/platform_admin_cli.py create \
 The Admin CLI reads the password through a masked prompt. It refuses the legacy
 `--password` option; use only the documented non-TTY `--password-stdin` secret
 manager pipe for automation. Before any operation it requires the exact single
-Alembic head `0015_session_lifecycle`. Mutations, session/TOTP invalidation
+Alembic head `0016_trading_workspace`. Mutations, session/TOTP invalidation
 and their security audit event share one rollback boundary. Production sets the
 actor reference from the authenticated operator/supervisor context; it is not a
 CLI argument.
@@ -154,7 +154,7 @@ same `create` command.
 
 The Client IAM operator CLI includes identity and TOTP recovery commands. Every
 production CLI preflight requires the exact singleton
-head `0015_session_lifecycle`. Every command requires `--env dev` or
+head `0016_trading_workspace`. Every command requires `--env dev` or
 `--env test` or `--env prod`, and password commands use a masked prompt or the
 explicit newline-bounded `--password-stdin` mode:
 
@@ -165,6 +165,9 @@ poetry run python scripts/client_user_cli.py list-accounts --env dev
 poetry run python scripts/client_user_cli.py list-users \
   --env dev --account-id <client-account-uuid>
 ```
+
+In the Trading database the single workspace account already exists, so
+`create-account` is refused; use `list-accounts` and `add-user` (see below).
 
 The complete create/add/password/lifecycle/session command surface and safe
 input/output rules are in the
@@ -188,7 +191,7 @@ poetry run python scripts/password_delivery_worker.py run --env dev
 ```
 
 The first command processes one bounded batch; the second polls continuously.
-Both validate exact head `0015_session_lifecycle` and print counts only. See the
+Both validate exact head `0016_trading_workspace` and print counts only. See the
 [password-delivery operations guide](../guides/password_delivery_operations.md)
 for SMTP/TLS configuration, at-least-once semantics, retries, dead letters,
 monitoring and key rotation.
@@ -201,7 +204,7 @@ poetry run python scripts/auth_retention_cli.py --env dev --dry-run
 poetry run python scripts/auth_retention_cli.py --env dev --apply
 ```
 
-The command requires exact head `0015_session_lifecycle`, emits counts only and
+The command requires exact head `0016_trading_workspace`, emits counts only and
 is safe to rerun. Production scheduling, `remaining=true` handling, eligibility
 rules and recovery are defined in the
 [session and authentication-retention guide](../guides/auth_session_retention_operations.md).
@@ -317,12 +320,15 @@ run. The gate must pass before a change is handed to review.
 
 1. Start the API and the Admin Portal (`admin-portal/`, `npm run dev`), sign in
    with the administrator created above.
-2. Open `Clients`, create a client with e-mail + initial password (or use
-   `client_user_cli.py create-account`). The first user gets role
-   `client_admin`. In the Trading database (head `0016_trading_workspace`) the
-   single account already exists: add users with `client_user_cli.py add-user
-   --account-id <id from list-accounts>`; `create-account` fails there by design
-   (see the Client IAM Operator CLI Guide).
+2. Open the `Сотрудники` page (`/staff`; `Users` in the English UI) and add
+   an employee with e-mail + initial password (`POST /api/admin/v1/staff`).
+   Trading has exactly one Client account (the staff workspace, seeded by
+   migration `0016_trading_workspace`), so the Admin Portal only lists and
+   creates employees in it with role `client_user`; there is no
+   account-creation page or `POST /api/admin/v1/clients`. As an operator
+   alternative use `client_user_cli.py add-user --account-id <id from
+   list-accounts>` (role `client_admin` or `client_user`); `create-account`
+   fails there by design (see the Client IAM Operator CLI Guide).
 3. Start the Client Portal (`client-portal/`, `npm run dev`) and sign in with
    that e-mail and password.
 
@@ -332,8 +338,8 @@ SMTP server and the running delivery worker.
 ## Scope Guard
 
 The backend is an isolated Admin + Client portal foundation at head
-`0015_session_lifecycle`. Both browser applications and the Admin
-client-management API are implemented. OTC business modules (quotes/RFQ,
+`0016_trading_workspace`. Both browser applications and the Admin
+staff/client-user management API are implemented. OTC business modules (quotes/RFQ,
 orders, deals, settlement, balances) are added only through a reviewed TZ and
 the [new business module guide](../architecture/new-business-module-guide.md);
 cashdesk, PSP, Sumsub/KYB, partner portal and other template/reference-project
