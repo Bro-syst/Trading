@@ -4,7 +4,7 @@ import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse } from '@/core/api/errors'
-import { cardSchema } from './tradingSchema'
+import { cardSchema } from '../model/tradingSchema'
 
 export const TRADING_PREFIX = '/api/client/v1/trading'
 

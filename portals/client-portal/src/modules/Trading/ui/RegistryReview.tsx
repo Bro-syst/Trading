@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SourceMessage } from './SourceMessage'
-import { fetchReview } from './tradingApi'
-import { downloadDocument } from './tradingFilesApi'
-import { unknownLabels } from './unknownLabels'
+import { fetchReview } from '../api/tradingApi'
+import { downloadDocument } from '../api/tradingFilesApi'
+import { unknownLabels } from '../model/unknownLabels'
 
 const str = (value: unknown) =>
   typeof value === 'string' && value.trim()

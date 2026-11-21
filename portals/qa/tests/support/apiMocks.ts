@@ -298,7 +298,7 @@ export async function installClientApi(page: Page) {
 
 // Trading routes of the client API. Registered after installClientApi, so these handlers take precedence for
 // /api/client/v1/trading/** only (Playwright runs the most recently registered matching route first).
-// Every payload satisfies the strict Zod schemas of src/modules/Trading (tradingApi.ts, tradingTransferApi.ts).
+// Every payload satisfies the strict Zod schemas of src/modules/Trading (api/tradingApi.ts, api/tradingTransferApi.ts).
 export const tradingMockCard = {
   term_id: 101,
   company: 'Тестовая компания QA',

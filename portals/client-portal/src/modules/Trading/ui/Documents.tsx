@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { downloadDocument } from './tradingFilesApi'
+import { downloadDocument } from '../api/tradingFilesApi'
 
 type Document = {
   id: number

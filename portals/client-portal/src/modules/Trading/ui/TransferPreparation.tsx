@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
-import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
+import { removePersisted, setPersisted, usePersistedValue } from '../model/persistedState'
 import {
   commonTextKey,
   confirmKey,
@@ -10,9 +10,9 @@ import {
   prepareUnresolvedKey,
   textContextKey,
   textOtherKey,
-} from './storageKeys'
-import { cardSchema } from './tradingSchema'
-import { searchCards } from './tradingApi'
+} from '../model/storageKeys'
+import { cardSchema } from '../model/tradingSchema'
+import { searchCards } from '../api/tradingApi'
 import {
   fetchPreparationTasks,
   fetchPreparedBlock,
@@ -22,7 +22,7 @@ import {
   type CommonPreview,
   type PreparationTask,
   type PreparedBlock,
-} from './tradingTransferApi'
+} from '../api/tradingTransferApi'
 import { TransferConfirmation } from './TransferConfirmation'
 import { TransferHistory } from './TransferHistory'
 import { useModalFocus } from './useModalFocus'

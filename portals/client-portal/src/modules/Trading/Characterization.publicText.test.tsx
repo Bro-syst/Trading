@@ -4,7 +4,7 @@
 // through the UI and sessionStorage; nothing here names the mechanism.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { PublicTextEditor } from './PublicTextEditor'
+import { PublicTextEditor } from './ui/PublicTextEditor'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), identity: { userId: 'u', clientAccountId: 'a' } }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: { get: api.get, post: api.post } }))

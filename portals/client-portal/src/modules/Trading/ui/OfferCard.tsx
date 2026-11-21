@@ -1,16 +1,16 @@
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { usePersistedValue } from './persistedState'
-import { cardDraftKey, storageOwner } from './storageKeys'
-import { bankKeyLabels, bankKeyStatus } from './bankKey'
-import { cardSchema } from './tradingSchema'
+import { usePersistedValue } from '../model/persistedState'
+import { cardDraftKey, storageOwner } from '../model/storageKeys'
+import { bankKeyLabels, bankKeyStatus } from '../model/bankKey'
+import { cardSchema } from '../model/tradingSchema'
 import { CardDetails } from './CardDetails'
 import { CardEditor } from './CardEditor'
 import { PublicTextEditor } from './PublicTextEditor'
 import { DocumentUpload } from './DocumentUpload'
 import { Documents } from './Documents'
 import { SourceMessage } from './SourceMessage'
-import { unknownLabels } from './unknownLabels'
+import { unknownLabels } from '../model/unknownLabels'
 
 type Card = z.infer<typeof cardSchema>
 function text(value: unknown, fallback = 'не указано') {

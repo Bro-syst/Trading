@@ -7,11 +7,11 @@ import {
   setPersisted,
   usePersistedChanges,
   usePersistedValue,
-} from './persistedState'
-import { lifecycleStorageKey, storageOwner, uploadKey, uploadOwnerPrefix, uploadShareKey } from './storageKeys'
-import { cardSchema } from './tradingSchema'
-import { searchCards } from './tradingApi'
-import { postDocuments, postDocumentShare } from './tradingFilesApi'
+} from '../model/persistedState'
+import { lifecycleStorageKey, storageOwner, uploadKey, uploadOwnerPrefix, uploadShareKey } from '../model/storageKeys'
+import { cardSchema } from '../model/tradingSchema'
+import { searchCards } from '../api/tradingApi'
+import { postDocuments, postDocumentShare } from '../api/tradingFilesApi'
 import { CardDetails } from './CardDetails'
 import { Documents } from './Documents'
 

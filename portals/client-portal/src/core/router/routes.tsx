@@ -10,7 +10,7 @@ const LoginPage = lazyPage(() => import('@/app/pages/LoginPage'), 'LoginPage')
 const PasswordSetupPage = lazyPage(() => import('@/app/pages/PasswordPages'), 'PasswordSetupPage')
 const PasswordResetRequestPage = lazyPage(() => import('@/app/pages/PasswordPages'), 'PasswordResetRequestPage')
 const PasswordResetConfirmPage = lazyPage(() => import('@/app/pages/PasswordPages'), 'PasswordResetConfirmPage')
-const TradingPage = lazyPage(() => import('@/modules/Trading/TradingPage'), 'TradingPage')
+const TradingPage = lazyPage(() => import('@/modules/Trading'), 'TradingPage')
 const SettingsPage = lazyPage(() => import('@/modules/Settings'), 'SettingsPage')
 const NotFoundPage = lazyPage(() => import('@/shared/NotFoundPage'), 'NotFoundPage')
 

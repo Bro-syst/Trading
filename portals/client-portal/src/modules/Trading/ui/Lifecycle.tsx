@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
-import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from './storageKeys'
-import { cardSchema } from './tradingSchema'
-import { bothFinished, fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from './tradingApi'
+import { removePersisted, setPersisted, usePersistedValue } from '../model/persistedState'
+import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from '../model/storageKeys'
+import { cardSchema } from '../model/tradingSchema'
+import { bothFinished, fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from '../api/tradingApi'
 import { hasDocumentWork } from './DocumentUpload'
 type Card = z.infer<typeof cardSchema>
 const intentSchema = z.object({

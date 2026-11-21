@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
-import { confirmKey, correctionDraftKey, correctionKey, repeatBlockKey } from './storageKeys'
+import { removePersisted, setPersisted, usePersistedValue } from '../model/persistedState'
+import { confirmKey, correctionDraftKey, correctionKey, repeatBlockKey } from '../model/storageKeys'
 import { TransferConfirmation } from './TransferConfirmation'
-import { fetchHistory, fetchRepeatBlock, postCorrection, type Send } from './tradingTransferApi'
+import { fetchHistory, fetchRepeatBlock, postCorrection, type Send } from '../api/tradingTransferApi'
 const pendingSchema = z.object({
   sendId: z.number().int().positive(),
   reason: z.string().min(1),

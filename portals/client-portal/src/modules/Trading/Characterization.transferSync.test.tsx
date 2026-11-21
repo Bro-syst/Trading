@@ -6,8 +6,8 @@
 //     OWNER. They therefore do NOT see each other's attempt; this accidental separation is pinned on purpose.
 import { act, render, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { TransferHistory } from './TransferHistory'
-import { TransferPreparation } from './TransferPreparation'
+import { TransferHistory } from './ui/TransferHistory'
+import { TransferPreparation } from './ui/TransferPreparation'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: api }))

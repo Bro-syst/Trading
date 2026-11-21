@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import type { ApiError } from '@/core/api/errors'
-import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
-import { confirmDraftKey, confirmKey } from './storageKeys'
+import { removePersisted, setPersisted, usePersistedValue } from '../model/persistedState'
+import { confirmDraftKey, confirmKey } from '../model/storageKeys'
 import {
   confirmationBlockSchema,
   fetchConfirmationBlock,
   fetchSendFacts,
   postBlockSend,
   type ConfirmationBlock,
-} from './tradingTransferApi'
-import { bothFinished } from './tradingApi'
+} from '../api/tradingTransferApi'
+import { bothFinished } from '../api/tradingApi'
 
 type Block = ConfirmationBlock
 const payloadSchema = z.object({

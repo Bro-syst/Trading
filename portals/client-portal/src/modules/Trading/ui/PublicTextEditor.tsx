@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import type { ApiError } from '@/core/api/errors'
-import { announcePersisted, subscribePersisted, usePersistedChanges } from './persistedState'
-import { publicTextKey, storageOwner } from './storageKeys'
-import { cardSchema } from './tradingSchema'
-import { postPublicText, publicTextCardSchema, searchCards } from './tradingApi'
+import { announcePersisted, subscribePersisted, usePersistedChanges } from '../model/persistedState'
+import { publicTextKey, storageOwner } from '../model/storageKeys'
+import { cardSchema } from '../model/tradingSchema'
+import { postPublicText, publicTextCardSchema, searchCards } from '../api/tradingApi'
 import { CardDetails } from './CardDetails'
-import { unknownLabels } from './unknownLabels'
+import { unknownLabels } from '../model/unknownLabels'
 
 type Card = z.infer<typeof cardSchema>
 type EditableCard = z.infer<typeof publicTextCardSchema>

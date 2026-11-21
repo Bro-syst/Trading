@@ -87,7 +87,7 @@ a typed app-local catalog (`src/core/i18n/i18nContext.ts`) with `en` and `ru`;
   (`ThemeSelect`) or on `/settings`. `core/theme.ts` resolves `system` through
   `prefers-color-scheme` and follows OS changes while the choice is `system`.
 - Plain CSS, no CSS-in-JS or utility framework. Shell/base rules are in
-  `index.css`; the Trading workspace has its own `modules/Trading/trading.css`.
+  `index.css`; the Trading workspace has its own `modules/Trading/pages/trading.css`.
   Responsive behaviour is CSS-only (single breakpoint at 900 px for the shell,
   600 px for forms).
 

@@ -8,9 +8,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
-import { Lifecycle } from './Lifecycle'
-import { SourcePreview } from './TransferPreparation'
-import { TradingPage } from './TradingPage'
+import { Lifecycle } from './ui/Lifecycle'
+import { SourcePreview } from './ui/TransferPreparation'
+import { TradingPage } from './pages/TradingPage'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: api }))

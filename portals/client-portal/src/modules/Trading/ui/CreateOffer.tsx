@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { announcePersisted } from './persistedState'
-import { cardSchema } from './tradingSchema'
+import { announcePersisted } from '../model/persistedState'
+import { cardSchema } from '../model/tradingSchema'
 import { DocumentUpload, validateDocumentFiles } from './DocumentUpload'
 import type { ApiError } from '@/core/api/errors'
 
@@ -36,7 +36,7 @@ type Draft = {
   comment: string
   companyId: number | null
 }
-import { createStorageKeys } from './storageKeys'
+import { createStorageKeys } from '../model/storageKeys'
 import {
   fetchCompanies,
   fetchCreateChats,
@@ -44,7 +44,7 @@ import {
   productGroupsQuery,
   vatOptionsQuery,
   type Company,
-} from './tradingApi'
+} from '../api/tradingApi'
 const nullable = (value: string) => value.trim() || null
 const draftFor = (date: string): Draft => ({
   offerType: '',

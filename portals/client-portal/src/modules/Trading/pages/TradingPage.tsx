@@ -10,22 +10,22 @@ import {
   uploadKey,
   uploadPrefix,
   uploadShareKey,
-} from './storageKeys'
-import { CardDetails } from './CardDetails'
-import { OfferCard } from './OfferCard'
-import { cardSchema } from './tradingSchema'
-import { removePersisted, subscribePersisted, usePersistedSnapshot, usePersistedValue } from './persistedState'
-import { CreateOffer } from './CreateOffer'
-import { Lifecycle } from './Lifecycle'
-import { RecipientQueue } from './RecipientQueue'
-import { RegistryReview } from './RegistryReview'
-import { SourcePreview } from './TransferPreparation'
-import { TransferHistory } from './TransferHistory'
-import { useModalFocus } from './useModalFocus'
-import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
-import { createStorageKeys } from './storageKeys'
+} from '../model/storageKeys'
+import { CardDetails } from '../ui/CardDetails'
+import { OfferCard } from '../ui/OfferCard'
+import { cardSchema } from '../model/tradingSchema'
+import { removePersisted, subscribePersisted, usePersistedSnapshot, usePersistedValue } from '../model/persistedState'
+import { CreateOffer } from '../ui/CreateOffer'
+import { Lifecycle } from '../ui/Lifecycle'
+import { RecipientQueue } from '../ui/RecipientQueue'
+import { RegistryReview } from '../ui/RegistryReview'
+import { SourcePreview } from '../ui/TransferPreparation'
+import { TransferHistory } from '../ui/TransferHistory'
+import { useModalFocus } from '../ui/useModalFocus'
+import { DocumentUpload, hasAnyDocumentWork } from '../ui/DocumentUpload'
+import { createStorageKeys } from '../model/storageKeys'
 import './trading.css'
-import { fetchSources, productGroupsQuery, searchOffers, vatOptionsQuery } from './tradingApi'
+import { fetchSources, productGroupsQuery, searchOffers, vatOptionsQuery } from '../api/tradingApi'
 
 type Card = z.infer<typeof cardSchema>
 type Filters = {

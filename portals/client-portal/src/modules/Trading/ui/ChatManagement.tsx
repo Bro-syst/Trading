@@ -6,9 +6,9 @@ import {
   setPersisted,
   usePersistedChanges,
   usePersistedValue,
-} from './persistedState'
-import { chatManagementKey } from './storageKeys'
-import { fetchChatDirectory, postChatOperation, type ChatDirectoryEntry } from './tradingTransferApi'
+} from '../model/persistedState'
+import { chatManagementKey } from '../model/storageKeys'
+import { fetchChatDirectory, postChatOperation, type ChatDirectoryEntry } from '../api/tradingTransferApi'
 
 type Chat = ChatDirectoryEntry
 const operationSchema = z.discriminatedUnion('kind', [

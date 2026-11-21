@@ -26,7 +26,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/core/api/clientApi', () => ({ clientApi: api }))
 const tradingPage = vi.hoisted(() => ({ crash: false }))
-vi.mock('@/modules/Trading/TradingPage', () => ({
+vi.mock('@/modules/Trading', () => ({
   TradingPage: () => {
     if (tradingPage.crash) throw new Error('page crashed')
     return <h1>Trading workspace</h1>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchSourceMessage } from './tradingApi'
+import { fetchSourceMessage } from '../api/tradingApi'
 
 function MessageBody({ id }: { id: number }) {
   const message = useQuery({

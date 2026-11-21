@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { cardSchema } from './tradingSchema'
+import { cardSchema } from '../model/tradingSchema'
 type Card = z.infer<typeof cardSchema>
 function display(value: unknown): string {
   if (value === null || value === undefined || value === '') return 'Не указано'

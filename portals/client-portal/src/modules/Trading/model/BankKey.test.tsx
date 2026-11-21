@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 import { bankKeyStatus } from './bankKey'
-import { OfferCard } from './OfferCard'
-import { CardDetails } from './CardDetails'
+import { OfferCard } from '../ui/OfferCard'
+import { CardDetails } from '../ui/CardDetails'
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: api }))
 vi.mock('@/core/auth/useAuth', () => ({ useAuth: () => ({ user: { userId: 'u', clientAccountId: 'a' } }) }))

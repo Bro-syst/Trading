@@ -10,8 +10,8 @@ const state = vi.hoisted(() => ({
 }))
 vi.mock('@/core/auth/useAuth', () => ({ useAuth: () => ({ user: state.user }) }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: { get: state.get, post: vi.fn() } }))
-vi.mock('./DocumentUpload', async (original) => ({
-  ...(await original<typeof import('./DocumentUpload')>()),
+vi.mock('../ui/DocumentUpload', async (original) => ({
+  ...(await original<typeof import('../ui/DocumentUpload')>()),
   hasAnyDocumentWork: () => state.work,
 }))
 const card = {
