@@ -34,7 +34,7 @@ client-portal/
       security/         # passwordPolicy (Zod)
       preferences.ts    # theme/locale/last-email in localStorage
     modules/
-      Trading/          # TradingPage (offers, chats/queue, review, history) + trading.css
+      Trading/          # offers, chats/queue, review, history; see "Trading module" below
       Settings/         # SettingsPage: profile, sessions, theme/locale
       ClientSecurity/   # ClientTotpPanel: TOTP status/enroll/disable
     shared/
@@ -47,6 +47,25 @@ client-portal/
 ```
 
 Tests are colocated as `*.test.ts(x)`.
+
+## Trading module
+
+`modules/Trading` already follows the `api/ model/ ui/ pages/` split (it has no `hooks/`;
+queries are `queryOptions` in `api/` and component-local `useQuery` calls):
+
+```text
+modules/Trading/
+  index.ts          # public export: TradingPage (the router imports '@/modules/Trading')
+  api/              # tradingApi.ts, tradingTransferApi.ts, tradingFilesApi.ts: every apiClient call,
+                    # strict Zod decoding, queryOptions for the reference lists
+  model/            # storageKeys.ts (all sessionStorage keys), persistedState.ts (write + notify,
+                    # useSyncExternalStore hooks), tradingSchema.ts, unknownLabels.ts, bankKey.ts
+  ui/               # the 15 components and useModalFocus.ts
+  pages/            # TradingPage.tsx and trading.css (only the page imports the stylesheet)
+  Characterization.*.test.tsx   # cross-component behaviour tests stay at the module root
+```
+
+Tests of one component sit next to it; tests that mount the whole page are in `pages/`.
 
 ## Ownership rules
 

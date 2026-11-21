@@ -4,7 +4,8 @@ Status: `active_policy`
 
 Backend source of truth: `backend/src/app/modules/client_iam/api/router.py`
 (router prefix `/api/client/v1`) and `.../api/errors.py` (code → HTTP status).
-Frontend adapter: `src/core/api/clientApi.ts`.
+Frontend adapter: `src/core/api/clientApi.ts`. The Trading routes
+(`/api/client/v1/trading/*`) are a separate family, see [Trading routes](#trading-routes).
 
 ## Rules
 
@@ -88,6 +89,36 @@ them, and test the mapping.
 - A 401 on `logout`, `logout-all` or a `skipAuthRefresh` request also emits
   `unauthorized`. Public auth endpoints (login, TOTP verify, password
   setup/reset) never emit it.
+
+## Trading routes
+
+The Trading workspace (`/trading`) calls the routes under `/api/client/v1/trading`.
+The route matrix with request fields, results and the owning backend operation is
+[МАТРИЦА-ТОРГОВЫХ-МАРШРУТОВ.md](../../../МАТРИЦА-ТОРГОВЫХ-МАРШРУТОВ.md); this file does not copy it.
+The frontend adapters are in `src/modules/Trading/api/` (the prefix is `TRADING_PREFIX` in
+`tradingApi.ts`); each response is decoded with a strict Zod schema through `decodeApiResponse`.
+React uses 28 of the 35 routes of the matrix:
+
+| Area | Suffixes used | Adapter |
+| --- | --- | --- |
+| Search, reference lists, sources | `GET /search`, `/product-groups`, `/vat-options`, `/sources`, `/messages/{id}`, `/review`, `/companies` | `api/tradingApi.ts` |
+| Card, text, lifecycle, creation | `POST /terms/{id}/card`, `/terms/{id}/public-text`, `/terms/{id}/lifecycle`, `/offers/create`; `GET /withdrawn`, `/chat-directory` (create-offer chats) | `api/tradingApi.ts` |
+| Chats, queue, transfer | `GET /chat-directory`, `/chats`, `/tasks`, `/blocks/{id}`, `/history`; `POST /chat`, `/recipient`, `/chat-platform`, `/chat-visibility`, `/blocks`, `/common-preview`, `/blocks/{id}/send`, `/correction` | `api/tradingTransferApi.ts` |
+| Documents | `POST /terms/{id}/documents`, `/terms/{id}/documents/{document_id}/share`; `GET /documents/{id}` (blob) | `api/tradingFilesApi.ts` |
+
+Not used by React: the per-field routes `POST /terms/{id}/review`, `/vat-classification`,
+`/client-fields`, `/classification`, `/client-comment`, `/offer-type`, `/invoice` (the card is saved
+atomically through `/card`).
+
+Behaviour that the adapters and the matrix fix, in short:
+
+- Card and text writes carry the card version (and field revision) read from the search result;
+  creation carries an `operation_id`. The matrix says how to retry and what to do on `409`.
+- The browser keeps an unfinished write in `sessionStorage` (keys in `model/storageKeys.ts`). After
+  a reload or a lost answer the UI reconciles with the server instead of resending blindly, and a
+  `409` keeps the draft.
+- Which writes pass `skipAuthRefresh: true` is visible per call in `api/`; it is not repeated here.
+- Headers, CSRF, error mapping and refresh follow the sections above.
 
 ## Contracts for future OTC modules
 

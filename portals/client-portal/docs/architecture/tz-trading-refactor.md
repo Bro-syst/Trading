@@ -1,7 +1,7 @@
 # ТЗ: внутренний рефакторинг модуля Trading клиентского портала
 
-Статус: `draft` — план работ утверждён пользователем; старт разработки по отдельной команде.
-Ветка: `refactor/client-trading` (worktree `Trading-refactor`), слияние в `main` после приёмки.
+Статус: `done` — шаги 0–6 выполнены на ветке `refactor/client-trading` (worktree `Trading-refactor`), ожидают слияния в `main`.
+Открытые вопросы §14 остаются за пользователем и в рефакторинг не входили.
 
 ## 1. Цель и сценарии
 
@@ -42,17 +42,25 @@
 Без изменений. API-слой покрывает только маршруты, которые React вызывает сейчас
 (44 вызова `apiClient` в 14 компонентах), с теми же путями, параметрами и строгими схемами Zod.
 
-## 6. Владение во фронтенде (целевое)
+## 6. Владение во фронтенде (фактическая структура)
 
 ```text
 modules/Trading/
-  api/     функции по ресурсам (offers, chats/queue, transfers, files), queryOptions
-           справочников (`trading-groups`, `trading-vat`), общий search
-  model/   storageKeys.ts (все ключи sessionStorage в одном месте), persistedState.ts (запись ключей с оповещением, хуки чтения),
-           схемы и типы (tradingSchema, unknownLabels, bankKey)
-  ui/      компоненты, useModalFocus
-  pages/   TradingPage
+  index.ts          публичный экспорт TradingPage (маршрутизатор импортирует '@/modules/Trading')
+  api/              tradingApi.ts (поиск, карточки, справочники `productGroupsQuery`/`vatOptionsQuery`,
+                    создание, жизненный цикл, общий текст), tradingTransferApi.ts (чаты, очередь, блоки,
+                    подтверждение, история, исправление), tradingFilesApi.ts (документы, ссылки, скачивание)
+  model/            storageKeys.ts (все ключи sessionStorage), persistedState.ts (запись ключей с оповещением,
+                    хуки чтения), tradingSchema.ts, unknownLabels.ts, bankKey.ts
+  ui/               компоненты (CardDetails, CardEditor, ChatManagement, CreateOffer, DocumentUpload, Documents,
+                    Lifecycle, OfferCard, PublicTextEditor, RecipientQueue, RegistryReview, SourceMessage,
+                    TransferConfirmation, TransferHistory, TransferPreparation), useModalFocus.ts
+  pages/            TradingPage.tsx, trading.css (стили подключает только страница)
+  Characterization.*.test.tsx   перекрёстные характеризационные тесты остаются в корне модуля
 ```
+
+Тесты одного компонента лежат рядом с ним; тесты, которые собирают страницу целиком (`TradingPage*`,
+`CreateOfferFilesRecovery`), — в `pages/`.
 
 ## 7. DTO → модель
 
@@ -121,6 +129,22 @@ npm run test:coverage && npm run build`, затем независимое ре�
 блокировка `lock`; управление чатами — `canNavigate()`; создание предложения — закрытие разрешено, в том числе во время
 запроса, но не пока окно показывает созданное предложение с файлами (кнопки закрытия там нет, выход — «Вернуться к
 предложениям»). Окно «Снятые предложения» остаётся немодальным.
+
+Шаг 6 выполнен как чистое перемещение (`git mv`) и правка путей импорта и `vi.mock`; логика и содержимое тестов не
+менялись. `createStorage.ts` (реэкспорт `createStorageKeys` ради одного характеризационного теста) удалён, тест
+импортирует `model/storageKeys`. Добавлен `index.ts` с экспортом `TradingPage`, как у `modules/Settings`.
+
+Итог по шагам (поведение пользователя не менялось):
+
+| Шаг | Итог |
+| --- | --- |
+| 0 | Восемь файлов `Characterization.*.test.tsx` в корне модуля: ключи `sessionStorage`, восстановление после перезагрузки, двойной клик, сверка при потере ответа, 409 с черновиком, окна и фокус, работа с файлами. |
+| 1 | Все ключи в `model/storageKeys.ts`, строки проверены точными значениями; в двух намеренно «только при монтировании» эффектах комментарий `eslint-disable` стоит на строке зависимостей. |
+| 2 | Все вызовы `apiClient` и разбор ответов — в `api/`; в `ui/` и `pages/` нет импортов `apiClient`; справочники — `queryOptions`. |
+| 3 | Счётчик ревизии заменён на `queryClient.resetQueries`; добавлены тесты на «Повторить», равный список во время работы с файлами и возврат к прежним фильтрам. |
+| 4 | `model/persistedState.ts` вместо событий `window`; в коде модуля нет `window.dispatchEvent` (в `useModalFocus.test.tsx` он имитирует нажатие клавиши); `EditorDiscard.test.tsx` проверяет поведение, а не событие. |
+| 5 | `ui/useModalFocus.ts` для трёх окон (создание предложения, управление чатами, общий текст); сценарии Playwright и axe в `portals/qa/tests/client-trading.spec.ts`. |
+| 6 | Раскладка `api/ model/ ui/ pages/`, см. §6. |
 
 Граница приложения сохраняется: только `/api/client/v1/*`, без импортов Admin, без секретов в хранилище.
 

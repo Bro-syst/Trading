@@ -49,13 +49,25 @@ a mocked frontend.
 - **Formatting:** Prettier (`npm run format`, checked by `npm run format:check`);
   do not hand-wrap or write one-line components.
 - **Size:** split a component when it mixes data loading, state machines and
-  markup, or grows beyond a screenful. `modules/Trading` still has very large
-  files (`TradingPage`, `RecipientQueue`, `CardEditor`, `TransferPreparation`);
-  new code there should extract hooks/components instead of extending them.
-  The measured problems and the order of fixing them are in
-  [trading-audit.md](trading-audit.md).
-- **Copy:** `Trading` UI text is Russian-only today; the rest of the app uses
-  the typed `en`/`ru` catalog.
+  markup, or grows beyond a screenful. `modules/Trading` still has large
+  component files (`TradingPage`, `RecipientQueue`, `CardEditor`,
+  `TransferPreparation`); new code there should extract hooks/components
+  instead of extending them. How the module was split and what was left on
+  purpose: [trading-audit.md](trading-audit.md).
+- **Trading module:** HTTP only in `modules/Trading/api/`. State that several
+  components share through `sessionStorage` (draft and pending-operation keys)
+  goes through `model/persistedState.ts` and the key builders in
+  `model/storageKeys.ts`, not through `window` events. Modal windows use
+  `ui/useModalFocus.ts` (focus trap, Escape and backdrop close through the same
+  close check as the close button, focus return). The per-form busy/lock/message
+  code stays inside the components. The strings of the `sessionStorage` keys are
+  part of the contract (an unfinished operation is restored after a reload) and
+  do not change.
+- **Copy:** `Trading` UI text is Russian-only by decision (the TZ requires a
+  Russian interface); the rest of the app uses the typed `en`/`ru` catalog.
+  Trading confirms irreversible actions with checkboxes in the form instead of
+  `shared/ConfirmDialog`; this is an open product question
+  ([tz-trading-refactor.md](tz-trading-refactor.md#14-документы-и-открытые-вопросы)).
 
 ## Adding a feature module (example: Orders)
 
