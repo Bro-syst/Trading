@@ -157,9 +157,70 @@ select {
 }
 .public-shell {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.25rem 1.25rem;
+  background: radial-gradient(
+      60rem 28rem at 50% -8rem,
+      color-mix(in srgb, var(--primary) 14%, transparent),
+      transparent 70%
+    ),
+    transparent;
+}
+.public-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.public-toolbar .theme-control select {
+  width: auto;
+  min-width: 7rem;
+}
+.public-main {
+  flex: 1;
   display: grid;
   place-items: center;
-  padding: 1.25rem;
+  padding: 1rem 0 3rem;
+}
+.public-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+.public-brand .brand {
+  margin: 0;
+}
+.public-card h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+.public-card {
+  padding: 2rem;
+}
+.public-card form > label:first-child {
+  margin-top: 0;
+}
+.public-card form > button[type='submit'] {
+  width: 100%;
+  margin-top: 1.25rem;
+  min-height: 46px;
+}
+.public-card .actions {
+  margin-top: 1.25rem;
+}
+.field-label {
+  margin: 1rem 0 0.4rem;
+}
+.public-card form > [role='alert'] {
+  margin: 0.75rem 0 0;
+}
+@media (max-width: 480px) {
+  .public-card {
+    padding: 1.25rem;
+  }
 }
 .card {
   border: 1px solid var(--border);
