@@ -48,7 +48,7 @@
 modules/Trading/
   api/     функции по ресурсам (offers, chats/queue, transfers, files), queryOptions
            справочников (`trading-groups`, `trading-vat`), общий search
-  model/   storageKeys.ts (все ключи sessionStorage в одном месте), usePersistedCommand.ts,
+  model/   storageKeys.ts (все ключи sessionStorage в одном месте), persistedState.ts (запись ключей с оповещением, хуки чтения),
            схемы и типы (tradingSchema, unknownLabels, bankKey)
   ui/      компоненты, useModalFocus
   pages/   TradingPage
@@ -71,7 +71,7 @@ modules/Trading/
 ## 10. Безопасность и защита от повтора
 
 - Синхронная блокировка через `useRef` и модульные множества «в полёте» сохраняются
-  (переносятся внутрь `usePersistedCommand`, а не заменяются `isPending`).
+  и флаг `alive` остаются в компонентах как есть (не заменяются `isPending`).
 - `sessionStorage` и события действуют в пределах вкладки; межвкладочную синхронизацию
   рефакторинг не добавляет — конфликт второй вкладки по-прежнему определяет сервер (409).
 - Открытый вопрос (§14): очистка Trading-ключей `sessionStorage` при выходе.
@@ -103,7 +103,7 @@ npm run test:coverage && npm run build`, затем независимое ре�
 | 1 | `model/storageKeys.ts`; комментарии `eslint-disable` на строке зависимостей | строки ключей те же (тест на точные значения); lint без предупреждений |
 | 2 | `api/` + `queryOptions` справочников + общий `search` | в компонентах нет `apiClient`; тесты без изменений |
 | 3 | `searchRevision` → `queryClient.resetQueries` | после записи список обновляется (существующие тесты); новые тесты: «Повторить» после ошибки скрывает старое уведомление, равный список во время работы с файлами всё равно даёт уведомление, возврат к прежним фильтрам не показывает старый список |
-| 4 | `usePersistedCommand` (`useSyncExternalStore`, флаг «в полёте», `alive`) по одному компоненту: ChatManagement, Lifecycle, PublicTextEditor, TransferHistory, TransferConfirmation, DocumentUpload, CreateOffer, CardEditor, TransferPreparation | нет `window.dispatchEvent` с событиями `trading-…`; характеризационные тесты проходят |
+| 4 | `persistedState` (`useSyncExternalStore`: запись ключей с оповещением, хуки чтения) по одному компоненту: ChatManagement, Lifecycle, PublicTextEditor, TransferHistory, TransferConfirmation, DocumentUpload, CreateOffer, CardEditor, TransferPreparation | нет `window.dispatchEvent` с событиями `trading-…`; характеризационные тесты проходят |
 | 5 | `useModalFocus` (обобщение логики фокуса из `TransferPreparation`) для окон создания, управления чатами, общего текста; Escape и клик по фону идут через существующие проверки закрытия | Tab не уходит из окна; Escape закрывает только когда закрытие разрешено; фокус возвращается |
 | 6 | Механическая раскладка по `api/ model/ ui/ pages/` | только перемещения и импорты |
 

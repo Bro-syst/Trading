@@ -35,7 +35,9 @@ The corrected, independently reviewed plan is the TZ
 [tz-trading-refactor.md](tz-trading-refactor.md). Corrections against the first
 draft of this file: no native `<dialog>` (jsdom 24 has no `showModal`), no move of
 Russian copy into the `en`/`ru` catalog (Russian UI is required by the TZ), the
-event replacement and the form hook are one hook (`usePersistedCommand`), API
+window events are replaced by one small store (`persistedState.ts`); the per-form
+lock/in-flight/alive code stays in the components on purpose (a shared command
+hook would need about six options for nine write commands — see the TZ), API
 functions only for routes in use, characterization tests come first, and the two
 `exhaustive-deps` warnings are intentional mount-only effects (the disable
 comment is on the wrong line), not bugs to fix by adding dependencies.

@@ -428,7 +428,6 @@ function Upload({
             onClick={() => {
               currentVersion.current = String(latest.version)
               currentCard.current = latest
-              // The file selection goes first: the announcement of the removal must already see it gone.
               selectedFiles.delete(storageKey)
               removePersisted(storageKey)
               setLatest(null)

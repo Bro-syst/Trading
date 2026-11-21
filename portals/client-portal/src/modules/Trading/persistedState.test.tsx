@@ -99,3 +99,18 @@ test('unmounted hooks no longer listen', () => {
   view.unmount()
   expect(() => setPersisted('a', 'x')).not.toThrow()
 })
+
+test('a failing listener neither stops the announcer nor the other listeners', () => {
+  vi.useFakeTimers()
+  const seen: string[] = []
+  const stopFailing = subscribePersisted(() => {
+    throw new Error('listener failed')
+  })
+  const stopSeen = subscribePersisted((key) => seen.push(key))
+  expect(() => announcePersisted('k-fail')).not.toThrow()
+  expect(seen).toEqual(['k-fail'])
+  expect(() => vi.runAllTimers()).toThrow('listener failed')
+  stopFailing()
+  stopSeen()
+  vi.useRealTimers()
+})

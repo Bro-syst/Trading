@@ -21,7 +21,17 @@ export function subscribePersisted(listener: Listener) {
 
 export function announcePersisted(key: string) {
   announced.set(key, (announced.get(key) ?? 0) + 1)
-  for (const listener of [...listeners]) listener(key)
+  // Like window.dispatchEvent: a failing listener is reported but never stops the caller or the other listeners,
+  // so a `finally` that announces before releasing its lock cannot leave the lock held.
+  for (const listener of [...listeners]) {
+    try {
+      listener(key)
+    } catch (error) {
+      setTimeout(() => {
+        throw error
+      })
+    }
+  }
 }
 
 export function setPersisted(key: string, value: string) {
