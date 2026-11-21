@@ -515,12 +515,16 @@ function Queue({
               {!manageOpen && (
                 <button
                   type="button"
-                  className="primary"
+                  className="add-chat-fab"
+                  aria-label="Добавить первый чат"
+                  title="Добавить первый чат"
                   onClick={() => {
                     if (canNavigate()) setManageOpen(true)
                   }}
                 >
-                  ＋ Добавить первый чат
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
                 </button>
               )}
             </>
