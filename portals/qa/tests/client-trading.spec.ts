@@ -120,6 +120,59 @@ test('Trading chat-management window keeps focus inside, closes on Escape and re
   await expect(page.getByRole('button', { name: 'Управление чатами', exact: true })).toBeFocused()
 })
 
+// axe does not check the focus indicator: the outline must be opaque and keep 3:1 against the page (WCAG 1.4.11).
+for (const theme of ['light', 'dark'] as const) {
+  test(`Trading focus ring keeps 3:1 contrast against the page (${theme})`, async ({ page }) => {
+    await openTrading(page, theme, desktop)
+    await page.getByRole('button', { name: 'Новое предложение' }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    const ratio = await page.evaluate(() => {
+      const channels = (color: string) => {
+        const match = color.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/)
+        if (!match || (match[4] !== undefined && Number(match[4]) < 1)) return null
+        return [match[1], match[2], match[3]].map((part) => {
+          const value = Number(part) / 255
+          return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        })
+      }
+      const luminance = (color: string) => {
+        const rgb = channels(color)
+        return rgb && 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+      }
+      const focused = document.activeElement as HTMLElement
+      const ring = luminance(getComputedStyle(focused).outlineColor)
+      const background = luminance(getComputedStyle(document.body).backgroundColor)
+      if (ring === null || background === null) return 0
+      return (Math.max(ring, background) + 0.05) / (Math.min(ring, background) + 0.05)
+    })
+    expect(ratio).toBeGreaterThanOrEqual(3)
+  })
+}
+
+// On a phone the floating bottom navigation stays under the backdrop of an open window.
+test('Trading windows cover the bottom navigation on a phone', async ({ page }) => {
+  await openTrading(page, 'light', phone)
+  const nav = await page.locator('.app-nav').boundingBox()
+  expect(nav).not.toBeNull()
+  const navCenterIsNav = () =>
+    page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.app-nav'),
+      [nav!.x + nav!.width / 2, nav!.y + nav!.height / 2],
+    )
+  expect(await navCenterIsNav()).toBe(true)
+
+  await page.getByRole('button', { name: 'Новое предложение' }).click()
+  await expect(page.getByRole('dialog', { name: 'Новое предложение' })).toBeVisible()
+  expect(await navCenterIsNav()).toBe(false)
+  await page.keyboard.press('Escape')
+
+  await openQueueTab(page)
+  await page.getByRole('button', { name: 'Управление чатами', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Управление чатами' })).toBeVisible()
+  expect(await navCenterIsNav()).toBe(false)
+})
+
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of [desktop, phone]) {
     test(`Trading has no axe violations on the page and in both windows (${theme}, ${viewport.width}px)`, async ({ page }) => {

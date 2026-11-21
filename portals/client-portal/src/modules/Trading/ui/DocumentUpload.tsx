@@ -246,6 +246,8 @@ function Upload({
       pending ||
       sharePending ||
       lifecycleBusy ||
+      // Read live as well: the guard must hold even if this render has not seen the lifecycle write yet.
+      sessionStorage.getItem(lifecycleKey) ||
       inflight.has(storageKey) ||
       inflight.has(uploadShareKey(storageKey))
     )

@@ -22,6 +22,11 @@ const drafts = [
   `trading-confirm-v1:${PAGE_OWNER}:9:draft`,
   `trading-correction-v1:${PAGE_OWNER}:draft:5`,
   `trading-correction-v1:${OWNER}:draft:5`,
+  // The sources panel (SourcePreview) and the history window write with the page owner.
+  `trading-common-text-v1:${PAGE_OWNER}`,
+  `trading-common-text-v1:${PAGE_OWNER}:context`,
+  `trading-common-text-v1:${PAGE_OWNER}:other`,
+  `trading-prepare-v1:${PAGE_OWNER}:text`,
 ]
 // A request that was sent or whose outcome is unknown: kept, it protects against a second write after a new sign-in.
 const snapshots = [
