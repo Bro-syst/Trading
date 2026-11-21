@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse } from '@/core/api/errors'
 import { useAuth } from '@/core/auth/useAuth'
+import { uploadKey } from './storageKeys'
 import { unknownLabels } from './unknownLabels'
 import { cardSchema } from './tradingSchema'
 import { OfferCard } from './OfferCard'
@@ -115,7 +116,7 @@ function QueueCardData({
       )
     },
   })
-  const fileBusy = hasDocumentWork(`trading-upload-v1:${owner}:${date}:${termId}`)
+  const fileBusy = hasDocumentWork(uploadKey(owner, date, termId))
   const previous = useRef<z.infer<typeof cardSchema> | null>(null)
   if (!fileBusy && !holdCard) previous.current = query.data ?? null
   const shown = fileBusy || holdCard ? previous.current : query.data
@@ -124,7 +125,7 @@ function QueueCardData({
     if (fileBusy && (deferred || query.isError)) setHoldCard(true)
   }, [fileBusy, deferred, query.isError])
   const reload = () => {
-    if (hasDocumentWork(`trading-upload-v1:${owner}:${date}:${termId}`)) {
+    if (hasDocumentWork(uploadKey(owner, date, termId))) {
       setFileMessage('Завершите работу с выбранными файлами перед обновлением карточки.')
       return
     }

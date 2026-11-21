@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse } from '@/core/api/errors'
+import { lifecycleStorageKey, storageOwner, uploadKey, uploadOwnerPrefix, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { CardDetails } from './CardDetails'
 import { Documents } from './Documents'
@@ -26,12 +27,12 @@ const selectedFiles = new Set<string>()
 // Shared with lifecycle so an unfinished file selection cannot be lost on withdrawal.
 // eslint-disable-next-line react-refresh/only-export-components
 export function hasDocumentWork(key: string) {
-  return inflight.has(key) || inflight.has(`${key}:share`) || selectedFiles.has(key)
+  return inflight.has(key) || inflight.has(uploadShareKey(key)) || selectedFiles.has(key)
 }
 // The queue must preserve native file selections across navigation and refresh.
 // eslint-disable-next-line react-refresh/only-export-components
 export function hasAnyDocumentWork(owner: string) {
-  const prefix = `trading-upload-v1:${owner}:`
+  const prefix = uploadOwnerPrefix(owner)
   return [...inflight, ...selectedFiles].some((key) => key.startsWith(prefix))
 }
 const pendingEvent = 'trading-upload-state-changed'
@@ -148,13 +149,14 @@ export function DocumentUpload({
     !card.version
   )
     return null
-  const key = `trading-upload-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}:${card.date}:${card.term_id}`
+  const owner = storageOwner(user.clientAccountId, user.userId)
+  const key = uploadKey(owner, card.date, card.term_id)
   return (
     <Upload
       key={key}
       card={card}
       storageKey={key}
-      lifecycleKey={`trading-lifecycle-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}`}
+      lifecycleKey={lifecycleStorageKey(owner)}
       onUpdated={onUpdated}
       initialFiles={initialFiles}
       autoUpload={autoUpload}
@@ -179,7 +181,7 @@ function Upload({
   autoUpload: boolean
   paused: boolean
 }) {
-  const [sharePending, setSharePending] = useState(() => sessionStorage.getItem(`${storageKey}:share`))
+  const [sharePending, setSharePending] = useState(() => sessionStorage.getItem(uploadShareKey(storageKey)))
   const [inputKey, setInputKey] = useState(0)
   const [files, setFiles] = useState<File[]>(() => initialFiles ?? [])
   const [pending, setPending] = useState(() => stored(storageKey))
@@ -198,8 +200,8 @@ function Upload({
         setPending(stored(storageKey))
         updateFlight((value) => value + 1)
       }
-      if ((event as CustomEvent).detail === `${storageKey}:share`)
-        setSharePending(sessionStorage.getItem(`${storageKey}:share`))
+      if ((event as CustomEvent).detail === uploadShareKey(storageKey))
+        setSharePending(sessionStorage.getItem(uploadShareKey(storageKey)))
     }
     window.addEventListener(pendingEvent, listener)
     return () => {
@@ -253,7 +255,7 @@ function Upload({
       sharePending ||
       sessionStorage.getItem(lifecycleKey) ||
       inflight.has(storageKey) ||
-      inflight.has(`${storageKey}:share`)
+      inflight.has(uploadShareKey(storageKey))
     )
       return
     const invalid = validateDocumentFiles(files)
@@ -330,12 +332,13 @@ function Upload({
     }
   }
   // The selected File objects exist only for this mounted creation result.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (autoUpload && initialFiles?.length) {
       selectedFiles.add(storageKey)
       void upload()
     }
+    // Mount-only on purpose: the automatic upload of the selected files must start once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
     <section>
@@ -485,7 +488,7 @@ function Sharing({
   onUpdated: () => void
   uploadPending: boolean
 }) {
-  const key = `${storageKey}:share`
+  const key = uploadShareKey(storageKey)
   const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
   const [view, setView] = useState(card)
   const [latest, setLatest] = useState<Card | null>(null)

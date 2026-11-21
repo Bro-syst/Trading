@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse, type ApiError } from '@/core/api/errors'
+import { publicTextKey, storageOwner } from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { CardDetails } from './CardDetails'
 import { unknownLabels } from './unknownLabels'
@@ -46,7 +47,7 @@ export function PublicTextEditor({ card, onSaved }: { card: Card; onSaved: (card
   const { user } = useAuth()
   const parsed = editableSchema.safeParse(card)
   if (!user || !parsed.success) return null
-  const key = `trading-public-text-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}:${card.date}:${card.term_id}`
+  const key = publicTextKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id)
   return <Editor key={key} card={parsed.data} storageKey={key} onSaved={onSaved} />
 }
 function Editor({

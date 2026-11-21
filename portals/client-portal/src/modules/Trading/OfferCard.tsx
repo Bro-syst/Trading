@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
+import { cardDraftKey, storageOwner } from './storageKeys'
 import { bankKeyLabels, bankKeyStatus } from './bankKey'
 import { cardSchema } from './tradingSchema'
 import { CardDetails } from './CardDetails'
@@ -128,9 +129,7 @@ export function OfferCard({
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }
 }) {
   const { user } = useAuth()
-  const key = user
-    ? `trading-card-draft-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}:${card.date}:${card.term_id}`
-    : ''
+  const key = user ? cardDraftKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id) : ''
   const [, updateDraft] = useState(0)
   useEffect(() => {
     const listener = (event: Event) => {

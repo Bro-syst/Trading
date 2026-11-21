@@ -8,6 +8,7 @@ import { cardSchema } from './tradingSchema'
 import { CardDetails } from './CardDetails'
 import { unknownLabels } from './unknownLabels'
 import { bankKeyLabels, bankKeyStatus } from './bankKey'
+import { cardDraftKey, storageOwner } from './storageKeys'
 
 type Card = z.infer<typeof cardSchema>
 type Fields = Partial<Record<'subject' | 'final_rate' | 'delivery' | 'bik' | 'account', string>>
@@ -154,7 +155,7 @@ export function CardEditor({ card, onSaved }: { card: Card; onSaved: (card: Card
     (card.offer_type === 'invoice' && !z.object({ id: z.number().int().positive() }).safeParse(card.invoice).success)
   )
     return null
-  const key = `trading-card-draft-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}:${card.date}:${card.term_id}`
+  const key = cardDraftKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id)
   return <Editor key={key} card={parsed.data} storageKey={key} onSaved={onSaved} />
 }
 function Editor({

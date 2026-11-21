@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse } from '@/core/api/errors'
+import { chatManagementKey } from './storageKeys'
 
 const chatSchema = z.object({
   id: z.number().int().positive(),
@@ -45,7 +46,7 @@ function describe(op: Operation) {
   return `Видимость чата ${op.chat_id}: ${op.hidden ? 'скрыть' : 'показать'}`
 }
 export function ChatManagement({ owner, date, onUpdated }: { owner: string; date: string; onUpdated: () => void }) {
-  const key = `trading-chat-management-v1:${owner}`
+  const key = chatManagementKey(owner)
   const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
   const [directory, setDirectory] = useState<Chat[] | null>(null)
   const [name, setName] = useState('')
@@ -98,9 +99,10 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     }
   }
   // The parent remounts this component when the owner changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     void load()
+    // Mount-only on purpose: loading again on every change of `load` would repeat the request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const write = async (operation: Operation) => {
     if (lock.current || inFlight.has(key) || sessionStorage.getItem(key) || !date) return

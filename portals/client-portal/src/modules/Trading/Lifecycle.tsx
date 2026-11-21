@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { useAuth } from '@/core/auth/useAuth'
 import { decodeApiResponse } from '@/core/api/errors'
+import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { hasDocumentWork } from './DocumentUpload'
 type Card = z.infer<typeof cardSchema>
@@ -77,7 +78,7 @@ function LifecycleForm({
   onClear: () => void
   onUpdated: () => void
 }) {
-  const key = `trading-lifecycle-v1:${owner}`
+  const key = lifecycleStorageKey(owner)
   const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Withdrawn[] | null>(null)
@@ -179,15 +180,14 @@ function LifecycleForm({
     }
     const action = selected ? 'withdraw' : 'reopen'
     if (choice && !selected && !choice.reopenable) return
-    const draftKey = `trading-card-draft-v1:${owner}:${target.date}:${target.term_id}`
-    const suffix = `${owner}:${target.date}:${target.term_id}`
+    const draftKey = cardDraftKey(owner, target.date, target.term_id)
+    const textKey = publicTextKey(owner, target.date, target.term_id)
+    const upload = uploadKey(owner, target.date, target.term_id)
     if (
       action === 'withdraw' &&
       (hasCardDraft(draftKey) ||
-        [`trading-public-text-v1:${suffix}`, `trading-upload-v1:${suffix}`, `trading-upload-v1:${suffix}:share`].some(
-          (name) => sessionStorage.getItem(name),
-        ) ||
-        hasDocumentWork(`trading-upload-v1:${suffix}`))
+        [textKey, upload, uploadShareKey(upload)].some((name) => sessionStorage.getItem(name)) ||
+        hasDocumentWork(upload))
     ) {
       setMessage('Сначала сохраните или отмените изменения карточки и завершите действия с файлами.')
       return

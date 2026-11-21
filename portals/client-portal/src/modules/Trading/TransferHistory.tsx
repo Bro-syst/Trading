@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse } from '@/core/api/errors'
+import { confirmKey, correctionDraftKey, correctionKey, repeatBlockKey } from './storageKeys'
 import { TransferConfirmation } from './TransferConfirmation'
 const correctionSchema = z.object({
   id: z.number().int().positive(),
@@ -43,9 +44,9 @@ export function TransferHistory({
   return <History key={owner} owner={owner} autoOpen={autoOpen} active={active} />
 }
 function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean; active: boolean }) {
-  const key = `trading-correction-v1:${owner}`
+  const key = correctionKey(owner)
   const [repeatBlock, setRepeatBlock] = useState<unknown>(null)
-  const [repeatId, setRepeatId] = useState(() => sessionStorage.getItem(`trading-repeat-block-v1:${owner}`) ?? '')
+  const [repeatId, setRepeatId] = useState(() => sessionStorage.getItem(repeatBlockKey(owner)) ?? '')
   const [, repeatUpdate] = useState(0)
   const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
   const [open, setOpen] = useState(false)
@@ -69,7 +70,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
       window.removeEventListener(eventName, listener)
     }
   }, [key])
-  const draftKey = choice ? `${key}:draft:${choice.id}` : ''
+  const draftKey = choice ? correctionDraftKey(key, choice.id) : ''
   useEffect(() => {
     if (choice && !raw && draftKey) sessionStorage.setItem(draftKey, JSON.stringify({ reason, cancels }))
   }, [choice, raw, draftKey, reason, cancels])
@@ -136,7 +137,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
   }, [autoOpen, active])
   const openRepeat = async (id: number) => {
     if (lock.current || raw) return
-    if (repeatId && Number(repeatId) !== id && sessionStorage.getItem(`trading-confirm-v1:${owner}:${repeatId}`)) {
+    if (repeatId && Number(repeatId) !== id && sessionStorage.getItem(confirmKey(owner, repeatId))) {
       setMessage('Сначала завершите или сверьте незавершённую запись повторной передачи.')
       return
     }
@@ -150,7 +151,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
         z.object({ id: z.number().int().positive() }).passthrough().parse(data),
       )
       if (result.id !== id) throw new Error('different block')
-      sessionStorage.setItem(`trading-repeat-block-v1:${owner}`, String(id))
+      sessionStorage.setItem(repeatBlockKey(owner), String(id))
       if (alive.current) {
         setRepeatId(String(id))
         setRepeatBlock(result)
@@ -254,7 +255,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
                     !!raw ||
                     (!!repeatId &&
                       Number(repeatId) !== send.block_id &&
-                      !!sessionStorage.getItem(`trading-confirm-v1:${owner}:${repeatId}`))
+                      !!sessionStorage.getItem(confirmKey(owner, repeatId)))
                   }
                   onClick={() => {
                     void openRepeat(send.block_id)
@@ -268,7 +269,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
                   onClick={() => {
                     let saved: { reason?: unknown; cancels?: unknown } = {}
                     try {
-                      saved = JSON.parse(sessionStorage.getItem(`${key}:draft:${send.id}`) ?? '{}')
+                      saved = JSON.parse(sessionStorage.getItem(correctionDraftKey(key, send.id)) ?? '{}')
                     } catch {
                       /* keep empty */
                     }
@@ -308,10 +309,10 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
           />
           <button
             type="button"
-            disabled={!!sessionStorage.getItem(`trading-confirm-v1:${owner}:${repeatId}`)}
+            disabled={!!sessionStorage.getItem(confirmKey(owner, repeatId))}
             onClick={() => {
-              if (sessionStorage.getItem(`trading-confirm-v1:${owner}:${repeatId}`)) return
-              sessionStorage.removeItem(`trading-repeat-block-v1:${owner}`)
+              if (sessionStorage.getItem(confirmKey(owner, repeatId))) return
+              sessionStorage.removeItem(repeatBlockKey(owner))
               setRepeatId('')
               setRepeatBlock(null)
             }}
@@ -352,7 +353,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
             disabled={busy}
             onClick={() => {
               sessionStorage.removeItem(key)
-              sessionStorage.removeItem(`${key}:draft:${pending.sendId}`)
+              sessionStorage.removeItem(correctionDraftKey(key, pending.sendId))
               setRaw(null)
               announce()
               setChoice(null)

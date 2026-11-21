@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse, type ApiError } from '@/core/api/errors'
+import { confirmDraftKey, confirmKey } from './storageKeys'
 
 const blockSchema = z.object({
   id: z.number().int().positive(),
@@ -83,8 +84,8 @@ function Confirmation({
   onDone: () => void
   repeatMode: boolean
 }) {
-  const key = `trading-confirm-v1:${owner}:${block.id}`
-  const draftKey = `${key}:draft`
+  const key = confirmKey(owner, block.id)
+  const draftKey = confirmDraftKey(key)
   const saved = (() => {
     try {
       return draftSchema.safeParse(JSON.parse(sessionStorage.getItem(draftKey) ?? 'null'))

@@ -3,6 +3,15 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { useAuth } from '@/core/auth/useAuth'
+import {
+  cardDraftPrefix,
+  lifecycleStorageKey,
+  publicTextPrefix,
+  storageOwner,
+  uploadKey,
+  uploadPrefix,
+  uploadShareKey,
+} from './storageKeys'
 import { CardDetails } from './CardDetails'
 import { OfferCard } from './OfferCard'
 import { cardSchema } from './tradingSchema'
@@ -13,7 +22,7 @@ import { RegistryReview } from './RegistryReview'
 import { SourcePreview } from './TransferPreparation'
 import { TransferHistory } from './TransferHistory'
 import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
-import { createStorageKeys } from './createStorage'
+import { createStorageKeys } from './storageKeys'
 import './trading.css'
 import { decodeApiResponse } from '@/core/api/errors'
 
@@ -106,9 +115,7 @@ export function TradingPage() {
   const [, lifecycleUpdate] = useState(0)
   const [savedEdit, setSavedEdit] = useState<{ owner: string; card: Card } | null>(null)
   const currentOwner = user ? createStorageKeys(user.clientAccountId, user.userId).draft : ''
-  const lifecycleKey = user
-    ? `trading-lifecycle-v1:${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}`
-    : ''
+  const lifecycleKey = user ? lifecycleStorageKey(storageOwner(user.clientAccountId, user.userId)) : ''
   const lifecyclePending = !!lifecycleKey && !!sessionStorage.getItem(lifecycleKey)
   useEffect(() => {
     const update = (event: Event) => {
@@ -148,18 +155,17 @@ export function TradingPage() {
       }
     }
   }
-  const attachmentOwner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
-  const createdUploadKey =
-    created && user ? `trading-upload-v1:${attachmentOwner}:${created.date}:${created.term_id}` : ''
+  const attachmentOwner = user ? storageOwner(user.clientAccountId, user.userId) : ''
+  const createdUploadKey = created && user ? uploadKey(attachmentOwner, created.date, created.term_id) : ''
   const attachmentBusy =
     !!createdUploadKey &&
     (!!sessionStorage.getItem(createdUploadKey) ||
-      !!sessionStorage.getItem(`${createdUploadKey}:share`) ||
+      !!sessionStorage.getItem(uploadShareKey(createdUploadKey)) ||
       hasAnyDocumentWork(attachmentOwner))
   useEffect(() => {
     const changed = (event: Event) => {
       const detail = (event as CustomEvent).detail
-      if (createdUploadKey && (detail === createdUploadKey || detail === `${createdUploadKey}:share`))
+      if (createdUploadKey && (detail === createdUploadKey || detail === uploadShareKey(createdUploadKey)))
         updateCreated((value) => value + 1)
     }
     window.addEventListener('trading-upload-state-changed', changed)
@@ -252,9 +258,11 @@ export function TradingPage() {
       setQueueMessage('Завершите работу с выбранными файлами перед обновлением предложений.')
       return
     }
-    const prefixes = ['trading-card-draft-v1:', 'trading-public-text-v1:', 'trading-upload-v1:'].map(
-      (prefix) => `${prefix}${attachmentOwner}:${filters.date}:`,
-    )
+    const prefixes = [
+      cardDraftPrefix(attachmentOwner, filters.date),
+      publicTextPrefix(attachmentOwner, filters.date),
+      uploadPrefix(attachmentOwner, filters.date),
+    ]
     if (
       Object.keys(sessionStorage).some((key) => {
         const index = prefixes.findIndex((prefix) => key.startsWith(prefix))

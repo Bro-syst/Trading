@@ -40,7 +40,7 @@ type Draft = {
   comment: string
   companyId: number | null
 }
-import { createStorageKeys } from './createStorage'
+import { createStorageKeys } from './storageKeys'
 const nullable = (value: string) => value.trim() || null
 async function read<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal) {
   const response = await apiClient.get(`${PREFIX}/${path}`, { signal })

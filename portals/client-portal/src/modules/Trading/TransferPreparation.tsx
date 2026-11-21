@@ -2,6 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { apiClient } from '@/core/api/apiClient'
 import { decodeApiResponse } from '@/core/api/errors'
+import {
+  commonTextKey,
+  confirmKey,
+  prepareKey,
+  prepareRefreshKey,
+  prepareTextKey,
+  prepareUnresolvedKey,
+  textContextKey,
+  textOtherKey,
+} from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { TransferConfirmation } from './TransferConfirmation'
 import { TransferHistory } from './TransferHistory'
@@ -117,8 +127,8 @@ function Preparation({
   }) => ReactNode
   showHistory?: boolean
 }) {
-  const key = `trading-prepare-v1:${owner}`
-  const refreshKey = `${key}:needs-refresh`
+  const key = prepareKey(owner)
+  const refreshKey = prepareRefreshKey(key)
   const [needsRefresh, setNeedsRefresh] = useState(() => !!sessionStorage.getItem(refreshKey))
   const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
   const [chosen, setChosen] = useState<Array<{ id: number; version: string }>>([])
@@ -145,9 +155,9 @@ function Preparation({
   const alive = useRef(true)
   const context = useRef('')
   context.current = JSON.stringify([date, chatId, chosen])
-  const textKey = `${key}:text`
+  const textKey = prepareTextKey(key)
   const [savedText, setSavedText] = useState(() => sessionStorage.getItem(textKey) ?? '')
-  const [otherText, setOtherText] = useState(() => readOtherDrafts(`${textKey}:other`))
+  const [otherText, setOtherText] = useState(() => readOtherDrafts(textOtherKey(textKey)))
   useEffect(() => {
     alive.current = true
     const listener = (event: Event) => {
@@ -415,19 +425,19 @@ function Preparation({
         setPreviewPayload(payload)
         setPreview(result)
         const selection = JSON.stringify([date, selected.map((item) => [item.term_id, item.version])])
-        const same = sessionStorage.getItem(`${textKey}:context`) === selection
+        const same = sessionStorage.getItem(textContextKey(textKey)) === selection
         if (!same && savedText) {
           const older = {
             ...otherText,
-            [sessionStorage.getItem(`${textKey}:context`) ?? 'неизвестный выбор']: savedText,
+            [sessionStorage.getItem(textContextKey(textKey)) ?? 'неизвестный выбор']: savedText,
           }
           setOtherText(older)
-          sessionStorage.setItem(`${textKey}:other`, JSON.stringify(older))
+          sessionStorage.setItem(textOtherKey(textKey), JSON.stringify(older))
         }
         const nextText = same && savedText ? savedText : result.text
         setText(nextText)
         sessionStorage.setItem(textKey, nextText)
-        sessionStorage.setItem(`${textKey}:context`, selection)
+        sessionStorage.setItem(textContextKey(textKey), selection)
         setSavedText(nextText)
         setMessage('Проверьте текст. Получатель и история передач здесь не проверяются.')
       }
@@ -624,7 +634,7 @@ function Preparation({
                 type="button"
                 disabled={busy || inflight.has(key)}
                 onClick={() => {
-                  const archiveKey = `${key}:unresolved`
+                  const archiveKey = prepareUnresolvedKey(key)
                   let archive: unknown[] = []
                   try {
                     const saved = JSON.parse(sessionStorage.getItem(archiveKey) ?? '[]')
@@ -692,9 +702,9 @@ function Preparation({
               />
               <button
                 type="button"
-                disabled={!!sessionStorage.getItem(`trading-confirm-v1:${owner}:${block.id}`)}
+                disabled={!!sessionStorage.getItem(confirmKey(owner, block.id))}
                 onClick={() => {
-                  if (sessionStorage.getItem(`trading-confirm-v1:${owner}:${block.id}`)) return
+                  if (sessionStorage.getItem(confirmKey(owner, block.id))) return
                   sessionStorage.removeItem(key)
                   setRaw(null)
                   announce()
@@ -736,12 +746,12 @@ export function SourcePreview({
     toggle: (id: number, checked: boolean) => void
   }) => ReactNode
 }) {
-  const textKey = `trading-common-text-v1:${owner}`
+  const textKey = commonTextKey(owner)
   const [chosen, setChosen] = useState<
     Array<{ id: number; version: string; publicRevision: number | null; commentRevision: number | null }>
   >([])
   const [draft, setDraft] = useState(() => sessionStorage.getItem(textKey) ?? '')
-  const [otherDraft, setOtherDraft] = useState(() => readOtherDrafts(`${textKey}:other`))
+  const [otherDraft, setOtherDraft] = useState(() => readOtherDrafts(textOtherKey(textKey)))
   const [preview, setPreview] = useState<z.infer<typeof previewSchema> | null>(null)
   const [payload, setPayload] = useState<object | null>(null)
   const [busy, setBusy] = useState(false)
@@ -931,16 +941,19 @@ export function SourcePreview({
           date,
           selected.map((item) => [item.term_id, item.version, item.public_text.revision, item.client_comment.revision]),
         ])
-        const same = sessionStorage.getItem(`${textKey}:context`) === selection
+        const same = sessionStorage.getItem(textContextKey(textKey)) === selection
         if (!same && draft) {
-          const older = { ...otherDraft, [sessionStorage.getItem(`${textKey}:context`) ?? 'неизвестный выбор']: draft }
+          const older = {
+            ...otherDraft,
+            [sessionStorage.getItem(textContextKey(textKey)) ?? 'неизвестный выбор']: draft,
+          }
           setOtherDraft(older)
-          sessionStorage.setItem(`${textKey}:other`, JSON.stringify(older))
+          sessionStorage.setItem(textOtherKey(textKey), JSON.stringify(older))
         }
         const nextText = same && draft ? draft : result.text
         setDraft(nextText)
         sessionStorage.setItem(textKey, nextText)
-        sessionStorage.setItem(`${textKey}:context`, selection)
+        sessionStorage.setItem(textContextKey(textKey), selection)
         setMessage('Получатель и история отправки не проверены.')
         setDialogOpen(true)
       }
