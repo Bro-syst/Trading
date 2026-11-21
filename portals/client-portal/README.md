@@ -17,14 +17,17 @@ calls `/api/admin/v1/*`.
   SMTP password-delivery worker.
 - **Password setup** page (`/password/setup#setup_token=...`). The page exists,
   but setup links are not issued on client creation at the moment.
-- **Settings** (the only protected page, `/settings`): profile (email, account
+- **Trading** (`/trading`, the landing page after sign-in, Russian UI): offers by
+  source, recipient chats and queue, file review, transfer history; see
+  [package-structure](docs/architecture/package-structure.md) and
+  [backend contracts](docs/architecture/backend-contracts.md).
+- **Settings** (`/settings`): profile (email, account
   ID, role), sessions list / revoke / log out everywhere, TOTP enroll/disable,
   theme and locale (en/ru), logout.
 
 There is no self-registration: an administrator creates client accounts and
 users in the Admin Portal (email + initial password; the first user of an
-account is `client_admin`). There is no "change own password" form and no
-trading functionality yet. Future OTC modules (quotes/RFQ, orders, deals,
+account is `client_admin`). There is no "change own password" form. Future OTC modules (quotes/RFQ, orders, deals,
 balances) will own data by `client_account_id`; see
 [development guide](docs/architecture/development-guide.md).
 

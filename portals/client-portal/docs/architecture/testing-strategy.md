@@ -50,6 +50,24 @@ should also include negative scenarios. No waivers.
 | Error boundary, diagnostics | `core/errors/AppErrorBoundary.test.tsx`, `core/diagnostics/frontendDiagnostics.test.ts` |
 | Dialog focus trap, Escape, focus restore | `shared/ConfirmDialog.test.tsx` |
 | No admin API/import, no secret persistence | `securityBoundary.test.ts` |
+| Trading components, API adapters and the persisted-state store | `modules/Trading/{api,model,ui,pages}/*.test.ts(x)` |
+| Trading behaviour that must not change (see below) | `modules/Trading/Characterization.*.test.tsx` |
+
+## Trading characterization tests and browser scenario
+
+`modules/Trading/Characterization.*.test.tsx` pin the behaviour that the module refactor must
+keep: exact `sessionStorage` key strings, restoring an unfinished operation after a reload,
+a double click, reconciliation after a lost answer, a draft kept on `409`, Escape and focus in the
+windows, and blocked closing while files are being processed. They span several components and
+therefore stay at the module root; they are not weakened to make a change pass. A test may be
+changed only when it checked a mechanism rather than behaviour, and then the change is stated.
+Mock paths (`vi.mock('./X')`) must follow the file when it moves, otherwise the mock stops
+working silently.
+
+`portals/qa/tests/client-trading.spec.ts` (Playwright, mocked `/api/client/v1`) covers the
+Trading page, keyboard behaviour of the create-offer and chat-management windows (focus stays
+inside, Escape closes, focus returns) and an axe scan of the page and both windows in the light
+and dark themes at 1280 px and 390 px.
 
 ## Required tests for a new feature module
 
