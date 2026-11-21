@@ -269,7 +269,7 @@ describe('useModalFocus', () => {
     await waitFor(() => expect(dialog).toHaveFocus())
   })
 
-  test('focus that the browser drops when loaded content replaces the focused element comes back inside', async () => {
+  test('focus that the browser drops when loaded content replaces the focused element goes to the window', async () => {
     function Loading() {
       const [loaded, setLoaded] = useState(false)
       return loaded ? (
@@ -281,15 +281,53 @@ describe('useModalFocus', () => {
       )
     }
     render(
-      <Harness onRequestClose={() => undefined}>
+      <Harness onRequestClose={() => undefined} focusableContainer>
         <Loading />
       </Harness>,
     )
-    await openWindow()
+    const dialog = await openWindow()
     const loadButton = await screen.findByRole('button', { name: 'Загрузить' })
     await waitFor(() => expect(loadButton).toHaveFocus())
     fireEvent.click(loadButton)
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Поле' })).toHaveFocus())
+    await waitFor(() => expect(dialog).toHaveFocus())
+    expect(screen.getByRole('textbox', { name: 'Поле' })).not.toHaveFocus()
+  })
+
+  test('focus that falls to the page body after a change in the window goes to the window itself, without scrolling', async () => {
+    function Form() {
+      const [failed, setFailed] = useState(false)
+      return (
+        <>
+          <button type="button">Закрыть форму</button>
+          <input aria-label="Поле" />
+          <button type="button" onClick={() => setFailed(true)}>
+            Отправить
+          </button>
+          {failed && <p role="alert">Не удалось отправить</p>}
+        </>
+      )
+    }
+    render(
+      <Harness onRequestClose={() => undefined} focusableContainer>
+        <Form />
+      </Harness>,
+    )
+    const dialog = await openWindow()
+    await waitFor(() => expect(screen.getByLabelText('Поле')).toHaveFocus())
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    try {
+      // The pressed button was disabled while the request ran, so the browser had dropped focus to the body.
+      screen.getByLabelText('Поле').blur()
+      expect(document.body).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
+      await screen.findByRole('alert')
+      await waitFor(() => expect(dialog).toHaveFocus())
+      expect(screen.getByRole('button', { name: 'Закрыть форму' })).not.toHaveFocus()
+      const onDialog = focus.mock.contexts.map((context, index) => [context, focus.mock.calls[index]] as const)
+      expect(onDialog.filter(([context]) => context === dialog)).toEqual([[dialog, [{ preventScroll: true }]]])
+    } finally {
+      focus.mockRestore()
+    }
   })
 
   test('a handler that refuses keeps the window open; the newest handler is the one called', async () => {

@@ -38,9 +38,12 @@ export function useModalFocus({
         ).focus()
     }
     const frame = requestAnimationFrame(focusInside)
-    // Loaded content can replace the focused element; the browser then drops focus to the page body. Bring it back.
+    // Loaded content can replace the focused element (or a disabled button can lose it); the browser then drops focus
+    // to the page body. The window itself takes it back: choosing the first field or button here would scroll a
+    // tall window to the top and move focus away from the message that has just appeared.
     const content = new MutationObserver(() => {
-      if (!document.activeElement || document.activeElement === document.body) focusInside()
+      if (!document.activeElement || document.activeElement === document.body)
+        containerRef.current?.focus({ preventScroll: true })
     })
     if (containerRef.current) content.observe(containerRef.current, { childList: true, subtree: true })
     const keys = (event: KeyboardEvent) => {
