@@ -92,15 +92,20 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       const chats = await fetchChatDirectory()
       if (!alive.current) return
       setDirectory(chats)
-      if (confirmedOp && showsResult(confirmedOp, chats) === true) {
-        // The server confirmed the write and the fresh catalog shows its result: that is the comparison the
-        // user would make by hand, so the intent record is released without another click.
+      const op = confirmedOp ?? pending?.operation
+      if (op && showsResult(op, chats) === true) {
+        // The fresh catalog already shows the result of the remembered change: that is the comparison the user
+        // would make by hand, so the record is released without a click (a read only, never a repeated write).
         removePersisted(key)
         setCompared(false)
         setName('')
         setPlatform('')
         setMessageOk(true)
-        setMessage('Готово: изменение подтверждено каталогом.')
+        setMessage(
+          confirmedOp
+            ? 'Готово: изменение выполнено и видно в списке чатов.'
+            : 'Предыдущее изменение найдено в списке чатов: всё в порядке.',
+        )
       } else {
         // After a confirmed write the intent record exists even though this render still holds the old value.
         setCompared(afterWrite || !!raw)
@@ -110,7 +115,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
       if (alive.current) {
         setCompared(false)
         setMessageOk(false)
-        setMessage('Не удалось загрузить каталог для сверки. Повторите чтение.')
+        setMessage('Не удалось загрузить список чатов. Повторите чтение.')
       }
     } finally {
       lock.current = false
@@ -138,24 +143,25 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     inFlight.add(key)
     setBusy(true)
     const { kind, ...body } = operation
-    let confirmed = false
     try {
       await postChatOperation(kind, body)
-      confirmed = true
       if (alive.current) {
         setMessageOk(true)
-        setMessage('Запрос завершён. Сверьте каталог перед следующим изменением.')
+        setMessage('Сервер подтвердил запрос. Проверяем список чатов…')
       }
     } catch {
-      if (alive.current) setMessage('Результат не подтверждён. Не повторяйте запрос до сверки каталога.')
+      if (alive.current)
+        setMessage(
+          'Результат не подтверждён: ответ сервера не получен. Мы не повторяем запрос сами, чтобы не создать дубль.',
+        )
     } finally {
       inFlight.delete(key)
       lock.current = false
       announcePersisted(key)
       if (alive.current) setBusy(false)
     }
-    // The server confirmed the change: read the catalog right away (a read, never a repeat of the write).
-    if (confirmed && alive.current) void load(true, operation)
+    // Read the catalog right away, also after an unknown outcome (a read, never a repeat of the write).
+    if (alive.current) void load(true, operation)
   }
   const finish = () => {
     if (!pending || !compared || busy || inFlight.has(key)) return
@@ -178,32 +184,37 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
           <h3 id="trading-chat-manage-title">Управление чатами</h3>
         </div>
         {!raw && (
-          <IconButton icon="refresh" label="Обновить каталог чатов" disabled={idle} onClick={() => void load()} />
+          <IconButton icon="refresh" label="Обновить список чатов" disabled={idle} onClick={() => void load()} />
         )}
       </header>
-      <p className="chat-manage-hint">Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.</p>
+      <p className="chat-manage-hint">
+        Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.
+      </p>
       {raw && (
         <section role="status" className="chat-manage-pending">
           <p>
             {pending
-              ? `Незавершённая операция: ${describe(pending.operation)} (дата очереди ${pending.date}).`
-              : 'Сведения о попытке повреждены; требуется сверка каталога.'}
+              ? `Незавершённая операция: ${describe(pending.operation)}.`
+              : 'Сведения о попытке повреждены: неизвестно, выполнялось ли последнее изменение. Проверьте список чатов.'}
           </p>
-          <p>Сравните намерение с текущими данными. Запрос не повторяется автоматически.</p>
+          <p>
+            Неизвестно, выполнено ли это изменение: ответ сервера не получен. Чтобы не создать дубль, мы не отправляем
+            запрос повторно, а новые изменения приостановлены.
+          </p>
           {matched !== null && (
             <p className={matched ? 'pending-match' : 'pending-nomatch'}>
               {matched
-                ? 'Каталог уже содержит результат этой операции: можно продолжать.'
-                : 'В каталоге результата этой операции не видно. Продолжайте, только если уверены, что она не выполнена.'}
+                ? 'Изменение уже видно в списке чатов: можно продолжать.'
+                : 'В списке чатов ниже этого изменения не видно. Если вы уверены, что оно не выполнено, нажмите «Продолжить» и повторите его.'}
             </p>
           )}
           <div className="pending-actions">
             <button type="button" disabled={idle} onClick={() => void load()}>
-              Сверить каталог чатов
+              Проверить ещё раз
             </button>
             {pending && compared && (
               <button type="button" className="primary" disabled={idle} onClick={finish}>
-                Сверил каталог и продолжить
+                Продолжить
               </button>
             )}
           </div>

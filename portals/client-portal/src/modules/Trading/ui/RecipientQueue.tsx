@@ -438,13 +438,6 @@ function Queue({
             void chats.refetch()
           }}
         />
-        <IconButton
-          icon="plus"
-          label="Добавить новый чат"
-          onClick={() => {
-            if (canNavigate()) setManageOpen(true)
-          }}
-        />
       </div>
       {manageOpen && (
         <div className="dialog-backdrop chat-manage-backdrop" onMouseDown={onManageBackdropMouseDown}>
