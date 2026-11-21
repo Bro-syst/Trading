@@ -222,6 +222,28 @@ describe('create-offer window (TradingPage)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(document.body.style.overflow).toBe('')
   })
+  test('the files window stays closed to Escape and the backdrop also when the automatic upload does not start', async () => {
+    Object.defineProperty(crypto, 'subtle', { value: webcrypto.subtle, configurable: true })
+    // An unresolved lifecycle intent blocks uploading; creating an offer is still possible.
+    sessionStorage.setItem('trading-lifecycle-v1:a:u', '{}')
+    const created = { ...card, invoice: null, documents: [], company_documents: [] }
+    api.post.mockImplementation((url: string) =>
+      Promise.resolve({ data: { item: created, term_id: 1, invoice_id: null, duplicate: false }, url }),
+    )
+    const { dialog } = await open()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Тип предложения'), 'company')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Чат-источник'), '2')
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Компания')
+    await userEvent.upload(within(dialog).getByLabelText('Файлы при создании'), new File(['abc'], 'Файл.txt'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Создать предложение' }))
+    const files = await screen.findByRole('dialog', { name: 'Предложение создано: Компания' })
+    await userEvent.keyboard('{Escape}')
+    fireEvent.mouseDown(files.parentElement!)
+    expect(screen.getByRole('dialog', { name: 'Предложение создано: Компания' })).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledTimes(1)
+    await userEvent.click(within(files).getByRole('button', { name: 'Вернуться к предложениям' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })
 
 describe('chat-management window (RecipientQueue)', () => {

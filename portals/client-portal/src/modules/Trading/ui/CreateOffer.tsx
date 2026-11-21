@@ -319,6 +319,10 @@ function CreateOfferForm({
       }
       sessionStorage.removeItem(storageKey)
       sessionStorage.removeItem(draftKey)
+      // The page decides from the saved files record that the window with the files cannot be closed. Announced here
+      // so that it does so also when the automatic upload does not start (and so announces nothing itself). The result
+      // key is not announced for a live form: that announcement closes the form, onCreated reports it.
+      if (attachmentIntent) announcePersisted(attachmentResultPrefix + result.term_id)
       if (alive.current && files.length) {
         setPending(null)
         setCreatedWithFiles(result.item)
