@@ -72,7 +72,10 @@ Tests of one component sit next to it; tests that mount the whole page are in `p
 - `core` owns transport, auth state, config, routing, i18n and cross-cutting
   policy. It must not contain feature presentation or business decisions.
 - `modules/<Name>` owns one feature. Each module exposes a public `index.ts`;
-  other code imports only from it.
+  other code imports only from it. One exception: `app/registerSignOutCleanup.ts`
+  imports `modules/Trading/model/signOutCleanup.ts` directly, because the
+  Trading `index.ts` exports the lazily loaded page and the sign-out cleanup must
+  run even when that chunk was never loaded (see tz-trading-refactor.md §15).
 - `shared` holds domain-neutral UI with more than one real consumer.
 - `app/pages` holds the public auth pages only.
 

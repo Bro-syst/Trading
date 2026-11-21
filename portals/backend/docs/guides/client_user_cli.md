@@ -26,7 +26,7 @@ poetry run python scripts/client_user_cli.py add-user \
 ```
 
 Run commands from `backend` only after the database is at the exact singleton
-migration head `0015_session_lifecycle`:
+migration head `0016_trading_workspace`:
 
 ```bash
 OTC_MIGRATION_ENVIRONMENT=dev poetry run alembic upgrade head

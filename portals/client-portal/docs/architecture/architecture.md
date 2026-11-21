@@ -100,6 +100,7 @@ a typed app-local catalog (`src/core/i18n/i18nContext.ts`) with `en` and `ru`;
 | CSRF cookie name | Module memory (`authRuntime.ts`) |
 | Server data (sessions, TOTP status) | TanStack Query cache, cleared on logout, unauthorized and identity change |
 | Passwords, TOTP challenge token, TOTP provisioning URI/key, setup/reset tokens | Component state only |
+| Trading drafts and markers of sent requests with an unknown outcome | `sessionStorage` of the tab, keys `trading-*` with `account:user` (`modules/Trading/model/storageKeys.ts`); drafts removed on explicit sign-out, markers kept until reconciled or the tab is closed ([tz-trading-refactor.md](tz-trading-refactor.md) §15) |
 
 Nothing secret is written to `localStorage`, `sessionStorage` or IndexedDB;
 `src/securityBoundary.test.ts` guards this. Frontend guards are UX only.
