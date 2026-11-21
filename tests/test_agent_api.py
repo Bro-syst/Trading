@@ -72,7 +72,7 @@ class AgentAPI(unittest.TestCase):
         self.start();auth={'Authorization':'Bearer '+KEY}
         package=Path(__file__).resolve().parents[1]/'Комплект-агента'
         examples=[json.loads(block) for block in re.findall(r'```json\n(.*?)\n```',(package/'ПРИМЕРЫ.md').read_text(encoding='utf-8'),re.S)]
-        self.assertEqual([x['command'] for x in examples],['chat','ingest','import-preview','entity-version','pricing'])
+        self.assertEqual([x['command'] for x in examples],['chat','ingest','import-preview','entity-version','pricing','card-search','card-save'])
         with patch.dict('os.environ',{'AGENT_API_KEY':KEY}):
             code,chat=self.req('/agent/v1/execute',examples[0],{**auth,'Idempotency-Key':'pack_chat_0000001'});self.assertEqual(code,200)
             examples[1]['payload']['chat_id']=chat['chat_id']
@@ -85,8 +85,20 @@ class AgentAPI(unittest.TestCase):
             code,version=self.req('/agent/v1/query',examples[3],auth);self.assertEqual(code,200)
             price=examples[4];price['payload']['term_id']=tid;price['payload']['expected_versions']={str(tid):version['version']}
             self.assertEqual(self.req('/agent/v1/execute',price,{**auth,'Idempotency-Key':'pack_pricing_0001'})[0],200)
-            code,found=self.req('/agent/v1/query',{'command':'card-search','payload':{'date':'2026-11-17','q':'ТЕСТ Компания'}},auth)
-            self.assertEqual(code,200);self.assertTrue(any(x['term_id']==tid and x['final_rate']=='12' for x in found['items']))
+            code,found=self.req('/agent/v1/query',examples[5],auth)
+            self.assertEqual(code,200)
+            item=next(x for x in found['items'] if x['term_id']==tid)
+            self.assertEqual(item['final_rate'],'12')
+            save=examples[6];save['payload']['term_id']=tid
+            card=save['payload']['card']
+            card.update(date=item['date'],version=item['version'],public_revision=item['public_text']['revision'],
+                        comment_revision=item['client_comment']['revision'],review_revision=item['operator_review']['revision'])
+            self.assertEqual(self.req('/agent/v1/execute',save,{**auth,'Idempotency-Key':'pack_card_0000001'})[0],200)
+            code,found=self.req('/agent/v1/query',examples[5],auth);self.assertEqual(code,200)
+            item=next(x for x in found['items'] if x['term_id']==tid)
+            self.assertEqual(item['client_fields']['bik'],card['changes']['client_fields']['bik'])
+            self.assertEqual(item['client_fields']['account'],card['changes']['client_fields']['account'])
+            self.assertEqual(item['bank_key_status'],'valid')
 
     def test_upload_and_replay(self):
         self.start(); auth={'Authorization':'Bearer '+KEY,'Idempotency-Key':ID}
