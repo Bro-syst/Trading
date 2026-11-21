@@ -198,6 +198,36 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
           onClick={finish}
         />
       )}
+      <div className="chat-create">
+        <label>
+          Название нового чата
+          <input value={name} disabled={disabled} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <label>
+          Мессенджер нового чата
+          <select
+            value={platform}
+            disabled={disabled}
+            onChange={(event) => {
+              const value = event.target.value
+              setPlatform(value === 'telegram' || value === 'whatsapp' ? value : '')
+            }}
+          >
+            <option value="">Выберите</option>
+            <option value="telegram">Telegram</option>
+            <option value="whatsapp">WhatsApp</option>
+          </select>
+        </label>
+        <IconButton
+          icon="plus"
+          label="Добавить чат"
+          className="icon-add"
+          disabled={disabled || !name.trim() || !platform}
+          onClick={() => {
+            if (platform) void write({ kind: 'create', name: name.trim(), platform })
+          }}
+        />
+      </div>
       {directory && (
         <ul>
           {directory.map((chat) => (
@@ -263,36 +293,6 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
           ))}
         </ul>
       )}
-      <div className="chat-create">
-        <label>
-          Название нового чата
-          <input value={name} disabled={disabled} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label>
-          Мессенджер нового чата
-          <select
-            value={platform}
-            disabled={disabled}
-            onChange={(event) => {
-              const value = event.target.value
-              setPlatform(value === 'telegram' || value === 'whatsapp' ? value : '')
-            }}
-          >
-            <option value="">Выберите</option>
-            <option value="telegram">Telegram</option>
-            <option value="whatsapp">WhatsApp</option>
-          </select>
-        </label>
-        <IconButton
-          icon="plus"
-          label="Добавить чат"
-          className="icon-add"
-          disabled={disabled || !name.trim() || !platform}
-          onClick={() => {
-            if (platform) void write({ kind: 'create', name: name.trim(), platform })
-          }}
-        />
-      </div>
     </section>
   )
 }

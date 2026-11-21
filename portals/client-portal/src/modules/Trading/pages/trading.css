@@ -785,9 +785,16 @@
 .history-panel > button {
   justify-self: start;
 }
-.queue-panel > label {
-  display: grid;
-  max-width: 220px;
+.queue-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.trading-page .queue-toolbar input.queue-date {
+  width: auto;
+  min-height: 38px;
+  padding: 0.3rem 0.6rem;
 }
 .trading-page ul.chat-grid {
   display: grid;

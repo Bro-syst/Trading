@@ -410,15 +410,42 @@ function Queue({
       <div className="eyebrow">Получатели</div>
       <h2>Чаты и очередь получателей</h2>
       <p>При открытии списка сервер может создать отсутствующие задачи. Просмотр не означает отправку.</p>
-      <button
-        ref={manageTriggerRef}
-        type="button"
-        onClick={() => {
-          if (canNavigate()) setManageOpen((value) => !value)
-        }}
-      >
-        {manageOpen ? 'Закрыть управление чатами' : 'Управление чатами'}
-      </button>
+      <div className="queue-toolbar">
+        <button
+          ref={manageTriggerRef}
+          type="button"
+          onClick={() => {
+            if (canNavigate()) setManageOpen((value) => !value)
+          }}
+        >
+          {manageOpen ? 'Закрыть управление чатами' : 'Управление чатами'}
+        </button>
+        <input
+          type="date"
+          className="queue-date"
+          aria-label="Дата очереди"
+          title="Дата очереди"
+          value={date}
+          onChange={(event) => changeDate(event.target.value)}
+        />
+        <IconButton
+          icon="refresh"
+          label="Обновить чаты"
+          disabled={!date || chats.isFetching}
+          onClick={() => {
+            if (!canNavigate()) return
+            setSelected(null)
+            void chats.refetch()
+          }}
+        />
+        <IconButton
+          icon="plus"
+          label="Добавить новый чат"
+          onClick={() => {
+            if (canNavigate()) setManageOpen(true)
+          }}
+        />
+      </div>
       {manageOpen && (
         <div className="dialog-backdrop chat-manage-backdrop" onMouseDown={onManageBackdropMouseDown}>
           <div
@@ -441,10 +468,6 @@ function Queue({
           </div>
         </div>
       )}
-      <label>
-        Дата очереди
-        <input type="date" value={date} onChange={(event) => changeDate(event.target.value)} />
-      </label>
       {navigationMessage && <p role="status">{navigationMessage}</p>}
       {!date && <p>Укажите дату очереди.</p>}
       {chats.isFetching && <p role="status">Загружаем чаты…</p>}
@@ -463,15 +486,6 @@ function Queue({
       )}
       {!chats.isFetching && !chats.isError && chats.data && (
         <>
-          <IconButton
-            icon="refresh"
-            label="Обновить чаты"
-            onClick={() => {
-              if (!canNavigate()) return
-              setSelected(null)
-              void chats.refetch()
-            }}
-          />
           {chats.data.chats.filter((item) => !item.hidden).length ? (
             <ul className="chat-grid">
               {chats.data.chats

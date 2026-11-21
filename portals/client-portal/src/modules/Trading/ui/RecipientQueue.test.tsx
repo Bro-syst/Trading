@@ -291,3 +291,9 @@ test('unknown offer type is not presented as company', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Получатель' }))
   expect(await screen.findByText(/Компания · ИНН не указано · Неизвестный тип/)).toBeInTheDocument()
 })
+test('offers adding another chat while chats already exist', async () => {
+  mount()
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить новый чат' }))
+  expect(await screen.findByRole('dialog', { name: 'Управление чатами' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Название нового чата')).toBeInTheDocument()
+})
