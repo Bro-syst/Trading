@@ -39,6 +39,9 @@ beforeEach(() => {
     }),
   )
 })
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 test('after reload a created offer keeps attachment intent until explicit review', async () => {
   sessionStorage.setItem(resultKey, JSON.stringify(card))
   sessionStorage.setItem(
@@ -59,4 +62,43 @@ test('after reload a created offer keeps attachment intent until explicit review
   await userEvent.click(screen.getByRole('button', { name: 'Сверил выбранные файлы и продолжить' }))
   expect(sessionStorage.getItem(attachmentKey)).toBeNull()
   expect(screen.getByRole('button', { name: 'Закрыть результат' })).toBeEnabled()
+})
+
+describe('the page follows the file work of the created offer', () => {
+  const choose = async () => {
+    sessionStorage.setItem(resultKey, JSON.stringify(card))
+    sessionStorage.setItem(
+      attachmentKey,
+      JSON.stringify({ termId: 10, files: [{ name: 'Файл.txt', size: 3 }], operationId: 'fixture-operation' }),
+    )
+    render(
+      <QueryClientProvider client={createPortalQueryClient()}>
+        <TradingPage />
+      </QueryClientProvider>,
+    )
+    await userEvent.upload(await screen.findByLabelText('Файлы компании'), new File(['abc'], 'Файл.txt'))
+  }
+  const review = () => screen.getByRole('button', { name: 'Сверил выбранные файлы и продолжить' })
+
+  test('a file that is being read keeps the review button locked from the first moment', async () => {
+    // The reading does not end until the test lets it fail: the only sign of the work is the announcement of its start.
+    const reading = vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(() => undefined)
+    await choose()
+    await userEvent.click(screen.getByRole('button', { name: 'Загрузить файлы' }))
+    expect(review()).toBeDisabled()
+    ;(reading.mock.contexts[0] as FileReader).onerror?.(new ProgressEvent('error') as ProgressEvent<FileReader>)
+    await screen.findByText(/Запрос не отправлен/)
+  })
+
+  test('resetting the selected files releases the review button', async () => {
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) {
+      this.onerror?.(new ProgressEvent('error') as ProgressEvent<FileReader>)
+    })
+    await choose()
+    await userEvent.click(screen.getByRole('button', { name: 'Загрузить файлы' }))
+    await screen.findByText(/Запрос не отправлен/)
+    expect(review()).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Сбросить выбранные файлы' }))
+    expect(review()).toBeEnabled()
+  })
 })

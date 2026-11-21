@@ -576,3 +576,23 @@ test('dialog initially focuses the editor, traps tab and restores the trigger af
   await userEvent.keyboard('{Escape}')
   expect(open).toHaveFocus()
 })
+
+test('finishing the confirmation snapshot makes the prepared block closable again', async () => {
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({ payload: { chat_id: 7, date, task_ids: [11], versions: { 11: 'task-v1' } }, blockId: 9 }),
+  )
+  const full = { ...block, items: [{ id: 11, version: 'task-v1', company: 'Компания' }], document_candidates: [] }
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({ data: url.endsWith('/history') ? { sends: [] } : full }),
+  )
+  api.post.mockRejectedValue({ status: 409 })
+  mount()
+  await userEvent.click(screen.getByRole('button', { name: 'Проверить блок' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Записать факт передачи' }))
+  await screen.findByText(/Запись отклонена/)
+  expect(screen.getByRole('button', { name: 'Закрыть проверенный блок' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Сверить блок и историю передачи' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Сверил историю и изменить ввод' }))
+  expect(screen.getByRole('button', { name: 'Закрыть проверенный блок' })).toBeEnabled()
+})

@@ -289,3 +289,27 @@ test('client text editor requires a signed-in owner', () => {
   render(<PublicTextEditor card={card} onSaved={vi.fn()} />)
   expect(screen.queryByText('Редактировать текст для клиента')).not.toBeInTheDocument()
 })
+
+test('discarding card changes tells another editor of the same card that its draft changed', async () => {
+  const first = mountCard()
+  await userEvent.type(within(first.container).getByLabelText('Назначение'), ' ещё')
+  const other = mountCard()
+  expect(within(other.container).queryByText(/Черновик изменился в другой карточке/)).not.toBeInTheDocument()
+  await userEvent.click(
+    within(first.container).getByRole('button', { name: 'Отменить несохранённые изменения карточки' }),
+  )
+  expect(sessionStorage.getItem(cardKey)).toBeNull()
+  expect(await within(other.container).findByText(/Черновик изменился в другой карточке/)).toBeInTheDocument()
+})
+test('discarding client text tells another editor of the same text that its draft changed', async () => {
+  const first = render(<PublicTextEditor card={card} onSaved={vi.fn()} />)
+  await userEvent.click(within(first.container).getByText('Редактировать текст для клиента'))
+  fireEvent.change(within(first.container).getByLabelText('Текст для клиента'), { target: { value: 'Черновик' } })
+  const other = render(<PublicTextEditor card={card} onSaved={vi.fn()} />)
+  expect(within(other.container).queryByText(/Черновик изменился в другой карточке/)).not.toBeInTheDocument()
+  await userEvent.click(
+    within(first.container).getByRole('button', { name: 'Отменить несохранённые изменения текста' }),
+  )
+  expect(sessionStorage.getItem(textKey)).toBeNull()
+  expect(await within(other.container).findByText(/Черновик изменился в другой карточке/)).toBeInTheDocument()
+})

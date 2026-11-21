@@ -171,3 +171,14 @@ test('legacy company upload snapshot cannot be reconciled against a changed invo
   expect(await screen.findByText(/Карточка недоступна/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Сверил документы и завершить попытку' })).not.toBeInTheDocument()
 })
+
+test('finishing the share reconciliation lets the upload of the same card start again', async () => {
+  api.post.mockResolvedValue({ data: { term_id: 1, document_id: 3, selected: true, url: null } })
+  mount()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Для отправки: Счёт.pdf' }))
+  await waitFor(() => expect(screen.getByLabelText('Файлы счёта')).toBeDisabled())
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить отметку для сверки' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Сверил отметку и продолжить' }))
+  expect(sessionStorage.getItem(key)).toBeNull()
+  expect(screen.getByLabelText('Файлы счёта')).toBeEnabled()
+})

@@ -64,6 +64,23 @@ test('draft changes update summary and editor and invalid checksum does not prev
   await waitFor(() => expect(api.post).toHaveBeenCalled())
   expect(api.post.mock.calls[0][1].changes.client_fields).toEqual({ bik: '049805746', account: '40602810700000000026' })
 })
+test('discarding the card changes shows the bank summary of the saved card again', async () => {
+  render(
+    <QueryClientProvider client={createPortalQueryClient()}>
+      <ul>
+        <OfferCard card={card} onSaved={vi.fn()} onUpdated={vi.fn()} />
+      </ul>
+    </QueryClientProvider>,
+  )
+  const summary = screen.getByText('Компания', { selector: 'strong' }).closest('summary')!
+  await userEvent.click(summary)
+  await userEvent.type(screen.getByLabelText('БИК'), '049805746')
+  await userEvent.type(screen.getByLabelText('Расчётный счёт'), '40602810700000000025')
+  expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('сошёлся')
+  await userEvent.click(screen.getByRole('button', { name: 'Отменить несохранённые изменения карточки' }))
+  expect(screen.getByLabelText('БИК')).toHaveValue('')
+  expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('не проверен')
+})
 test('invoice ID is separate from invoice number and missing ID remains unknown', () => {
   const { rerender } = render(
     <CardDetails card={{ ...card, offer_type: 'invoice', invoice: { id: 17, number: '42' } }} open />,
