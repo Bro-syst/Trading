@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { uploadKey } from '../model/storageKeys'
+import { storageOwner, uploadKey } from '../model/storageKeys'
 import { unknownLabels } from '../model/unknownLabels'
 import { searchCards } from '../api/tradingApi'
 import { fetchChats, fetchQueue, type QueueTask } from '../api/tradingTransferApi'
@@ -189,8 +189,8 @@ export function RecipientQueue({
   if (!user) return null
   return (
     <Queue
-      key={`${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}`}
-      owner={`${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}`}
+      key={storageOwner(user.clientAccountId, user.userId)}
+      owner={storageOwner(user.clientAccountId, user.userId)}
       initialDate={initialDate}
       onWithdraw={onWithdraw}
       lifecyclePending={lifecyclePending}

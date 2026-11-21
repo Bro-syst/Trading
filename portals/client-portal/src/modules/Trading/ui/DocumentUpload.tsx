@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import {
@@ -183,6 +183,10 @@ function Upload({
   paused: boolean
 }) {
   const sharePending = usePersistedValue(uploadShareKey(storageKey))
+  // An unfinished withdrawal or restore of the offer blocks uploading; the key is read reactively so that the
+  // controls follow it when the operation ends (or starts) while this component is shown.
+  const lifecycleBusy = !!usePersistedValue(lifecycleKey)
+  const lifecycleNoticeId = useId()
   const [inputKey, setInputKey] = useState(0)
   const [files, setFiles] = useState<File[]>(() => initialFiles ?? [])
   const pending = parsePending(usePersistedValue(storageKey))
@@ -241,7 +245,7 @@ function Upload({
       lock.current ||
       pending ||
       sharePending ||
-      sessionStorage.getItem(lifecycleKey) ||
+      lifecycleBusy ||
       inflight.has(storageKey) ||
       inflight.has(uploadShareKey(storageKey))
     )
@@ -330,12 +334,15 @@ function Upload({
         card={card}
         storageKey={storageKey}
         onUpdated={onUpdated}
-        uploadPending={
-          paused || !!pending || busy || inflight.has(storageKey) || !!sessionStorage.getItem(lifecycleKey)
-        }
+        uploadPending={paused || !!pending || busy || inflight.has(storageKey) || lifecycleBusy}
       />
       <h4>Загрузить файлы {card.offer_type === 'invoice' ? 'счёта' : 'компании'}</h4>
       <p>До 10 файлов, каждый от 1 байта до 10 МиБ, всего до 20 МиБ. Новые файлы не считаются проверенными.</p>
+      {lifecycleBusy && (
+        <p role="status" id={lifecycleNoticeId}>
+          Сначала завершите или сверьте незавершённую операцию снятия или восстановления предложения.
+        </p>
+      )}
       {pending && (
         <div role="status">
           <p>
@@ -369,7 +376,7 @@ function Upload({
             key={inputKey}
             type="file"
             multiple
-            disabled={paused || busy || !!pending || !!sharePending || inflight.has(storageKey)}
+            disabled={paused || busy || !!pending || !!sharePending || lifecycleBusy || inflight.has(storageKey)}
             onChange={(e) => {
               const chosen = Array.from(e.target.files ?? [])
               if (chosen.length) selectedFiles.add(storageKey)
@@ -380,7 +387,10 @@ function Upload({
         </label>
         <button
           type="submit"
-          disabled={paused || busy || !!pending || !!sharePending || inflight.has(storageKey) || !files.length}
+          aria-describedby={lifecycleBusy ? lifecycleNoticeId : undefined}
+          disabled={
+            paused || busy || !!pending || !!sharePending || lifecycleBusy || inflight.has(storageKey) || !files.length
+          }
         >
           Загрузить файлы
         </button>

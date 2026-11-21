@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 import { AuthProvider } from './AuthProvider'
 import { useAuth } from './useAuth'
-import { emitUnauthorized, getCsrfCookieName } from './authRuntime'
+import { emitUnauthorized, getCsrfCookieName, subscribeSignedOut } from './authRuntime'
 
 const api = vi.hoisted(() => ({
   current: vi.fn(),
@@ -227,5 +227,121 @@ describe('AuthProvider client session state', () => {
     })
     act(() => finishBootstrap?.(session))
     expect(screen.getByText('authenticated:client@example.test')).toBeInTheDocument()
+  })
+  describe('explicit sign-out notification', () => {
+    const signedOut = vi.fn()
+    let stop: () => void
+    beforeEach(() => {
+      signedOut.mockReset()
+      stop = subscribeSignedOut(signedOut)
+    })
+    afterEach(() => stop())
+    async function signIn() {
+      api.current.mockResolvedValue(session)
+      const mounted = render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>,
+      )
+      await screen.findByText('authenticated:client@example.test')
+      return mounted
+    }
+
+    test('logout announces the user who signed out once, after the request, and still when the request fails', async () => {
+      await signIn()
+      api.logout.mockImplementation(() => {
+        expect(signedOut).not.toHaveBeenCalled()
+        return Promise.reject({ kind: 'network' })
+      })
+      await act(async () => {
+        await latest.logout()
+      })
+      expect(signedOut).toHaveBeenCalledTimes(1)
+      expect(signedOut).toHaveBeenCalledWith({ accountId: 'a1', userId: 'u1' })
+      expect(screen.getByText('anonymous:none')).toBeInTheDocument()
+    })
+
+    test('logout announces after a successful request too', async () => {
+      await signIn()
+      api.logout.mockResolvedValue(undefined)
+      await act(async () => {
+        await latest.logout()
+      })
+      expect(signedOut).toHaveBeenCalledWith({ accountId: 'a1', userId: 'u1' })
+    })
+
+    test('logout-all announces on success and on a failed request', async () => {
+      await signIn()
+      api.logoutAll.mockResolvedValue(2)
+      await act(async () => {
+        await latest.logoutAll()
+      })
+      expect(signedOut).toHaveBeenCalledTimes(1)
+      expect(signedOut).toHaveBeenCalledWith({ accountId: 'a1', userId: 'u1' })
+      api.login.mockResolvedValue(session)
+      await act(async () => {
+        await latest.login('client@example.test', 'password')
+      })
+      api.logoutAll.mockRejectedValue({ kind: 'network' })
+      await act(async () => {
+        await expect(latest.logoutAll()).rejects.toEqual({ kind: 'network' })
+      })
+      expect(signedOut).toHaveBeenCalledTimes(2)
+    })
+
+    test('an expired session (401), a failed login, a failed bootstrap and a change of user announce nothing', async () => {
+      await signIn()
+      act(() => emitUnauthorized())
+      expect(screen.getByText('anonymous:none')).toBeInTheDocument()
+
+      api.login.mockRejectedValue({ kind: 'invalid_credentials', status: 401 })
+      await act(async () => {
+        await expect(latest.login('client@example.test', 'bad')).rejects.toBeDefined()
+      })
+
+      api.login.mockResolvedValue(session)
+      await act(async () => {
+        await latest.login('client@example.test', 'password')
+      })
+      api.login.mockResolvedValue({ ...session, user: { ...session.user, userId: 'u2', clientAccountId: 'a2' } })
+      await act(async () => {
+        await latest.login('other@example.test', 'password')
+      })
+      expect(screen.getByText('authenticated:client@example.test')).toBeInTheDocument()
+
+      api.current.mockRejectedValue({ kind: 'network' })
+      await act(async () => {
+        await latest.retryBootstrap()
+      })
+      expect(screen.getByText('unavailable:none')).toBeInTheDocument()
+      expect(signedOut).not.toHaveBeenCalled()
+    })
+
+    test('a logout request answered with 401 is still an explicit sign-out', async () => {
+      await signIn()
+      api.logout.mockImplementation(() => {
+        emitUnauthorized()
+        return Promise.reject({ kind: 'unauthorized', status: 401 })
+      })
+      await act(async () => {
+        await latest.logout()
+      })
+      expect(signedOut).toHaveBeenCalledTimes(1)
+      expect(signedOut).toHaveBeenCalledWith({ accountId: 'a1', userId: 'u1' })
+    })
+
+    test('logging out while nobody is signed in announces nothing', async () => {
+      render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>,
+      )
+      await screen.findByText('anonymous:none')
+      api.logout.mockResolvedValue(undefined)
+      await act(async () => {
+        await latest.logout()
+      })
+      expect(signedOut).not.toHaveBeenCalled()
+    })
   })
 })

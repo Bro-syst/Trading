@@ -3,7 +3,9 @@
 //   - Two histories of the SAME owner see each other's correction attempt: start, answer and its closing.
 //   - The repeat confirmation inside the history and the prepared-block confirmation of the queue keep different
 //     storage keys, because TradingPage passes `trading-create-draft-v2:OWNER` to the history and the queue uses
-//     OWNER. They therefore do NOT see each other's attempt; this accidental separation is pinned on purpose.
+//     OWNER. They therefore do NOT see each other's attempt. The separation is intentional: a repeated send from the
+//     history is registered separately and keeps its own snapshot instead of replacing the first event of the queue
+//     (ТЗ-ЛОКАЛЬНЫЙ-ВЕБ §14.1); it is pinned on purpose.
 import { act, render, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TransferHistory } from './ui/TransferHistory'

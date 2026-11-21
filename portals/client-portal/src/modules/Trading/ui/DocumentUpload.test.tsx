@@ -1,6 +1,8 @@
 import { webcrypto } from 'node:crypto'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { act } from '@testing-library/react'
+import { announcePersisted, removePersisted } from '../model/persistedState'
 import { DocumentUpload } from './DocumentUpload'
 const { get, post, identity } = vi.hoisted(() => ({
   get: vi.fn(),
@@ -273,4 +275,66 @@ test('incomplete fresh document metadata does not allow reconciliation', async (
   await userEvent.click(screen.getByRole('button', { name: 'Обновить карточку для сверки файлов' }))
   expect(await screen.findByText(/Карточка недоступна/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Сверил документы и завершить попытку' })).not.toBeInTheDocument()
+})
+
+describe('unfinished withdrawal or restore of the offer (lifecycle key)', () => {
+  const lifecycle = 'trading-lifecycle-v1:a:u'
+  const notice = 'Сначала завершите или сверьте незавершённую операцию снятия или восстановления предложения.'
+  test('disables the file field and the button and explains why, until the key is removed', async () => {
+    sessionStorage.setItem(lifecycle, '{}')
+    mount()
+    const input = screen.getByLabelText('Файлы компании')
+    const button = screen.getByRole('button', { name: 'Загрузить файлы' })
+    expect(input).toBeDisabled()
+    expect(button).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent(notice)
+    expect(button).toHaveAccessibleDescription(notice)
+    act(() => removePersisted(lifecycle))
+    expect(input).toBeEnabled()
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+    expect(button).toBeDisabled() // no files chosen yet
+    await select()
+    expect(screen.getByRole('button', { name: 'Загрузить файлы' })).toBeEnabled()
+  })
+  test('the key written while files are chosen blocks the button at once and nothing is sent', async () => {
+    mount()
+    await select()
+    const button = screen.getByRole('button', { name: 'Загрузить файлы' })
+    expect(button).toBeEnabled()
+    act(() => {
+      sessionStorage.setItem(lifecycle, '{}')
+      announcePersisted(lifecycle)
+    })
+    expect(button).toBeDisabled()
+    expect(screen.getByText(notice)).toBeInTheDocument()
+    await userEvent.click(button)
+    expect(post).not.toHaveBeenCalled()
+  })
+  test('the file share checkboxes stay disabled while the key is present', () => {
+    sessionStorage.setItem(lifecycle, '{}')
+    render(
+      <DocumentUpload
+        card={{
+          ...card,
+          documents: [{ id: 3, name: 'a.pdf', intact: true, status: 'unverified', share_selected: false }],
+        }}
+        onUpdated={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('checkbox', { name: 'Для отправки: a.pdf' })).toBeDisabled()
+  })
+  test('the automatic upload of the created offer does not start with the key; it is not restarted after the key is removed, the chosen files stay for the button', async () => {
+    sessionStorage.setItem(lifecycle, '{}')
+    render(<DocumentUpload card={card} onUpdated={vi.fn()} initialFiles={[file]} autoUpload />)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(post).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Загрузить файлы' })).toBeDisabled()
+    act(() => removePersisted(lifecycle))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(post).not.toHaveBeenCalled()
+    const button = screen.getByRole('button', { name: 'Загрузить файлы' })
+    expect(button).toBeEnabled()
+    await userEvent.click(button)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  })
 })

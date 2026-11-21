@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { clientApi, type AuthenticatedSession } from '@/core/api/clientApi'
 import { projectApiError } from '@/core/api/errors'
 import { preferences } from '@/core/preferences'
-import { clearAuthRuntime, setCsrfCookieName, subscribeUnauthorized } from './authRuntime'
+import { clearAuthRuntime, notifySignedOut, setCsrfCookieName, subscribeUnauthorized } from './authRuntime'
 import { AuthContext, type AuthStatus, type AuthValue } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -12,11 +12,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading')
   const generation = useRef(0)
   const identity = useRef<string | null>(null)
+  // Who is signed in, for the sign-out notification: it must still be known when the request ends with 401.
+  const signedIn = useRef<AuthenticatedSession['user'] | null>(null)
 
   const acceptSession = useCallback(
     (next: AuthenticatedSession) => {
       if (identity.current !== next.user.userId) queryClient.clear()
       identity.current = next.user.userId
+      signedIn.current = next.user
       setCsrfCookieName(next.csrfCookieName)
       setSession(next)
       setStatus('authenticated')
@@ -27,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const becomeAnonymous = useCallback(() => {
     queryClient.clear()
     identity.current = null
+    signedIn.current = null
     clearAuthRuntime()
     setSession(null)
     setStatus('anonymous')
@@ -43,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearAuthRuntime()
       queryClient.clear()
       identity.current = null
+      signedIn.current = null
       setSession(null)
       const safe = projectApiError(error)
       if (safe.kind === 'locked' || safe.code === 'client_account_inactive' || safe.code === 'client_user_inactive')
@@ -99,25 +104,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [acceptSession, becomeAnonymous],
   )
 
+  // Only an explicit sign-out announces itself (after the request, also when it fails): see `notifySignedOut`.
+  const announceSignOut = useCallback(
+    (user: AuthenticatedSession['user'] | null) => {
+      if (user) notifySignedOut({ accountId: user.clientAccountId, userId: user.userId })
+      becomeAnonymous()
+    },
+    [becomeAnonymous],
+  )
+
   const logout = useCallback(async () => {
     generation.current += 1
+    const user = signedIn.current
     try {
       await clientApi.logout()
     } catch {
       // Local session state is authoritative for browser logout completion.
     } finally {
-      becomeAnonymous()
+      announceSignOut(user)
     }
-  }, [becomeAnonymous])
+  }, [announceSignOut])
 
   const logoutAll = useCallback(async () => {
     generation.current += 1
+    const user = signedIn.current
     try {
       return await clientApi.logoutAll()
     } finally {
-      becomeAnonymous()
+      announceSignOut(user)
     }
-  }, [becomeAnonymous])
+  }, [announceSignOut])
 
   const value = useMemo<AuthValue>(
     () => ({

@@ -203,7 +203,7 @@ export function TradingPage() {
     enabled: !!filters.date,
   })
   // The offer cards get this and the handlers below through memoized props: they must not change on a keystroke.
-  const handoffOwner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
+  const handoffOwner = user ? storageOwner(user.clientAccountId, user.userId) : ''
   const invalidateHandoff = useCallback(() => {
     if (hasAnyDocumentWork(handoffOwner)) {
       setQueueMessage('Завершите работу с выбранными файлами перед изменением выбора.')
@@ -391,7 +391,7 @@ export function TradingPage() {
             type="button"
             aria-current={view === target ? 'page' : undefined}
             onClick={() => {
-              const owner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
+              const owner = user ? storageOwner(user.clientAccountId, user.userId) : ''
               if (target !== view && hasAnyDocumentWork(owner)) {
                 setQueueMessage('Завершите работу с выбранными файлами перед сменой раздела.')
                 return
@@ -754,7 +754,7 @@ export function TradingPage() {
             date={filters.date}
             cards={shownResults.results}
             onChooseRecipient={(cards) => {
-              const owner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
+              const owner = user ? storageOwner(user.clientAccountId, user.userId) : ''
               if (hasAnyDocumentWork(owner)) {
                 setQueueMessage('Завершите работу с выбранными файлами перед сменой очереди.')
                 return

@@ -1,6 +1,8 @@
 // Every sessionStorage key of the Trading module is built here. The strings are part of the contract
 // (an unfinished operation is restored after a reload by its key), so they must never change.
-// `owner` is an opaque string: components receive it in different forms and it is not normalised here.
+// `owner` is an opaque string. Most components use `storageOwner(account, user)`; TradingPage passes
+// `createStorageKeys(...).draft` to the history, the review and the source preview on purpose, so that a repeated send
+// from the history keeps its own snapshot apart from the first record in the queue (ТЗ-ЛОКАЛЬНЫЙ-ВЕБ §14.1).
 type Part = string | number
 
 export function storageOwner(accountId: string, userId: string) {
@@ -18,10 +20,12 @@ export function createStorageKeys(accountId: string, userId: string) {
   }
 }
 
-export const cardDraftPrefix = (owner: string, date: string) => `trading-card-draft-v1:${owner}:${date}:`
+export const cardDraftOwnerPrefix = (owner: string) => `trading-card-draft-v1:${owner}:`
+export const cardDraftPrefix = (owner: string, date: string) => `${cardDraftOwnerPrefix(owner)}${date}:`
 export const cardDraftKey = (owner: string, date: string, termId: Part) => `${cardDraftPrefix(owner, date)}${termId}`
 
-export const publicTextPrefix = (owner: string, date: string) => `trading-public-text-v1:${owner}:${date}:`
+export const publicTextOwnerPrefix = (owner: string) => `trading-public-text-v1:${owner}:`
+export const publicTextPrefix = (owner: string, date: string) => `${publicTextOwnerPrefix(owner)}${date}:`
 export const publicTextKey = (owner: string, date: string, termId: Part) => `${publicTextPrefix(owner, date)}${termId}`
 
 export const uploadOwnerPrefix = (owner: string) => `trading-upload-v1:${owner}:`
