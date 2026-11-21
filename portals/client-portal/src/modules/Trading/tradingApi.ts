@@ -8,6 +8,15 @@ import { cardSchema } from './tradingSchema'
 
 export const TRADING_PREFIX = '/api/client/v1/trading'
 
+// Two reads that are compared with each other. An error of either one (a wrong response shape included) is raised
+// only after both have finished, so the caller does not release its lock while one request is still running.
+export async function bothFinished<A, B>(first: Promise<A>, second: Promise<B>): Promise<[A, B]> {
+  const [a, b] = await Promise.allSettled([first, second])
+  if (a.status === 'rejected') throw a.reason
+  if (b.status === 'rejected') throw b.reason
+  return [a.value, b.value]
+}
+
 const searchOffersSchema = z.object({ results: z.array(cardSchema), coverage_warning: z.string() })
 // The page search: the filters go into the query string.
 export async function searchOffers(filters: Record<string, string>, signal: AbortSignal) {

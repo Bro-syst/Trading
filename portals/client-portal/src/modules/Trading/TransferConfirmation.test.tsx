@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TransferConfirmation } from './TransferConfirmation'
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -220,4 +220,28 @@ test('comparison shows exact term, document and corrections rather than inferrin
   expect(facts).toHaveTextContent('документ 4')
   expect(facts).toHaveTextContent('№ 8: отменено, Ошибка')
   expect(screen.getByText(/новый ключ может создать повторный факт/)).toBeInTheDocument()
+})
+
+test('a malformed block answer does not release the comparison while the history request is still running', async () => {
+  let finishHistory!: (value: unknown) => void
+  api.post.mockResolvedValue({ data: { id: 4, send_ids: [4], warning: null } })
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('/history')
+      ? new Promise((resolve) => {
+          finishHistory = resolve
+        })
+      : Promise.resolve({ data: { broken: true } }),
+  )
+  mount()
+  await userEvent.click(screen.getByRole('button', { name: 'Записать факт передачи' }))
+  await screen.findByText(/Результат записи неизвестен/)
+  await userEvent.click(screen.getByRole('button', { name: 'Сверить блок и историю передачи' }))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  expect(screen.getByRole('button', { name: 'Сверить блок и историю передачи' })).toBeDisabled()
+  expect(screen.queryByText(/Не удалось сверить блок и историю/)).not.toBeInTheDocument()
+  finishHistory({ data: { sends: [] } })
+  expect(await screen.findByText(/Не удалось сверить блок и историю/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Сверить блок и историю передачи' })).toBeEnabled()
 })

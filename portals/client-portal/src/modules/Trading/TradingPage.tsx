@@ -161,7 +161,7 @@ export function TradingPage() {
       if ((event as CustomEvent).detail === resultKey) {
         updateCreated((value) => value + 1)
         setCreating(false)
-        void client.invalidateQueries({ queryKey: ['trading-search'] })
+        void client.resetQueries({ queryKey: ['trading-search'] })
       }
     }
     window.addEventListener('trading-create-completed', completed)
@@ -187,12 +187,13 @@ export function TradingPage() {
   }, [draft.date, currentOwner])
   const [filters, setFilters] = useState(draft)
   const [validation, setValidation] = useState('')
-  // Requests the list again after a write, also for unchanged filters.
-  const refreshSearch = () => void client.invalidateQueries({ queryKey: ['trading-search'] })
-  // Applying filters: only the entry of the applied filters is invalidated, so the previous filters are not requested
-  // once more. A request that is already running for them (the refresh after a creation) is not restarted.
-  const applySearch = (applied: Filters) =>
-    void client.invalidateQueries({ queryKey: ['trading-search', applied] }, { cancelRefetch: false })
+  // Requests the list again after a write, also for unchanged filters. The entries are reset, not just invalidated:
+  // the old list and a previous error are dropped, so the page shows loading until the new answer arrives (as it did
+  // when every request had its own revision) and an equal answer still counts as "received later" (see deferredResults).
+  const refreshSearch = () => void client.resetQueries({ queryKey: ['trading-search'] })
+  // Applying filters: only the entry of the applied filters is reset, so the previous filters are not requested once
+  // more and a list cached for these filters is not shown before the answer.
+  const applySearch = (applied: Filters) => void client.resetQueries({ queryKey: ['trading-search', applied] })
   const groups = useQuery(productGroupsQuery)
   const vatOptions = useQuery(vatOptionsQuery)
   const sourceQuery = useQuery({
@@ -203,9 +204,6 @@ export function TradingPage() {
   const results = useQuery({
     queryKey: ['trading-search', filters],
     refetchOnMount: 'always',
-    // Every answer is a new object, even an equal one: a refreshed list that arrives while files are being
-    // worked on must still be recognised as "received later" and held back (see deferredResults).
-    structuralSharing: false,
     queryFn: ({ signal }) => searchOffers(filters, signal),
     enabled: !!filters.date,
   })
@@ -505,7 +503,9 @@ export function TradingPage() {
                   }
                   setDraft(clean)
                   setFilters(clean)
-                  applySearch(clean)
+                  // The completion event has already reset the list when the form closed by itself. Only the
+                  // "back to offers" button after an upload comes without the event; it needs its own reset.
+                  if (!client.isFetching({ queryKey: ['trading-search', clean] })) applySearch(clean)
                   setCreating(false)
                 }}
               />

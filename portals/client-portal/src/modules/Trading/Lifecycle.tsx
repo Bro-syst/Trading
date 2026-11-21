@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
-import { fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from './tradingApi'
+import { bothFinished, fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from './tradingApi'
 import { hasDocumentWork } from './DocumentUpload'
 type Card = z.infer<typeof cardSchema>
 const intentSchema = z.object({
@@ -129,7 +129,7 @@ function LifecycleForm({
     setComparison('')
     setMessage('')
     try {
-      const [active, withdrawn] = await Promise.all([searchCards(intent.date), fetchWithdrawn(intent.date)])
+      const [active, withdrawn] = await bothFinished(searchCards(intent.date), fetchWithdrawn(intent.date))
       const a = active.find((item) => item.term_id === intent!.termId)
       const w = withdrawn.find((item) => item.term_id === intent!.termId)
       if (!!a === !!w) {

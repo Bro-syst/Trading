@@ -9,6 +9,7 @@ import {
   postBlockSend,
   type ConfirmationBlock,
 } from './tradingTransferApi'
+import { bothFinished } from './tradingApi'
 
 type Block = ConfirmationBlock
 const payloadSchema = z.object({
@@ -258,7 +259,7 @@ function Confirmation({
     setReviewed(false)
     setMessage('')
     try {
-      const [next, facts] = await Promise.all([fetchConfirmationBlock(block.id), fetchSendFacts()])
+      const [next, facts] = await bothFinished(fetchConfirmationBlock(block.id), fetchSendFacts())
       if (next.id !== block.id || next.chat_id !== block.chat_id || next.date !== block.date)
         throw new Error('invalid block')
       if (alive.current) {

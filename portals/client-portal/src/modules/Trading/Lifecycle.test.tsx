@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Lifecycle } from './Lifecycle'
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), identity: { userId: 'u', clientAccountId: 'a' } }))
@@ -238,4 +238,37 @@ test('active state can be reconciled but blank reason is rejected', async () => 
   )
   await userEvent.click(screen.getByRole('button', { name: 'Сверить активные и снятые' }))
   expect(await screen.findByText(/Сейчас активно/)).toBeInTheDocument()
+})
+
+test('a malformed active list does not release the comparison while the withdrawn request is still running', async () => {
+  let finishWithdrawn!: (value: unknown) => void
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({
+      termId: 1,
+      company: 'Компания',
+      date: card.date,
+      action: 'withdraw',
+      reason: 'Причина',
+      version: 'v1',
+      confirmed: false,
+    }),
+  )
+  api.get.mockImplementation((url: string) =>
+    url.endsWith('withdrawn')
+      ? new Promise((resolve) => {
+          finishWithdrawn = resolve
+        })
+      : Promise.resolve({ data: { results: 'broken' } }),
+  )
+  mount(null)
+  await userEvent.click(screen.getByRole('button', { name: 'Сверить активные и снятые' }))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  expect(screen.getByRole('button', { name: 'Сверить активные и снятые' })).toBeDisabled()
+  expect(screen.queryByText(/Не удалось сверить оба списка/)).not.toBeInTheDocument()
+  finishWithdrawn({ data: { items: [] } })
+  expect(await screen.findByText(/Не удалось сверить оба списка/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Сверить активные и снятые' })).toBeEnabled()
 })

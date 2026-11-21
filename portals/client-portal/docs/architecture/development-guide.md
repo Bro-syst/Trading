@@ -27,8 +27,8 @@ a mocked frontend.
 - Server state lives in TanStack Query (`useQuery` with `signal`); keys start
   with the module name, e.g. `['orders', 'list', filters]`. No secrets in keys.
 - Mutations: disable the trigger while pending, show safe errors via
-  `safeErrorMessage`, refresh affected queries (`invalidateQueries` or
-  `setQueryData`). Mutations have no automatic retry.
+  `safeErrorMessage`, refresh affected queries (`invalidateQueries`, `resetQueries` when
+  a clean state without the old data and error is needed, or `setQueryData`). Mutations have no automatic retry.
 - Destructive or irreversible commands use `shared/ConfirmDialog`.
 - All copy goes into `core/i18n/i18nContext.ts` in both `en` and `ru`.
 - Never store secrets in `localStorage`/`sessionStorage`/IndexedDB; use
