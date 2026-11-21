@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
+import {
+  announcePersisted,
+  removePersisted,
+  setPersisted,
+  usePersistedChanges,
+  usePersistedValue,
+} from './persistedState'
 import { lifecycleStorageKey, storageOwner, uploadKey, uploadOwnerPrefix, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { searchCards } from './tradingApi'
@@ -35,7 +42,6 @@ export function hasAnyDocumentWork(owner: string) {
   const prefix = uploadOwnerPrefix(owner)
   return [...inflight, ...selectedFiles].some((key) => key.startsWith(prefix))
 }
-const pendingEvent = 'trading-upload-state-changed'
 const pendingSchema = z.object({
   offerType: z.enum(['company', 'invoice']).optional(),
   invoiceId: z.number().int().positive().nullable().optional(),
@@ -51,8 +57,7 @@ const pendingSchema = z.object({
   confirmed: z.boolean(),
   added: z.array(z.number().int().positive()),
 })
-function stored(key: string): Pending | null {
-  const value = sessionStorage.getItem(key)
+function parsePending(value: string | null): Pending | null {
   if (value === null) return null
   try {
     return pendingSchema.parse(JSON.parse(value))
@@ -177,36 +182,27 @@ function Upload({
   autoUpload: boolean
   paused: boolean
 }) {
-  const [sharePending, setSharePending] = useState(() => sessionStorage.getItem(uploadShareKey(storageKey)))
+  const sharePending = usePersistedValue(uploadShareKey(storageKey))
   const [inputKey, setInputKey] = useState(0)
   const [files, setFiles] = useState<File[]>(() => initialFiles ?? [])
-  const [pending, setPending] = useState(() => stored(storageKey))
+  const pending = parsePending(usePersistedValue(storageKey))
+  // The in-flight set is not part of the stored value: render again when an upload of this key starts or ends.
+  usePersistedChanges(storageKey)
   const [latest, setLatest] = useState<Card | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [, updateFlight] = useState(0)
   const currentVersion = useRef(String(card.version))
   const currentCard = useRef(card)
   const alive = useRef(true)
   const lock = useRef(false)
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === storageKey) {
-        setPending(stored(storageKey))
-        updateFlight((value) => value + 1)
-      }
-      if ((event as CustomEvent).detail === uploadShareKey(storageKey))
-        setSharePending(sessionStorage.getItem(uploadShareKey(storageKey)))
-    }
-    window.addEventListener(pendingEvent, listener)
     return () => {
       alive.current = false
       selectedFiles.delete(storageKey)
-      window.removeEventListener(pendingEvent, listener)
     }
   }, [storageKey])
-  const announce = () => window.dispatchEvent(new CustomEvent(pendingEvent, { detail: storageKey }))
+  const announce = () => announcePersisted(storageKey)
   const refresh = async () => {
     if (lock.current) return
     lock.current = true
@@ -285,10 +281,8 @@ function Upload({
         confirmed: false,
         added: [],
       }
-      sessionStorage.setItem(storageKey, JSON.stringify(record))
-      setPending(record)
+      setPersisted(storageKey, JSON.stringify(record))
       inflight.add(storageKey)
-      announce()
       const result = await postDocuments(card.term_id, {
         date: card.date,
         version: record.version,
@@ -302,8 +296,7 @@ function Upload({
       )
         throw new Error('invalid response')
       const confirmed = { ...record, confirmed: true, added: ids }
-      sessionStorage.setItem(storageKey, JSON.stringify(confirmed))
-      announce()
+      setPersisted(storageKey, JSON.stringify(confirmed))
       if (alive.current) {
         setMessage('Загрузка подтверждена. Обновите карточку и сверьте документы.')
         onUpdated()
@@ -311,7 +304,7 @@ function Upload({
     } catch {
       if (alive.current)
         setMessage(
-          stored(storageKey)
+          parsePending(sessionStorage.getItem(storageKey))
             ? 'Результат загрузки не подтверждён или запрос отклонён. Обновите карточку и сверьте документы перед повтором.'
             : 'Не удалось прочитать файлы или сохранить сведения о попытке. Запрос не отправлен.',
         )
@@ -435,11 +428,11 @@ function Upload({
             onClick={() => {
               currentVersion.current = String(latest.version)
               currentCard.current = latest
-              sessionStorage.removeItem(storageKey)
-              setPending(null)
+              // The file selection goes first: the announcement of the removal must already see it gone.
+              selectedFiles.delete(storageKey)
+              removePersisted(storageKey)
               setLatest(null)
               setMessage('Сверка подтверждена. Если нужно, выберите файлы заново перед новой загрузкой.')
-              selectedFiles.delete(storageKey)
               setFiles([])
               setInputKey((value) => value + 1)
               onUpdated()
@@ -474,7 +467,7 @@ function Sharing({
   uploadPending: boolean
 }) {
   const key = uploadShareKey(storageKey)
-  const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
+  const raw = usePersistedValue(key)
   const [view, setView] = useState(card)
   const [latest, setLatest] = useState<Card | null>(null)
   const [busy, setBusy] = useState(false)
@@ -483,15 +476,10 @@ function Sharing({
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === key) setRaw(sessionStorage.getItem(key))
-    }
-    window.addEventListener(pendingEvent, listener)
     return () => {
       alive.current = false
-      window.removeEventListener(pendingEvent, listener)
     }
-  }, [key])
+  }, [])
   const previousCard = useRef(card)
   useEffect(() => {
     if (card !== previousCard.current) {
@@ -505,7 +493,7 @@ function Sharing({
   } catch {
     /* corrupted snapshot remains locked */
   }
-  const announce = () => window.dispatchEvent(new CustomEvent(pendingEvent, { detail: key }))
+  const announce = () => announcePersisted(key)
   const change = async (documentId: number, selected: boolean) => {
     if (
       lock.current ||
@@ -525,9 +513,9 @@ function Sharing({
       invoiceId: view.offer_type === 'invoice' ? (view.invoice as { id: number }).id : null,
       confirmed: false,
     }
-    sessionStorage.setItem(key, JSON.stringify(snapshot))
-    setRaw(JSON.stringify(snapshot))
+    setPersisted(key, JSON.stringify(snapshot))
     inflight.add(key)
+    // The page counts a running share change as file work: tell it after the in-flight set has changed.
     announce()
     lock.current = true
     setBusy(true)
@@ -536,8 +524,7 @@ function Sharing({
       const result = await postDocumentShare(view.term_id, documentId, { selected })
       if (result.term_id !== view.term_id || result.document_id !== documentId || result.selected !== selected)
         throw new Error('invalid response')
-      sessionStorage.setItem(key, JSON.stringify({ ...snapshot, confirmed: true }))
-      announce()
+      setPersisted(key, JSON.stringify({ ...snapshot, confirmed: true }))
       if (alive.current) {
         setMessage(
           selected && !result.url
@@ -671,8 +658,7 @@ function Sharing({
             onClick={() => {
               setView(latest)
               setLatest(null)
-              sessionStorage.removeItem(key)
-              setRaw(null)
+              removePersisted(key)
               setMessage('Сверка подтверждена.')
               onUpdated()
             }}

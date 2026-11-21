@@ -14,7 +14,7 @@ import {
 import { CardDetails } from './CardDetails'
 import { OfferCard } from './OfferCard'
 import { cardSchema } from './tradingSchema'
-import { usePersistedValue } from './persistedState'
+import { usePersistedSnapshot, usePersistedValue } from './persistedState'
 import { CreateOffer } from './CreateOffer'
 import { Lifecycle } from './Lifecycle'
 import { RecipientQueue } from './RecipientQueue'
@@ -135,20 +135,11 @@ export function TradingPage() {
   }
   const attachmentOwner = user ? storageOwner(user.clientAccountId, user.userId) : ''
   const createdUploadKey = created && user ? uploadKey(attachmentOwner, created.date, created.term_id) : ''
-  const attachmentBusy =
-    !!createdUploadKey &&
-    (!!sessionStorage.getItem(createdUploadKey) ||
-      !!sessionStorage.getItem(uploadShareKey(createdUploadKey)) ||
-      hasAnyDocumentWork(attachmentOwner))
-  useEffect(() => {
-    const changed = (event: Event) => {
-      const detail = (event as CustomEvent).detail
-      if (createdUploadKey && (detail === createdUploadKey || detail === uploadShareKey(createdUploadKey)))
-        updateCreated((value) => value + 1)
-    }
-    window.addEventListener('trading-upload-state-changed', changed)
-    return () => window.removeEventListener('trading-upload-state-changed', changed)
-  }, [createdUploadKey])
+  // Uploads and file selections of this owner (the sets live in DocumentUpload and announce every change).
+  const fileWork = usePersistedSnapshot(() => hasAnyDocumentWork(attachmentOwner))
+  const createdUpload = usePersistedValue(createdUploadKey || null)
+  const createdShare = usePersistedValue(createdUploadKey ? uploadShareKey(createdUploadKey) : null)
+  const attachmentBusy = !!createdUploadKey && (!!createdUpload || !!createdShare || fileWork)
   useEffect(() => {
     const completed = (event: Event) => {
       if ((event as CustomEvent).detail === resultKey) {
@@ -212,13 +203,6 @@ export function TradingPage() {
     return true
   }
   const [searchHeld, setSearchHeld] = useState(false)
-  const [, updateFileWork] = useState(0)
-  useEffect(() => {
-    const listener = () => updateFileWork((value) => value + 1)
-    window.addEventListener('trading-upload-state-changed', listener)
-    return () => window.removeEventListener('trading-upload-state-changed', listener)
-  }, [])
-  const fileWork = hasAnyDocumentWork(attachmentOwner)
   const searchScope = JSON.stringify([currentOwner, filters])
   const previousResults = useRef<{ scope: string; data: typeof results.data }>({ scope: '', data: undefined })
   if (previousResults.current.scope !== searchScope)
