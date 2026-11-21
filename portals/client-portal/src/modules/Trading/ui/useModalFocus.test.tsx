@@ -231,6 +231,30 @@ describe('useModalFocus', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
+  test('a press on the backdrop that closes the window keeps the browser from moving focus to the page body', async () => {
+    render(
+      <Harness onRequestClose={vi.fn()}>
+        <button type="button">Кнопка</button>
+      </Harness>,
+    )
+    const dialog = await openWindow()
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Кнопка' }))).toBe(true)
+    expect(fireEvent.mouseDown(dialog)).toBe(true)
+    expect(fireEvent.mouseDown(screen.getByTestId('backdrop'))).toBe(false)
+  })
+
+  test('after a press on the backdrop the focus is on the trigger', async () => {
+    render(
+      <Harness onRequestClose={vi.fn()}>
+        <button type="button">Кнопка</button>
+      </Harness>,
+    )
+    await openWindow()
+    await userEvent.pointer({ keys: '[MouseLeft]', target: screen.getByTestId('backdrop') })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Открыть' })).toHaveFocus()
+  })
+
   test('a press on the backdrop scrollbar (outside its client area) does not ask to close', async () => {
     const close = vi.fn()
     render(

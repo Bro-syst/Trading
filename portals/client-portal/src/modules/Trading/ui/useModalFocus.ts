@@ -89,6 +89,8 @@ export function useModalFocus({
       const backdrop = event.currentTarget
       const box = backdrop.getBoundingClientRect()
       if (event.clientX - box.left > backdrop.clientWidth || event.clientY - box.top > backdrop.clientHeight) return
+      // The default action of the press would drop focus to the page body after the window has closed and returned it.
+      event.preventDefault()
       requestClose.current()
     },
   }
