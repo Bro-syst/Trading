@@ -8,11 +8,13 @@ function Harness({
   onRequestClose,
   unmountTrigger = false,
   withTrigger = true,
+  focusableContainer = false,
 }: {
   children: ReactNode
   onRequestClose: () => void
   unmountTrigger?: boolean
   withTrigger?: boolean
+  focusableContainer?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -35,7 +37,7 @@ function Harness({
       )}
       {open && (
         <div data-testid="backdrop" onMouseDown={onBackdropMouseDown}>
-          <div ref={containerRef} role="dialog" aria-label="Окно">
+          <div ref={containerRef} role="dialog" aria-label="Окно" tabIndex={focusableContainer ? -1 : undefined}>
             {children}
           </div>
         </div>
@@ -227,6 +229,67 @@ describe('useModalFocus', () => {
     expect(close).not.toHaveBeenCalled()
     fireEvent.mouseDown(screen.getByTestId('backdrop'))
     expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  test('a press on the backdrop scrollbar (outside its client area) does not ask to close', async () => {
+    const close = vi.fn()
+    render(
+      <Harness onRequestClose={close}>
+        <button type="button">Кнопка</button>
+      </Harness>,
+    )
+    await openWindow()
+    const backdrop = screen.getByTestId('backdrop')
+    Object.defineProperty(backdrop, 'clientWidth', { configurable: true, value: 985 })
+    Object.defineProperty(backdrop, 'clientHeight', { configurable: true, value: 700 })
+    backdrop.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 700,
+      width: 1000,
+      height: 700,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+    fireEvent.mouseDown(backdrop, { clientX: 995, clientY: 300 })
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.mouseDown(backdrop, { clientX: 500, clientY: 300 })
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  test('a window whose content cannot take focus yet is focused itself', async () => {
+    render(
+      <Harness onRequestClose={() => undefined} focusableContainer>
+        <p>Загружаем…</p>
+      </Harness>,
+    )
+    const dialog = await openWindow()
+    await waitFor(() => expect(dialog).toHaveFocus())
+  })
+
+  test('focus that the browser drops when loaded content replaces the focused element comes back inside', async () => {
+    function Loading() {
+      const [loaded, setLoaded] = useState(false)
+      return loaded ? (
+        <input aria-label="Поле" />
+      ) : (
+        <button type="button" onClick={() => setLoaded(true)}>
+          Загрузить
+        </button>
+      )
+    }
+    render(
+      <Harness onRequestClose={() => undefined}>
+        <Loading />
+      </Harness>,
+    )
+    await openWindow()
+    const loadButton = await screen.findByRole('button', { name: 'Загрузить' })
+    await waitFor(() => expect(loadButton).toHaveFocus())
+    fireEvent.click(loadButton)
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Поле' })).toHaveFocus())
   })
 
   test('a handler that refuses keeps the window open; the newest handler is the one called', async () => {

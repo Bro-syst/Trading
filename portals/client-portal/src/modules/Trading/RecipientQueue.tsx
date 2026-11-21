@@ -422,6 +422,7 @@ function Queue({
         <div className="dialog-backdrop chat-manage-backdrop" onMouseDown={onManageBackdropMouseDown}>
           <div
             className="chat-manage-dialog"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="trading-chat-manage-title"

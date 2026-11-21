@@ -27,11 +27,22 @@ export function useModalFocus({
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const frame = requestAnimationFrame(() => {
+    const focusInside = () => {
       const container = containerRef.current
+      // While the content is still loading nothing may be focusable yet: the window itself (tabIndex -1) takes focus.
       if (container && !container.contains(document.activeElement))
-        (container.querySelector<HTMLElement>(fields) ?? container.querySelector<HTMLElement>(controls))?.focus()
+        (
+          container.querySelector<HTMLElement>(fields) ??
+          container.querySelector<HTMLElement>(controls) ??
+          container
+        ).focus()
+    }
+    const frame = requestAnimationFrame(focusInside)
+    // Loaded content can replace the focused element; the browser then drops focus to the page body. Bring it back.
+    const content = new MutationObserver(() => {
+      if (!document.activeElement || document.activeElement === document.body) focusInside()
     })
+    if (containerRef.current) content.observe(containerRef.current, { childList: true, subtree: true })
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         requestClose.current()
@@ -58,6 +69,7 @@ export function useModalFocus({
     window.addEventListener('keydown', keys)
     return () => {
       cancelAnimationFrame(frame)
+      content.disconnect()
       document.body.style.overflow = overflow
       window.removeEventListener('keydown', keys)
       if (previous?.isConnected && previous !== document.body) previous.focus()
@@ -69,7 +81,12 @@ export function useModalFocus({
   }, [open, containerRef, returnFocusRef])
   return {
     onBackdropMouseDown: (event: MouseEvent<HTMLElement>) => {
-      if (event.target === event.currentTarget) requestClose.current()
+      if (event.target !== event.currentTarget) return
+      // A press on the backdrop's own scrollbar (the backdrop scrolls a tall window) is not a press outside the window.
+      const backdrop = event.currentTarget
+      const box = backdrop.getBoundingClientRect()
+      if (event.clientX - box.left > backdrop.clientWidth || event.clientY - box.top > backdrop.clientHeight) return
+      requestClose.current()
     },
   }
 }

@@ -295,3 +295,74 @@ export async function installClientApi(page: Page) {
 
   return { requests, otherSessionId, challengeToken, totpCode, csrfToken }
 }
+
+// Trading routes of the client API. Registered after installClientApi, so these handlers take precedence for
+// /api/client/v1/trading/** only (Playwright runs the most recently registered matching route first).
+// Every payload satisfies the strict Zod schemas of src/modules/Trading (tradingApi.ts, tradingTransferApi.ts).
+export const tradingMockCard = {
+  term_id: 101,
+  company: 'Тестовая компания QA',
+  inn: '7700000000',
+  source_chat: 'Источник QA',
+  date: '2030-01-01',
+  offer_type: 'company',
+  version: 'v1',
+  terms: { category: 'Материалы', rate: '10', rate_unit: 'percent', conditions: 'Без предоплаты' },
+  client_fields: {},
+  unknown: [],
+  match: 'full',
+}
+
+const tradingMockChat = { id: 7, name: 'Чат получателя QA', recipient: true, hidden: false, platform: 'telegram' }
+
+export async function installClientTradingApi(page: Page, requests: RecordedRequest[] = []) {
+  await page.route('**/api/client/v1/trading/**', async (route) => {
+    const request = route.request()
+    const pathname = new URL(request.url()).pathname
+    const method = request.method()
+    const respond = (body: unknown, status = 200) => recordAndFulfill(route, requests, body, status)
+
+    if (method !== 'GET') {
+      await respond(backendError('unexpected_trading_browser_write'), 500)
+      return
+    }
+    const path = pathname.replace('/api/client/v1/trading', '')
+    if (path === '/search') {
+      await respond({ results: [tradingMockCard], coverage_warning: 'История загружена не полностью (QA).' })
+      return
+    }
+    if (path === '/sources') {
+      await respond({ sources: [{ id: 1, name: 'Источник QA', count: 1 }] })
+      return
+    }
+    if (path === '/product-groups') {
+      await respond({ groups: ['Материалы'] })
+      return
+    }
+    if (path === '/vat-options') {
+      await respond({ values: ['С НДС'] })
+      return
+    }
+    if (path === '/withdrawn') {
+      await respond({ items: [] })
+      return
+    }
+    if (path === '/chat-directory') {
+      await respond({ chats: [tradingMockChat] })
+      return
+    }
+    if (path === '/chats') {
+      await respond({
+        chats: [{ ...tradingMockChat, counts: { pending: 0, review: 0, sent: 0, excluded: 0, withdrawn: 0 } }],
+        past_dates: [],
+      })
+      return
+    }
+    if (path === '/tasks') {
+      await respond({ tasks: [], coverage: 'Покрытие QA.' })
+      return
+    }
+    await respond(backendError('unexpected_trading_browser_request'), 500)
+  })
+  return { requests }
+}

@@ -31,7 +31,7 @@ export default defineConfig({
     },
     {
       name: 'client-chromium',
-      testMatch: /client\.spec\.ts/,
+      testMatch: /client(-trading)?\.spec\.ts/,
       use: { baseURL: process.env.OTC_CLIENT_QA_ORIGIN ?? 'http://127.0.0.1:4174' },
     },
   ],

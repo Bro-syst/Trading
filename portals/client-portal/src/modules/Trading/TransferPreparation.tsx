@@ -941,6 +941,7 @@ export function SourcePreview({
         <div className="dialog-backdrop" onMouseDown={onBackdropMouseDown}>
           <div
             className="dialog trading-common-dialog"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="trading-common-title"

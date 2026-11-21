@@ -469,6 +469,7 @@ export function TradingPage() {
           <div className="dialog-backdrop create-offer-backdrop" onMouseDown={onCreateBackdropMouseDown}>
             <div
               className="create-offer-dialog"
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-labelledby="trading-create-offer-title"
