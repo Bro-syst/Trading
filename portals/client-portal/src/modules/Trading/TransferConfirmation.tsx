@@ -1,23 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse, type ApiError } from '@/core/api/errors'
+import type { ApiError } from '@/core/api/errors'
 import { confirmDraftKey, confirmKey } from './storageKeys'
+import {
+  confirmationBlockSchema,
+  fetchConfirmationBlock,
+  fetchSendFacts,
+  postBlockSend,
+  type ConfirmationBlock,
+} from './tradingTransferApi'
 
-const blockSchema = z.object({
-  id: z.number().int().positive(),
-  version: z.string().min(1),
-  stale: z.boolean(),
-  chat_id: z.number().int().positive(),
-  date: z.string(),
-  task_ids: z.array(z.number().int().positive()),
-  items: z.array(z.object({ id: z.number().int().positive(), company: z.string() }).passthrough()),
-  documents: z.array(z.object({ id: z.number().int().positive() }).passthrough()),
-  document_candidates: z.array(
-    z.object({ id: z.number().int().positive(), name: z.string(), ready: z.boolean() }).passthrough(),
-  ),
-})
-type Block = z.infer<typeof blockSchema>
+type Block = ConfirmationBlock
 const payloadSchema = z.object({
   task_ids: z.array(z.number().int().positive()),
   document_ids: z.array(z.number().int().positive()),
@@ -61,7 +54,7 @@ export function TransferConfirmation({
   onDone: () => void
   repeatMode?: boolean
 }) {
-  const parsed = blockSchema.safeParse(block)
+  const parsed = confirmationBlockSchema.safeParse(block)
   if (!parsed.success) return <p>Для фиксации не хватает данных блока. Обновите его.</p>
   return (
     <Confirmation
@@ -208,18 +201,7 @@ function Confirmation({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.post(`/api/client/v1/trading/blocks/${block.id}/send`, payload, {
-        skipAuthRefresh: true,
-      })
-      const result = decodeApiResponse(response, (data) =>
-        z
-          .object({
-            id: z.number().int().positive(),
-            send_ids: z.array(z.number().int().positive()).min(1),
-            warning: z.string().nullable(),
-          })
-          .parse(data),
-      )
+      const result = await postBlockSend(block.id, payload)
       if (
         result.send_ids.length !== payload.task_ids.length + payload.document_ids.length ||
         result.id !== result.send_ids[0] ||
@@ -276,36 +258,7 @@ function Confirmation({
     setReviewed(false)
     setMessage('')
     try {
-      const [blockResponse, historyResponse] = await Promise.all([
-        apiClient.get(`/api/client/v1/trading/blocks/${block.id}`),
-        apiClient.get('/api/client/v1/trading/history'),
-      ])
-      const next = decodeApiResponse(blockResponse, (data) => blockSchema.parse(data))
-      const facts = decodeApiResponse(
-        historyResponse,
-        (data) =>
-          z
-            .object({
-              sends: z.array(
-                z.object({
-                  id: z.number().int().positive(),
-                  block_id: z.number().int().positive(),
-                  actual_text: z.string().nullable(),
-                  actual_time: z.string().nullable(),
-                  term_id: z.number().int().positive().nullable(),
-                  document_id: z.number().int().positive().nullable(),
-                  corrections: z.array(
-                    z.object({
-                      id: z.number().int().positive(),
-                      reason: z.string(),
-                      cancels: z.union([z.boolean(), z.number()]),
-                    }),
-                  ),
-                }),
-              ),
-            })
-            .parse(data).sends,
-      )
+      const [next, facts] = await Promise.all([fetchConfirmationBlock(block.id), fetchSendFacts()])
       if (next.id !== block.id || next.chat_id !== block.chat_id || next.date !== block.date)
         throw new Error('invalid block')
       if (alive.current) {

@@ -2,15 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { apiClient } from '@/core/api/apiClient'
 import { cardSchema } from './tradingSchema'
 import { DocumentUpload, validateDocumentFiles } from './DocumentUpload'
-import { decodeApiResponse, type ApiError } from '@/core/api/errors'
+import type { ApiError } from '@/core/api/errors'
 
-const PREFIX = '/api/client/v1/trading'
-const companySchema = z.object({ id: z.number(), name: z.string(), inn: z.string().nullable() })
-const chatSchema = z.object({ id: z.number(), name: z.string(), hidden: z.boolean() })
-type Company = z.infer<typeof companySchema>
 type Draft = {
   offerType: '' | 'company' | 'invoice'
   invoiceNumber: string
@@ -41,11 +36,15 @@ type Draft = {
   companyId: number | null
 }
 import { createStorageKeys } from './storageKeys'
+import {
+  fetchCompanies,
+  fetchCreateChats,
+  postCreateOffer,
+  productGroupsQuery,
+  vatOptionsQuery,
+  type Company,
+} from './tradingApi'
 const nullable = (value: string) => value.trim() || null
-async function read<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal) {
-  const response = await apiClient.get(`${PREFIX}/${path}`, { signal })
-  return decodeApiResponse(response, (data) => schema.parse(data))
-}
 const draftFor = (date: string): Draft => ({
   offerType: '',
   invoiceNumber: '',
@@ -176,18 +175,10 @@ function CreateOfferForm({
   const [companyStatus, setCompanyStatus] = useState('')
   const chats = useQuery({
     queryKey: ['create-chats'],
-    queryFn: ({ signal }) => read('chat-directory', z.object({ chats: z.array(chatSchema) }), signal),
+    queryFn: ({ signal }) => fetchCreateChats(signal),
   })
-  const groups = useQuery({
-    queryKey: ['trading-groups'],
-    queryFn: ({ signal }) =>
-      read('product-groups', z.object({ groups: z.array(z.string()) }), signal).then((x) => x.groups),
-  })
-  const vat = useQuery({
-    queryKey: ['trading-vat'],
-    queryFn: ({ signal }) =>
-      read('vat-options', z.object({ values: z.array(z.string()) }), signal).then((x) => x.values),
-  })
+  const groups = useQuery(productGroupsQuery)
+  const vat = useQuery(vatOptionsQuery)
   const set = (key: keyof Draft, value: string) =>
     setDraft((old) => ({ ...old, [key]: value, ...(['name', 'inn'].includes(key) ? { companyId: null } : {}) }))
   const findCompanies = async () => {
@@ -197,10 +188,7 @@ function CreateOfferForm({
       return
     }
     try {
-      const result = await read(
-        `companies?${new URLSearchParams({ q })}`,
-        z.object({ companies: z.array(companySchema) }),
-      )
+      const result = await fetchCompanies(q)
       setCompanies(result.companies)
       setCompanyStatus(result.companies.length ? 'Выберите компанию или оставьте новую.' : 'Совпадений не найдено.')
     } catch {
@@ -287,17 +275,7 @@ function CreateOfferForm({
     setError('')
     try {
       const payload = JSON.parse(serialized)
-      const response = await apiClient.post(`${PREFIX}/offers/create`, payload)
-      const result = decodeApiResponse(response, (data) =>
-        z
-          .object({
-            item: cardSchema,
-            duplicate: z.boolean(),
-            term_id: z.number().int().positive(),
-            invoice_id: z.number().int().positive().nullable(),
-          })
-          .parse(data),
-      )
+      const result = await postCreateOffer(payload)
       const invoice = z.object({ id: z.number().int().positive() }).safeParse(result.item.invoice)
       if (
         result.item.date !== payload.date ||

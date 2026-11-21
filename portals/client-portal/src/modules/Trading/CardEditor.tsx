@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/core/auth/useAuth'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse, type ApiError } from '@/core/api/errors'
+import type { ApiError } from '@/core/api/errors'
 import { cardSchema } from './tradingSchema'
 import { CardDetails } from './CardDetails'
 import { unknownLabels } from './unknownLabels'
 import { bankKeyLabels, bankKeyStatus } from './bankKey'
 import { cardDraftKey, storageOwner } from './storageKeys'
+import { editableCardSchema, postCard, productGroupsQuery, searchCards, vatOptionsQuery } from './tradingApi'
 
 type Card = z.infer<typeof cardSchema>
 type Fields = Partial<Record<'subject' | 'final_rate' | 'delivery' | 'bik' | 'account', string>>
@@ -37,13 +37,7 @@ type Saved = {
   markup?: string
   vat?: string
 }
-const schema = cardSchema.extend({
-  version: z.string().min(1),
-  public_text: z.object({ revision: z.number().int().nullable() }).passthrough(),
-  client_comment: z.object({ revision: z.number().int().nullable() }).passthrough(),
-  operator_review: z.object({ revision: z.number().int().nullable() }).passthrough(),
-})
-type EditableCard = z.infer<typeof schema>
+type EditableCard = z.infer<typeof editableCardSchema>
 function revision(item: EditableCard): Revision {
   return {
     version: item.version,
@@ -147,7 +141,7 @@ function readDraft(key: string, card: EditableCard): Saved {
 const cardInflight = new Set<string>()
 export function CardEditor({ card, onSaved }: { card: Card; onSaved: (card: Card) => void }) {
   const { user } = useAuth()
-  const parsed = schema.safeParse(card)
+  const parsed = editableCardSchema.safeParse(card)
   if (
     !user ||
     !parsed.success ||
@@ -168,20 +162,8 @@ function Editor({
   onSaved: (card: Card) => void
 }) {
   const [saved, setSaved] = useState(() => readDraft(storageKey, card))
-  const vatOptions = useQuery({
-    queryKey: ['trading-vat'],
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/api/client/v1/trading/vat-options', { signal })
-      return decodeApiResponse(response, (data) => z.object({ values: z.array(z.string()) }).parse(data).values)
-    },
-  })
-  const groupOptions = useQuery({
-    queryKey: ['trading-groups'],
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/api/client/v1/trading/product-groups', { signal })
-      return decodeApiResponse(response, (data) => z.object({ groups: z.array(z.string()) }).parse(data).groups)
-    },
-  })
+  const vatOptions = useQuery(vatOptionsQuery)
+  const groupOptions = useQuery(productGroupsQuery)
   const [latest, setLatest] = useState<EditableCard | null>(null)
   const [view, setView] = useState(card)
   const alive = useRef(true)
@@ -242,10 +224,9 @@ function Editor({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.get('/api/client/v1/trading/search', { params: { date: card.date } })
-      const list = decodeApiResponse(response, (data) => z.object({ results: z.array(cardSchema) }).parse(data).results)
+      const list = await searchCards(card.date)
       const found = list.find((item) => item.term_id === card.term_id)
-      const checked = schema.safeParse(found)
+      const checked = editableCardSchema.safeParse(found)
       if (
         !checked.success ||
         !['company', 'invoice'].includes(checked.data.offer_type) ||
@@ -379,12 +360,7 @@ function Editor({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.post(
-        `/api/client/v1/trading/terms/${card.term_id}/card`,
-        { date: card.date, ...saved.base, changes },
-        { skipAuthRefresh: true },
-      )
-      const result = decodeApiResponse(response, (data) => z.object({ item: schema }).parse(data).item)
+      const result = await postCard(card.term_id, { date: card.date, ...saved.base, changes })
       if (
         result.term_id !== card.term_id ||
         result.date !== card.date ||

@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
 import { SourceMessage } from './SourceMessage'
+import { fetchReview } from './tradingApi'
+import { downloadDocument } from './tradingFilesApi'
 import { unknownLabels } from './unknownLabels'
 
-const record = z.record(z.unknown())
-const schema = z.object({
-  items: z.array(record),
-  documents: z.array(record),
-  requests: z.array(record),
-  document_issues: z.array(record),
-})
 const str = (value: unknown) =>
   typeof value === 'string' && value.trim()
     ? value
@@ -59,13 +51,10 @@ function ReviewDownload({ id, name }: { id: number; name: string }) {
     setBusy(true)
     setError(false)
     try {
-      const response = await apiClient.get(`/api/client/v1/trading/documents/${id}`, {
-        responseType: 'blob',
-        signal: request.signal,
-      })
+      const blob = await downloadDocument(id, request.signal)
       if (request.signal.aborted) return
-      if (!(response.data instanceof Blob)) throw new Error('invalid file')
-      const url = URL.createObjectURL(response.data)
+      if (!(blob instanceof Blob)) throw new Error('invalid file')
+      const url = URL.createObjectURL(blob)
       try {
         const link = document.createElement('a')
         link.href = url
@@ -105,10 +94,7 @@ export function RegistryReview({ owner }: { owner: string }) {
   const query = useQuery({
     queryKey: ['registry-review', owner],
     refetchOnMount: 'always',
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/api/client/v1/trading/review', { signal })
-      return decodeApiResponse(response, (data) => schema.parse(data))
-    },
+    queryFn: ({ signal }) => fetchReview(signal),
   })
   return (
     <section className="review-panel">

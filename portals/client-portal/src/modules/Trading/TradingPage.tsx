@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
 import { useAuth } from '@/core/auth/useAuth'
 import {
   cardDraftPrefix,
@@ -24,10 +23,8 @@ import { TransferHistory } from './TransferHistory'
 import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
 import { createStorageKeys } from './storageKeys'
 import './trading.css'
-import { decodeApiResponse } from '@/core/api/errors'
+import { fetchSources, productGroupsQuery, searchOffers, vatOptionsQuery } from './tradingApi'
 
-const searchSchema = z.object({ results: z.array(cardSchema), coverage_warning: z.string() })
-const sourcesSchema = z.object({ sources: z.array(z.object({ id: z.number(), name: z.string(), count: z.number() })) })
 type Card = z.infer<typeof cardSchema>
 type Filters = {
   date: string
@@ -47,19 +44,6 @@ type Filters = {
 function localDate() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-async function search(filters: Filters, signal: AbortSignal) {
-  const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''))
-  const response = await apiClient.get(`/api/client/v1/trading/search?${params}`, { signal })
-  return decodeApiResponse(response, (data) => searchSchema.parse(data))
-}
-async function sources(date: string, signal: AbortSignal) {
-  const response = await apiClient.get('/api/client/v1/trading/sources', { params: { date }, signal })
-  return decodeApiResponse(response, (data) => sourcesSchema.parse(data).sources)
-}
-async function catalog(path: string, key: 'groups' | 'values', signal: AbortSignal) {
-  const response = await apiClient.get(`/api/client/v1/trading/${path}`, { signal })
-  return decodeApiResponse(response, (data) => z.object({ [key]: z.array(z.string()) }).parse(data)[key])
 }
 const cleanCardDraft = z
   .object({
@@ -203,23 +187,17 @@ export function TradingPage() {
   const [filters, setFilters] = useState(draft)
   const [validation, setValidation] = useState('')
   const [searchRevision, setSearchRevision] = useState(0)
-  const groups = useQuery({
-    queryKey: ['trading-groups'],
-    queryFn: ({ signal }) => catalog('product-groups', 'groups', signal),
-  })
-  const vatOptions = useQuery({
-    queryKey: ['trading-vat'],
-    queryFn: ({ signal }) => catalog('vat-options', 'values', signal),
-  })
+  const groups = useQuery(productGroupsQuery)
+  const vatOptions = useQuery(vatOptionsQuery)
   const sourceQuery = useQuery({
     queryKey: ['trading-sources', draft.date],
-    queryFn: ({ signal }) => sources(draft.date, signal),
+    queryFn: ({ signal }) => fetchSources(draft.date, signal),
     enabled: !!draft.date,
   })
   const results = useQuery({
     queryKey: ['trading-search', filters, searchRevision],
     refetchOnMount: 'always',
-    queryFn: ({ signal }) => search(filters, signal),
+    queryFn: ({ signal }) => searchOffers(filters, signal),
     enabled: !!filters.date,
   })
   const invalidateHandoff = () => {

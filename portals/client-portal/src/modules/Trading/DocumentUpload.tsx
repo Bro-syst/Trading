@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
 import { lifecycleStorageKey, storageOwner, uploadKey, uploadOwnerPrefix, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
+import { searchCards } from './tradingApi'
+import { postDocuments, postDocumentShare } from './tradingFilesApi'
 import { CardDetails } from './CardDetails'
 import { Documents } from './Documents'
 
@@ -122,10 +122,6 @@ async function fingerprint(base64: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
-const resultSchema = z.object({
-  version: z.string().min(1),
-  documents: z.array(z.object({ document_id: z.number().int().positive(), status: z.literal('unverified') })),
-})
 const currentSchema = cardSchema.extend({ version: z.string().min(1) })
 export function DocumentUpload({
   card,
@@ -218,11 +214,7 @@ function Upload({
     setLatest(null)
     setMessage('')
     try {
-      const response = await apiClient.get('/api/client/v1/trading/search', { params: { date: card.date } })
-      const cards = decodeApiResponse(
-        response,
-        (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-      )
+      const cards = await searchCards(card.date)
       const found = currentSchema.safeParse(cards.find((item) => item.term_id === card.term_id))
       if (
         !found.success ||
@@ -297,12 +289,11 @@ function Upload({
       setPending(record)
       inflight.add(storageKey)
       announce()
-      const response = await apiClient.post(
-        `/api/client/v1/trading/terms/${card.term_id}/documents`,
-        { date: card.date, version: record.version, files: encoded.map(({ name, data }) => ({ name, data })) },
-        { skipAuthRefresh: true },
-      )
-      const result = decodeApiResponse(response, (data) => resultSchema.parse(data))
+      const result = await postDocuments(card.term_id, {
+        date: card.date,
+        version: record.version,
+        files: encoded.map(({ name, data }) => ({ name, data })),
+      })
       const ids = result.documents.map((d) => d.document_id)
       if (
         ids.length !== files.length ||
@@ -471,12 +462,6 @@ const sharePendingSchema = z.object({
   invoiceId: z.number().int().positive().nullable(),
   confirmed: z.boolean(),
 })
-const shareResultSchema = z.object({
-  term_id: z.number().int().positive(),
-  document_id: z.number().int().positive(),
-  selected: z.boolean(),
-  url: z.string().nullable(),
-})
 function Sharing({
   card,
   storageKey,
@@ -548,12 +533,7 @@ function Sharing({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.post(
-        `/api/client/v1/trading/terms/${view.term_id}/documents/${documentId}/share`,
-        { selected },
-        { skipAuthRefresh: true },
-      )
-      const result = decodeApiResponse(response, (data) => shareResultSchema.parse(data))
+      const result = await postDocumentShare(view.term_id, documentId, { selected })
       if (result.term_id !== view.term_id || result.document_id !== documentId || result.selected !== selected)
         throw new Error('invalid response')
       sessionStorage.setItem(key, JSON.stringify({ ...snapshot, confirmed: true }))
@@ -585,11 +565,7 @@ function Sharing({
     setLatest(null)
     setMessage('')
     try {
-      const response = await apiClient.get('/api/client/v1/trading/search', { params: { date: card.date } })
-      const cards = decodeApiResponse(
-        response,
-        (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-      )
+      const cards = await searchCards(card.date)
       const found = currentSchema.safeParse(cards.find((item) => item.term_id === card.term_id))
       if (
         !found.success ||

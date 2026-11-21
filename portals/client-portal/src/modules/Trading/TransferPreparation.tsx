@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
 import {
   commonTextKey,
   confirmKey,
@@ -13,19 +11,21 @@ import {
   textOtherKey,
 } from './storageKeys'
 import { cardSchema } from './tradingSchema'
+import { searchCards } from './tradingApi'
+import {
+  fetchPreparationTasks,
+  fetchPreparedBlock,
+  postBlock,
+  postCommonPreview,
+  preparationTaskSchema,
+  type CommonPreview,
+  type PreparationTask,
+  type PreparedBlock,
+} from './tradingTransferApi'
 import { TransferConfirmation } from './TransferConfirmation'
 import { TransferHistory } from './TransferHistory'
 
-const taskSchema = z
-  .object({
-    id: z.number().int().positive(),
-    term_id: z.number().int().positive(),
-    company: z.string(),
-    status: z.string(),
-    version: z.string().min(1),
-  })
-  .passthrough()
-type Task = z.infer<typeof taskSchema>
+type Task = PreparationTask
 const intentSchema = z.object({
   payload: z.object({
     chat_id: z.number().int().positive(),
@@ -37,26 +37,7 @@ const intentSchema = z.object({
   manualId: z.boolean().optional(),
 })
 type Intent = z.infer<typeof intentSchema>
-const blockSchema = z
-  .object({
-    id: z.number().int().positive(),
-    chat_id: z.number().int().positive(),
-    date: z.string(),
-    version: z.string().min(1),
-    stale: z.boolean(),
-    text: z.string(),
-    task_ids: z.array(z.number().int().positive()),
-    items: z.array(z.object({ id: z.number().int().positive(), version: z.string() }).passthrough()),
-    documents: z.array(z.object({ id: z.number().int().positive(), name: z.string() }).passthrough()),
-    warnings: z.array(z.object({ term_id: z.number(), reason: z.string() })),
-  })
-  .passthrough()
-type Block = z.infer<typeof blockSchema>
-const previewSchema = z.object({
-  text: z.string(),
-  term_ids: z.array(z.number().int().positive()),
-  warnings: z.array(z.object({ term_id: z.number(), reason: z.string() })),
-})
+type Block = PreparedBlock
 function readOtherDrafts(key: string): Record<string, string> {
   try {
     const value = JSON.parse(sessionStorage.getItem(key) ?? '{}')
@@ -148,7 +129,7 @@ function Preparation({
       return ''
     }
   })
-  const [preview, setPreview] = useState<z.infer<typeof previewSchema> | null>(null)
+  const [preview, setPreview] = useState<CommonPreview | null>(null)
   const [text, setText] = useState('')
   const [previewPayload, setPreviewPayload] = useState<object | null>(null)
   const lock = useRef(false)
@@ -188,7 +169,7 @@ function Preparation({
     /* повреждённый снимок блокирует повтор */
   }
   const eligible = tasks
-    .map((item) => taskSchema.safeParse(item))
+    .map((item) => preparationTaskSchema.safeParse(item))
     .filter((result): result is z.SafeParseSuccess<Task> => result.success)
     .map((result) => result.data)
     .filter((item) => item.status === 'pending')
@@ -233,19 +214,7 @@ function Preparation({
     setMessage('')
     setBlock(null)
     try {
-      const response = await apiClient.post('/api/client/v1/trading/blocks', payload, { skipAuthRefresh: true })
-      const result = decodeApiResponse(response, (data) =>
-        z
-          .object({
-            id: z.number().int().positive(),
-            version: z.string().min(1),
-            text: z.string(),
-            task_ids: z.array(z.number().int().positive()),
-            stale: z.boolean(),
-            warnings: z.array(z.unknown()),
-          })
-          .parse(data),
-      )
+      const result = await postBlock(payload)
       if (
         result.task_ids.length !== payload.task_ids.length ||
         result.task_ids.some((id, index) => id !== payload.task_ids[index])
@@ -283,8 +252,7 @@ function Preparation({
     setBlock(null)
     setMessage('')
     try {
-      const response = await apiClient.get(`/api/client/v1/trading/blocks/${id}`)
-      const found = decodeApiResponse(response, (data) => blockSchema.parse(data))
+      const found = await fetchPreparedBlock(id)
       if (!alive.current || before !== context.current || !sessionStorage.getItem(key)) return
       const p = intent.payload
       if (
@@ -319,8 +287,7 @@ function Preparation({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.get(`/api/client/v1/trading/blocks/${block.id}`)
-      const latest = decodeApiResponse(response, (data) => blockSchema.parse(data))
+      const latest = await fetchPreparedBlock(block.id)
       if (!alive.current || before !== context.current || !sessionStorage.getItem(key)) return
       if (
         latest.id !== block.id ||
@@ -359,11 +326,7 @@ function Preparation({
     if (!recheck) setPreview(null)
     try {
       if (!chatId) throw new Error('missing recipient')
-      const queueResponse = await apiClient.get('/api/client/v1/trading/tasks', { params: { date, chat_id: chatId } })
-      const freshTasks = decodeApiResponse(
-        queueResponse,
-        (data) => z.object({ tasks: z.array(taskSchema) }).parse(data).tasks,
-      )
+      const freshTasks = await fetchPreparationTasks(date, chatId)
       if (before !== context.current || !alive.current) return
       if (
         selected.some(
@@ -376,11 +339,7 @@ function Preparation({
         throw new Error('queue changed')
       let payload = previewPayload
       if (!recheck) {
-        const response = await apiClient.get('/api/client/v1/trading/search', { params: { date } })
-        const cards = decodeApiResponse(
-          response,
-          (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-        )
+        const cards = await searchCards(date)
         const chosenCards = selected.map((item) => cards.find((card) => card.term_id === item.term_id))
         const schema = cardSchema.extend({
           version: z.string(),
@@ -400,8 +359,7 @@ function Preparation({
         }
       }
       if (!payload || before !== context.current || !alive.current) return
-      const response = await apiClient.post('/api/client/v1/trading/common-preview', payload)
-      const result = decodeApiResponse(response, (data) => previewSchema.parse(data))
+      const result = await postCommonPreview(payload)
       if (before !== context.current || !alive.current) return
       const expected = (payload as { term_ids: number[] }).term_ids
       if (result.term_ids.length !== expected.length || result.term_ids.some((id, i) => id !== expected[i]))
@@ -752,7 +710,7 @@ export function SourcePreview({
   >([])
   const [draft, setDraft] = useState(() => sessionStorage.getItem(textKey) ?? '')
   const [otherDraft, setOtherDraft] = useState(() => readOtherDrafts(textOtherKey(textKey)))
-  const [preview, setPreview] = useState<z.infer<typeof previewSchema> | null>(null)
+  const [preview, setPreview] = useState<CommonPreview | null>(null)
   const [payload, setPayload] = useState<object | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -878,11 +836,7 @@ export function SourcePreview({
     try {
       let nextPayload = payload
       if (!copy) {
-        const response = await apiClient.get('/api/client/v1/trading/search', { params: { date } })
-        const current = decodeApiResponse(
-          response,
-          (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-        )
+        const current = await searchCards(date)
         if (before !== context.current || !alive.current) return
         const records = selected.map((item) => current.find((card) => card.term_id === item.term_id))
         const schema = cardSchema.extend({
@@ -912,8 +866,7 @@ export function SourcePreview({
         }
       }
       if (!nextPayload) return
-      const response = await apiClient.post('/api/client/v1/trading/common-preview', nextPayload)
-      const result = decodeApiResponse(response, (data) => previewSchema.parse(data))
+      const result = await postCommonPreview(nextPayload)
       if (before !== context.current || !alive.current) return
       const ids = (nextPayload as { term_ids: number[] }).term_ids
       if (ids.length !== result.term_ids.length || ids.some((id, index) => id !== result.term_ids[index]))

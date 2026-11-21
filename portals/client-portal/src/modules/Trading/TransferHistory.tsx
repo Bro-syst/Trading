@@ -1,28 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
 import { confirmKey, correctionDraftKey, correctionKey, repeatBlockKey } from './storageKeys'
 import { TransferConfirmation } from './TransferConfirmation'
-const correctionSchema = z.object({
-  id: z.number().int().positive(),
-  send_id: z.number().int().positive(),
-  reason: z.string(),
-  cancels: z.union([z.boolean(), z.number()]),
-  recorded_at: z.string(),
-})
-const sendSchema = z.object({
-  id: z.number().int().positive(),
-  block_id: z.number().int().positive(),
-  term_id: z.number().int().positive().nullable(),
-  document_id: z.number().int().positive().nullable(),
-  actual_text: z.string().nullable(),
-  actual_time: z.string().nullable(),
-  recorded_at: z.string(),
-  corrections: z.array(correctionSchema),
-})
-const historySchema = z.object({ sends: z.array(sendSchema) })
-type Send = z.infer<typeof sendSchema>
+import { fetchHistory, fetchRepeatBlock, postCorrection, type Send } from './tradingTransferApi'
 const pendingSchema = z.object({
   sendId: z.number().int().positive(),
   reason: z.string().min(1),
@@ -109,8 +89,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
     setMessage('')
     setOpen(true)
     try {
-      const response = await apiClient.get('/api/client/v1/trading/history')
-      const result = decodeApiResponse(response, (data) => historySchema.parse(data))
+      const result = await fetchHistory()
       if (!alive.current || (autoOpen && (epoch !== historyContext.current.epoch || !historyContext.current.active)))
         return
       setSends(result.sends)
@@ -146,10 +125,7 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
     setMessage('')
     setRepeatBlock(null)
     try {
-      const response = await apiClient.get(`/api/client/v1/trading/blocks/${id}`)
-      const result = decodeApiResponse(response, (data) =>
-        z.object({ id: z.number().int().positive() }).passthrough().parse(data),
-      )
+      const result = await fetchRepeatBlock(id)
       if (result.id !== id) throw new Error('different block')
       sessionStorage.setItem(repeatBlockKey(owner), String(id))
       if (alive.current) {
@@ -186,14 +162,11 @@ function History({ owner, autoOpen, active }: { owner: string; autoOpen: boolean
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.post(
-        '/api/client/v1/trading/correction',
-        { send_id: snapshot.sendId, reason: snapshot.reason, cancels: snapshot.cancels },
-        { skipAuthRefresh: true },
-      )
-      const result = decodeApiResponse(response, (data) =>
-        z.object({ correction_id: z.number().int().positive() }).parse(data),
-      )
+      const result = await postCorrection({
+        send_id: snapshot.sendId,
+        reason: snapshot.reason,
+        cancels: snapshot.cancels,
+      })
       sessionStorage.setItem(key, JSON.stringify({ ...snapshot, correctionId: result.correction_id }))
       announce()
       if (alive.current) setMessage('Исправление записано; обновите и сверьте историю.')

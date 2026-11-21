@@ -1,30 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse, type ApiError } from '@/core/api/errors'
+import type { ApiError } from '@/core/api/errors'
 import { publicTextKey, storageOwner } from './storageKeys'
 import { cardSchema } from './tradingSchema'
+import { postPublicText, publicTextCardSchema, searchCards } from './tradingApi'
 import { CardDetails } from './CardDetails'
 import { unknownLabels } from './unknownLabels'
 
 type Card = z.infer<typeof cardSchema>
-const publicSchema = z
-  .object({
-    revision: z.number().int().positive().nullable(),
-    text: z.string(),
-    preview: z.string(),
-    stale: z.boolean(),
-    warnings: z.array(z.string()),
-  })
-  .passthrough()
-const editableSchema = cardSchema.extend({ version: z.string().min(1), public_text: publicSchema })
-const resultSchema = publicSchema.extend({
-  term_id: z.number().int().positive(),
-  version: z.string().min(1),
-  revision: z.number().int().positive(),
-})
-type EditableCard = z.infer<typeof editableSchema>
+type EditableCard = z.infer<typeof publicTextCardSchema>
 type Draft = { text: string; version: string; revision: number | null; blocked: boolean; damaged?: boolean }
 const draftSchema = z.object({
   text: z.string(),
@@ -45,7 +30,7 @@ function readDraft(key: string, card: EditableCard): Draft {
 const textInflight = new Set<string>()
 export function PublicTextEditor({ card, onSaved }: { card: Card; onSaved: (card: Card) => void }) {
   const { user } = useAuth()
-  const parsed = editableSchema.safeParse(card)
+  const parsed = publicTextCardSchema.safeParse(card)
   if (!user || !parsed.success) return null
   const key = publicTextKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id)
   return <Editor key={key} card={parsed.data} storageKey={key} onSaved={onSaved} />
@@ -116,12 +101,8 @@ function Editor({
     setLatest(null)
     setMessage('')
     try {
-      const response = await apiClient.get('/api/client/v1/trading/search', { params: { date: card.date } })
-      const items = decodeApiResponse(
-        response,
-        (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-      )
-      const fresh = editableSchema.safeParse(items.find((item) => item.term_id === card.term_id))
+      const items = await searchCards(card.date)
+      const fresh = publicTextCardSchema.safeParse(items.find((item) => item.term_id === card.term_id))
       if (!fresh.success || fresh.data.date !== card.date || fresh.data.offer_type !== card.offer_type) {
         setMessage('Предложение недоступно. Черновик сохранён; повторное сохранение заблокировано.')
         return
@@ -152,12 +133,12 @@ function Editor({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.post(
-        `/api/client/v1/trading/terms/${card.term_id}/public-text`,
-        { date: card.date, version: draft.version, revision: draft.revision, text: draft.text },
-        { skipAuthRefresh: true },
-      )
-      const result = decodeApiResponse(response, (data) => resultSchema.parse(data))
+      const result = await postPublicText(card.term_id, {
+        date: card.date,
+        version: draft.version,
+        revision: draft.revision,
+        text: draft.text,
+      })
       if (
         result.term_id !== card.term_id ||
         result.version !== draft.version ||

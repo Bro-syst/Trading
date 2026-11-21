@@ -1,22 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
 import { useAuth } from '@/core/auth/useAuth'
-import { decodeApiResponse } from '@/core/api/errors'
 import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
+import { fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from './tradingApi'
 import { hasDocumentWork } from './DocumentUpload'
 type Card = z.infer<typeof cardSchema>
-const withdrawnSchema = z.object({
-  term_id: z.number().int().positive(),
-  company: z.string(),
-  inn: z.string().nullable(),
-  source_chat: z.string(),
-  date: z.string(),
-  version: z.string().min(1),
-  reopenable: z.boolean(),
-})
-type Withdrawn = z.infer<typeof withdrawnSchema>
 const intentSchema = z.object({
   termId: z.number().int().positive(),
   company: z.string(),
@@ -115,10 +104,6 @@ function LifecycleForm({
     /* повреждённое намерение остаётся заблокированным */
   }
   const announce = () => window.dispatchEvent(new CustomEvent(eventName, { detail: key }))
-  const loadWithdrawn = async (day: string) => {
-    const response = await apiClient.get('/api/client/v1/trading/withdrawn', { params: { date: day } })
-    return decodeApiResponse(response, (data) => z.object({ items: z.array(withdrawnSchema) }).parse(data).items)
-  }
   const showWithdrawn = async () => {
     if (lock.current) return
     lock.current = true
@@ -128,7 +113,7 @@ function LifecycleForm({
     setOpen(true)
     setItems(null)
     try {
-      const result = await loadWithdrawn(date)
+      const result = await fetchWithdrawn(date)
       if (generation === request.current) setItems(result.filter((item) => item.date === date))
     } catch {
       if (generation === request.current) setMessage('Не удалось загрузить снятые предложения.')
@@ -144,14 +129,7 @@ function LifecycleForm({
     setComparison('')
     setMessage('')
     try {
-      const [response, withdrawn] = await Promise.all([
-        apiClient.get('/api/client/v1/trading/search', { params: { date: intent.date } }),
-        loadWithdrawn(intent.date),
-      ])
-      const active = decodeApiResponse(
-        response,
-        (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-      )
+      const [active, withdrawn] = await Promise.all([searchCards(intent.date), fetchWithdrawn(intent.date)])
       const a = active.find((item) => item.term_id === intent!.termId)
       const w = withdrawn.find((item) => item.term_id === intent!.termId)
       if (!!a === !!w) {
@@ -231,12 +209,7 @@ function LifecycleForm({
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.post(`/api/client/v1/trading/terms/${snapshot.termId}/lifecycle`, payload, {
-        skipAuthRefresh: true,
-      })
-      const result = decodeApiResponse(response, (data) =>
-        z.object({ term_id: z.number().int().positive(), active: z.boolean() }).parse(data),
-      )
+      const result = await postLifecycle(snapshot.termId, payload)
       if (result.term_id !== snapshot.termId || result.active !== (action === 'reopen'))
         throw new Error('invalid result')
       sessionStorage.setItem(key, JSON.stringify({ ...snapshot, confirmed: true }))

@@ -1,31 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
+import { fetchSourceMessage } from './tradingApi'
 
-const messageSchema = z.object({
-  id: z.number().int().positive(),
-  text: z.string(),
-  date: z.string(),
-  time: z.string().nullable(),
-  author: z.string().nullable(),
-  chat: z.string(),
-  platform: z.string().nullable(),
-})
 function MessageBody({ id }: { id: number }) {
   const message = useQuery({
     queryKey: ['trading-message', id],
     staleTime: 0,
     refetchOnMount: 'always',
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get(`/api/client/v1/trading/messages/${id}`, { signal })
-      return decodeApiResponse(response, (data) => {
-        const result = messageSchema.parse(data)
-        if (result.id !== id) throw new Error('Неверный источник')
-        return result
-      })
-    },
+    queryFn: ({ signal }) => fetchSourceMessage(id, signal),
   })
   if (message.isFetching) return <p role="status">Загружаем исходное сообщение…</p>
   if (message.isError)

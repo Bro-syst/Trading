@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiClient } from '@/core/api/apiClient'
+import { downloadDocument } from './tradingFilesApi'
 
 type Document = {
   id: number
@@ -79,13 +79,10 @@ function FileRow({ file }: { file: Document }) {
     setBusy(true)
     setError(false)
     try {
-      const response = await apiClient.get(`/api/client/v1/trading/documents/${file.id}`, {
-        responseType: 'blob',
-        signal: request.signal,
-      })
+      const blob = await downloadDocument(file.id, request.signal)
       if (request.signal.aborted) return
-      if (!(response.data instanceof Blob)) throw new Error('Неверный ответ')
-      const url = URL.createObjectURL(response.data)
+      if (!(blob instanceof Blob)) throw new Error('Неверный ответ')
+      const url = URL.createObjectURL(blob)
       try {
         const link = document.createElement('a')
         link.href = url

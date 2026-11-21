@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
 import { useAuth } from '@/core/auth/useAuth'
 import { uploadKey } from './storageKeys'
 import { unknownLabels } from './unknownLabels'
+import { searchCards } from './tradingApi'
+import { fetchChats, fetchQueue, type QueueTask } from './tradingTransferApi'
 import { cardSchema } from './tradingSchema'
 import { OfferCard } from './OfferCard'
 import { hasAnyDocumentWork, hasDocumentWork } from './DocumentUpload'
@@ -13,40 +13,6 @@ import { TransferPreparation } from './TransferPreparation'
 import { ChatManagement } from './ChatManagement'
 
 type SourceSelection = { date: string; cards: z.infer<typeof cardSchema>[] }
-const counts = z.object({
-  pending: z.number().int().nonnegative(),
-  review: z.number().int().nonnegative(),
-  sent: z.number().int().nonnegative(),
-  excluded: z.number().int().nonnegative(),
-  withdrawn: z.number().int().nonnegative(),
-})
-const chat = z.object({
-  id: z.number().int().positive(),
-  name: z.string(),
-  recipient: z.boolean(),
-  hidden: z.boolean(),
-  platform: z.string().nullable(),
-  counts,
-})
-const overview = z.object({
-  chats: z.array(chat),
-  past_dates: z.array(z.object({ date: z.string(), count: z.number().int().nonnegative() })),
-})
-const task = z
-  .object({
-    id: z.number().int().positive(),
-    term_id: z.number().int().positive(),
-    company: z.string(),
-    inn: z.string().nullable(),
-    date: z.string(),
-    source_chat: z.string(),
-    status: z.string(),
-    reasons: z.array(z.string()),
-    terms: z.record(z.unknown()),
-    offer_type: z.string(),
-  })
-  .passthrough()
-const queue = z.object({ tasks: z.array(task), coverage: z.string() })
 const statusLabels: Record<string, string> = {
   pending: 'Доступные',
   review: 'На проверке',
@@ -104,17 +70,7 @@ function QueueCardData({
   const query = useQuery({
     queryKey: ['recipient-card', owner, date, termId],
     refetchOnMount: 'always',
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/api/client/v1/trading/search', { params: { date }, signal })
-      return decodeApiResponse(
-        response,
-        (data) =>
-          z
-            .object({ results: z.array(cardSchema) })
-            .parse(data)
-            .results.find((card) => card.term_id === termId) ?? null,
-      )
-    },
+    queryFn: async ({ signal }) => (await searchCards(date, signal)).find((card) => card.term_id === termId) ?? null,
   })
   const fileBusy = hasDocumentWork(uploadKey(owner, date, termId))
   const previous = useRef<z.infer<typeof cardSchema> | null>(null)
@@ -188,7 +144,7 @@ function QueueItem({
   onQueueChanged,
 }: {
   owner: string
-  item: z.infer<typeof task>
+  item: QueueTask
   children: React.ReactNode
   onWithdraw?: (card: z.infer<typeof cardSchema>) => void
   lifecyclePending?: boolean
@@ -279,22 +235,13 @@ function Queue({
     queryKey: ['recipient-chats', owner, date],
     enabled: !!date,
     refetchOnMount: 'always',
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/api/client/v1/trading/chats', { params: { date }, signal })
-      return decodeApiResponse(response, (data) => overview.parse(data))
-    },
+    queryFn: ({ signal }) => fetchChats(date, signal),
   })
   const tasks = useQuery({
     queryKey: ['recipient-tasks', owner, date, selected],
     enabled: selected !== null && !!date,
     refetchOnMount: 'always',
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/api/client/v1/trading/tasks', {
-        params: { date, chat_id: selected },
-        signal,
-      })
-      return decodeApiResponse(response, (data) => queue.parse(data))
-    },
+    queryFn: ({ signal }) => fetchQueue(date, selected, signal),
   })
   const refetchTasks = tasks.refetch
   const refresh = () => {
@@ -351,19 +298,13 @@ function Queue({
     setHandoff(null)
     setReport([])
     try {
-      const chatResult = await apiClient.get('/api/client/v1/trading/chats', { params: { date } })
-      const freshChats = decodeApiResponse(chatResult, (data) => overview.parse(data))
+      const freshChats = await fetchChats(date)
       if (!handoffAlive.current || before !== handoffContext.current || hasAnyDocumentWork(owner)) return
       if (!freshChats.chats.some((entry) => entry.id === selected && entry.recipient && !entry.hidden))
         throw new Error('recipient unavailable')
-      const cardResult = await apiClient.get('/api/client/v1/trading/search', { params: { date } })
-      const freshCards = decodeApiResponse(
-        cardResult,
-        (data) => z.object({ results: z.array(cardSchema) }).parse(data).results,
-      )
+      const freshCards = await searchCards(date)
       if (!handoffAlive.current || before !== handoffContext.current || hasAnyDocumentWork(owner)) return
-      const taskResult = await apiClient.get('/api/client/v1/trading/tasks', { params: { date, chat_id: selected } })
-      const freshTasks = decodeApiResponse(taskResult, (data) => queue.parse(data).tasks)
+      const freshTasks = (await fetchQueue(date, selected)).tasks
       if (!handoffAlive.current || before !== handoffContext.current || hasAnyDocumentWork(owner)) return
       const accepted: Array<{ id: number; version: string }> = []
       const messages: string[] = []

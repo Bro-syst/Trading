@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
-import { apiClient } from '@/core/api/apiClient'
-import { decodeApiResponse } from '@/core/api/errors'
 import { chatManagementKey } from './storageKeys'
+import { fetchChatDirectory, postChatOperation, type ChatDirectoryEntry } from './tradingTransferApi'
 
-const chatSchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string(),
-  recipient: z.boolean(),
-  hidden: z.boolean(),
-  platform: z.string().nullable(),
-})
-const directorySchema = z.object({ chats: z.array(chatSchema) })
-type Chat = z.infer<typeof chatSchema>
+type Chat = ChatDirectoryEntry
 const operationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), name: z.string().min(1), platform: z.enum(['telegram', 'whatsapp']) }),
   z.object({
@@ -82,8 +73,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     setBusy(true)
     setMessage('')
     try {
-      const response = await apiClient.get('/api/client/v1/trading/chat-directory')
-      const chats = decodeApiResponse(response, (data) => directorySchema.parse(data).chats)
+      const chats = await fetchChatDirectory()
       if (!alive.current) return
       setDirectory(chats)
       setCompared(!!raw)
@@ -120,16 +110,8 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
     inFlight.add(key)
     setBusy(true)
     const { kind, ...body } = operation
-    const path =
-      kind === 'create'
-        ? 'chat'
-        : kind === 'recipient'
-          ? 'recipient'
-          : kind === 'platform'
-            ? 'chat-platform'
-            : 'chat-visibility'
     try {
-      await apiClient.post(`/api/client/v1/trading/${path}`, body, { skipAuthRefresh: true })
+      await postChatOperation(kind, body)
       if (alive.current) setMessage('Запрос завершён. Сверьте каталог перед следующим изменением.')
     } catch {
       if (alive.current) setMessage('Результат не подтверждён. Не повторяйте запрос до сверки каталога.')
