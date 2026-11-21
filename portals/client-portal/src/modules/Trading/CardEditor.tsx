@@ -7,6 +7,7 @@ import { cardSchema } from './tradingSchema'
 import { CardDetails } from './CardDetails'
 import { unknownLabels } from './unknownLabels'
 import { bankKeyLabels, bankKeyStatus } from './bankKey'
+import { announcePersisted, subscribePersisted, usePersistedChanges } from './persistedState'
 import { cardDraftKey, storageOwner } from './storageKeys'
 import { editableCardSchema, postCard, productGroupsQuery, searchCards, vatOptionsQuery } from './tradingApi'
 
@@ -177,18 +178,17 @@ function Editor({
   const lock = useRef(false)
   const [message, setMessage] = useState('')
   const [external, setExternal] = useState(false)
-  const [, updateFlight] = useState(0)
   const observed = useRef(sessionStorage.getItem(storageKey))
-  const announce = () => window.dispatchEvent(new CustomEvent('trading-card-draft-changed', { detail: storageKey }))
-  useEffect(() => {
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail !== storageKey) return
-      if (sessionStorage.getItem(storageKey) !== observed.current) setExternal(true)
-      updateFlight((value) => value + 1)
-    }
-    window.addEventListener('trading-card-draft-changed', listener)
-    return () => window.removeEventListener('trading-card-draft-changed', listener)
-  }, [storageKey])
+  // The draft and the in-flight set change together: render again on every announcement of the key.
+  usePersistedChanges(storageKey)
+  const announce = () => announcePersisted(storageKey)
+  useEffect(
+    () =>
+      subscribePersisted((key) => {
+        if (key === storageKey && sessionStorage.getItem(storageKey) !== observed.current) setExternal(true)
+      }),
+    [storageKey],
+  )
   const persist = (next: Saved) => {
     if (
       external ||
@@ -493,7 +493,7 @@ function Editor({
     setSaved({ fields: {}, base: revision(view), blocked: false })
     setLatest(null)
     setMessage('Несохранённые изменения отменены.')
-    window.dispatchEvent(new CustomEvent('trading-card-draft-changed', { detail: storageKey }))
+    announce()
   }
 
   return (

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
+import { usePersistedValue } from './persistedState'
 import { cardDraftKey, storageOwner } from './storageKeys'
 import { bankKeyLabels, bankKeyStatus } from './bankKey'
 import { cardSchema } from './tradingSchema'
@@ -130,17 +130,9 @@ export function OfferCard({
 }) {
   const { user } = useAuth()
   const key = user ? cardDraftKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id) : ''
-  const [, updateDraft] = useState(0)
-  useEffect(() => {
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === key) updateDraft((value) => value + 1)
-    }
-    window.addEventListener('trading-card-draft-changed', listener)
-    return () => window.removeEventListener('trading-card-draft-changed', listener)
-  }, [key])
+  const raw = usePersistedValue(key || null)
   let bankDraft: Record<string, unknown> = {}
   try {
-    const raw = key ? sessionStorage.getItem(key) : null
     const value = raw ? JSON.parse(raw)?.fields : null
     if (value && typeof value === 'object') bankDraft = value
   } catch {

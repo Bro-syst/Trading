@@ -258,13 +258,30 @@ test('text save continues to block reconciliation after unmount until the reques
   expect(sessionStorage.getItem(textKey)).toBe(snapshot)
   expect(api.post).toHaveBeenCalledTimes(1)
 })
-test('unrelated text-draft events do not block a different editor', async () => {
-  render(<PublicTextEditor card={card} onSaved={vi.fn()} />)
-  await userEvent.click(screen.getByText('Редактировать текст для клиента'))
-  window.dispatchEvent(new CustomEvent('trading-public-text-draft-changed', { detail: 'another-owner' }))
-  expect(screen.getByLabelText('Текст для клиента')).toBeEnabled()
-  fireEvent.change(screen.getByLabelText('Текст для клиента'), { target: { value: 'Независимый ввод' } })
+test('a draft saved for another card does not block a different text editor', async () => {
+  const other = { ...card, term_id: 2 }
+  render(
+    <>
+      <div data-testid="first">
+        <PublicTextEditor card={card} onSaved={vi.fn()} />
+      </div>
+      <div data-testid="second">
+        <PublicTextEditor card={other} onSaved={vi.fn()} />
+      </div>
+    </>,
+  )
+  const first = within(screen.getByTestId('first'))
+  const second = within(screen.getByTestId('second'))
+  await userEvent.click(first.getByText('Редактировать текст для клиента'))
+  await userEvent.click(second.getByText('Редактировать текст для клиента'))
+  fireEvent.change(second.getByLabelText('Текст для клиента'), { target: { value: 'Ввод другой карточки' } })
+  expect(first.getByLabelText('Текст для клиента')).toBeEnabled()
+  fireEvent.change(first.getByLabelText('Текст для клиента'), { target: { value: 'Независимый ввод' } })
   expect(JSON.parse(sessionStorage.getItem(textKey)!).text).toBe('Независимый ввод')
+  expect(JSON.parse(sessionStorage.getItem('trading-public-text-v1:a:u:2026-11-20:2')!).text).toBe(
+    'Ввод другой карточки',
+  )
+  expect(first.getByLabelText('Текст для клиента')).toBeEnabled()
 })
 
 test('client text editor requires a signed-in owner', () => {

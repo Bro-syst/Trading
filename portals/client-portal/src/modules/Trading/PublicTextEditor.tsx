@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import type { ApiError } from '@/core/api/errors'
+import { announcePersisted, subscribePersisted, usePersistedChanges } from './persistedState'
 import { publicTextKey, storageOwner } from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { postPublicText, publicTextCardSchema, searchCards } from './tradingApi'
@@ -50,23 +51,20 @@ function Editor({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [external, setExternal] = useState(false)
-  const [, updateFlight] = useState(0)
   const lock = useRef(false)
   const alive = useRef(true)
   const observed = useRef(sessionStorage.getItem(storageKey))
-  const announce = () =>
-    window.dispatchEvent(new CustomEvent('trading-public-text-draft-changed', { detail: storageKey }))
+  // The draft and the in-flight set change together: render again on every announcement of the key.
+  usePersistedChanges(storageKey)
+  const announce = () => announcePersisted(storageKey)
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail !== storageKey) return
-      if (sessionStorage.getItem(storageKey) !== observed.current) setExternal(true)
-      updateFlight((value) => value + 1)
-    }
-    window.addEventListener('trading-public-text-draft-changed', listener)
+    const unsubscribe = subscribePersisted((key) => {
+      if (key === storageKey && sessionStorage.getItem(storageKey) !== observed.current) setExternal(true)
+    })
     return () => {
       alive.current = false
-      window.removeEventListener('trading-public-text-draft-changed', listener)
+      unsubscribe()
     }
   }, [storageKey])
   const persist = (value: Draft) => {
