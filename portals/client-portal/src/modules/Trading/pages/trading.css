@@ -1122,7 +1122,7 @@
 /* Подготовленный блок и фиксация передачи: окно поверх страницы, как «Текст для передачи» */
 .queue-panel section.block-attempt {
   position: fixed;
-  z-index: 21;
+  z-index: 40;
   top: 2.5rem;
   left: 50%;
   transform: translateX(-50%);
@@ -1211,7 +1211,7 @@
 }
 .history-panel form.history-correction {
   position: fixed;
-  z-index: 21;
+  z-index: 40;
   top: 3rem;
   left: 50%;
   transform: translateX(-50%);
@@ -1246,7 +1246,7 @@
 .trading-source-actions section.withdrawn-dialog,
 .trading-source-actions form.lifecycle-form {
   position: fixed;
-  z-index: 21;
+  z-index: 40;
   top: 3rem;
   left: 50%;
   transform: translateX(-50%);

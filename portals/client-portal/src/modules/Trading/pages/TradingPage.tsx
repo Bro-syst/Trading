@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
@@ -185,7 +185,7 @@ export function TradingPage() {
   // Requests the list again after a write, also for unchanged filters. The entries are reset, not just invalidated:
   // the old list and a previous error are dropped, so the page shows loading until the new answer arrives (as it did
   // when every request had its own revision) and an equal answer still counts as "received later" (see deferredResults).
-  const refreshSearch = () => void client.resetQueries({ queryKey: ['trading-search'] })
+  const refreshSearch = useCallback(() => void client.resetQueries({ queryKey: ['trading-search'] }), [client])
   // Applying filters: only the entry of the applied filters is reset, so the previous filters are not requested once
   // more and a list cached for these filters is not shown before the answer.
   const applySearch = (applied: Filters) => void client.resetQueries({ queryKey: ['trading-search', applied] })
@@ -202,9 +202,10 @@ export function TradingPage() {
     queryFn: ({ signal }) => searchOffers(filters, signal),
     enabled: !!filters.date,
   })
-  const invalidateHandoff = () => {
-    const owner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
-    if (hasAnyDocumentWork(owner)) {
+  // The offer cards get this and the handlers below through memoized props: they must not change on a keystroke.
+  const handoffOwner = user ? `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}` : ''
+  const invalidateHandoff = useCallback(() => {
+    if (hasAnyDocumentWork(handoffOwner)) {
       setQueueMessage('Завершите работу с выбранными файлами перед изменением выбора.')
       return false
     }
@@ -212,7 +213,18 @@ export function TradingPage() {
     setSourceSelection(null)
     setQueueMessage('Выбор для получателя сброшен; проверьте предложения заново.')
     return true
-  }
+  }, [handoffOwner, sourceSelection])
+  const withdrawCard = useCallback(
+    (item: Card) => setLifecycleCard({ owner: currentOwner, card: item }),
+    [currentOwner],
+  )
+  const cardSaved = useCallback(
+    (item: Card) => {
+      setSavedEdit({ owner: currentOwner, card: item })
+      refreshSearch()
+    },
+    [currentOwner, refreshSearch],
+  )
   const [searchHeld, setSearchHeld] = useState(false)
   const searchScope = JSON.stringify([currentOwner, filters])
   const previousResults = useRef<{ scope: string; data: typeof results.data }>({ scope: '', data: undefined })
@@ -813,18 +825,13 @@ export function TradingPage() {
                                   key={card.term_id}
                                   card={card}
                                   cardStale={results.isError || searchHeld || deferredResults}
-                                  selection={{
-                                    checked: selection.checked(card.term_id),
-                                    disabled: selection.disabled(card.term_id),
-                                    onChange: (checked) => selection.toggle(card.term_id, checked),
-                                  }}
+                                  selected={selection.checked(card.term_id)}
+                                  selectionDisabled={selection.disabled(card.term_id)}
+                                  onSelect={selection.toggle}
                                   lifecyclePending={lifecyclePending}
-                                  onWithdraw={(card) => setLifecycleCard({ owner: currentOwner, card })}
-                                  onUpdated={() => refreshSearch()}
-                                  onSaved={(item) => {
-                                    setSavedEdit({ owner: currentOwner, card: item })
-                                    refreshSearch()
-                                  }}
+                                  onWithdraw={withdrawCard}
+                                  onUpdated={refreshSearch}
+                                  onSaved={cardSaved}
                                 />
                               ))}
                             </ul>

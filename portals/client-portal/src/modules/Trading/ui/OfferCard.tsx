@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { usePersistedValue } from '../model/persistedState'
@@ -111,14 +112,17 @@ function summaryText(
     commentMismatch: !!comment && start >= 0 && !duplicate,
   }
 }
-export function OfferCard({
+// Memoized: the page re-renders on every keystroke of the filters, and the props below are kept stable by the callers.
+export const OfferCard = memo(function OfferCard({
   card,
   onUpdated,
   onSaved,
   onWithdraw,
   lifecyclePending,
   cardStale,
-  selection,
+  selected,
+  selectionDisabled,
+  onSelect,
 }: {
   card: Card
   onUpdated: () => void
@@ -126,7 +130,10 @@ export function OfferCard({
   onWithdraw?: (item: Card) => void
   lifecyclePending?: boolean
   cardStale?: boolean
-  selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }
+  // The checkbox of the common-text selection is shown only when onSelect is given.
+  selected?: boolean
+  selectionDisabled?: boolean
+  onSelect?: (termId: number, checked: boolean) => void
 }) {
   const { user } = useAuth()
   const key = user ? cardDraftKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id) : ''
@@ -218,14 +225,14 @@ export function OfferCard({
   )
   return (
     <li className="card offer-card">
-      {selection && (
+      {onSelect && (
         <label className="offer-selection">
           <input
             type="checkbox"
             aria-label={`Выбрать предложение ${card.company}, вариант ${card.term_id}`}
-            checked={selection.checked}
-            disabled={selection.disabled}
-            onChange={(event) => selection.onChange(event.target.checked)}
+            checked={!!selected}
+            disabled={selectionDisabled}
+            onChange={(event) => onSelect(card.term_id, event.target.checked)}
           />{' '}
           Выбрать
         </label>
@@ -337,4 +344,4 @@ export function OfferCard({
       </details>
     </li>
   )
-}
+})
