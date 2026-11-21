@@ -19,6 +19,7 @@
   --primary: #2b66d8;
   --primary-hover: #315fbd;
   --link: #315fbd;
+  --focus-ring: #2b66d8;
   --danger: #c42f3e;
   --danger-text: #bc303e;
   --selection: #d4e2ff;
@@ -50,6 +51,7 @@
   --primary: #2b66d8;
   --primary-hover: #366ace;
   --link: #86abfb;
+  --focus-ring: #86abfb;
   --danger: #c4424f;
   --danger-text: #eb938d;
   --selection: #2e436e;
@@ -145,7 +147,7 @@ select {
   color: inherit;
 }
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .brand {
@@ -286,7 +288,7 @@ select {
   color: var(--link);
 }
 .app-nav-item:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .app-main {
@@ -382,7 +384,7 @@ select {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 40;
   display: grid;
   place-items: center;
   padding: 1rem;

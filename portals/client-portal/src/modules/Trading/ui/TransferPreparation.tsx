@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { removePersisted, setPersisted, usePersistedValue } from '../model/persistedState'
 import {
@@ -723,18 +723,22 @@ export function SourcePreview({
       if (!lock.current) setDialogOpen(false)
     },
   })
-  const valid = cards
-    .map((card) =>
-      cardSchema
-        .extend({
-          version: z.string().min(1),
-          public_text: z.object({ revision: z.number().int().nullable(), stale: z.boolean() }),
-          client_comment: z.object({ revision: z.number().int().nullable() }),
-        })
-        .safeParse(card),
-    )
-    .filter((x) => x.success)
-    .map((x) => x.data)
+  const valid = useMemo(
+    () =>
+      cards
+        .map((card) =>
+          cardSchema
+            .extend({
+              version: z.string().min(1),
+              public_text: z.object({ revision: z.number().int().nullable(), stale: z.boolean() }),
+              client_comment: z.object({ revision: z.number().int().nullable() }),
+            })
+            .safeParse(card),
+        )
+        .filter((x) => x.success)
+        .map((x) => x.data),
+    [cards],
+  )
   const selected = chosen
     .map((x) =>
       valid.find(
@@ -746,24 +750,28 @@ export function SourcePreview({
       ),
     )
     .filter((x): x is NonNullable<typeof x> => !!x)
-  const toggle = (id: number, checked: boolean) => {
-    const card = valid.find((item) => item.term_id === id)
-    if (busy || (checked && !card) || (onSelectionChange && !onSelectionChange())) return
-    setChosen((previous) =>
-      checked && card
-        ? [
-            ...previous.filter((item) => item.id !== id),
-            {
-              id,
-              version: card.version,
-              publicRevision: card.public_text.revision,
-              commentRevision: card.client_comment.revision,
-            },
-          ]
-        : previous.filter((item) => item.id !== id),
-    )
-    setPreview(null)
-  }
+  // Stable between renders that change none of its inputs, so the memoized offer cards are not rendered again.
+  const toggle = useCallback(
+    (id: number, checked: boolean) => {
+      const card = valid.find((item) => item.term_id === id)
+      if (busy || (checked && !card) || (onSelectionChange && !onSelectionChange())) return
+      setChosen((previous) =>
+        checked && card
+          ? [
+              ...previous.filter((item) => item.id !== id),
+              {
+                id,
+                version: card.version,
+                publicRevision: card.public_text.revision,
+                commentRevision: card.client_comment.revision,
+              },
+            ]
+          : previous.filter((item) => item.id !== id),
+      )
+      setPreview(null)
+    },
+    [valid, busy, onSelectionChange],
+  )
   const run = async (copy: boolean) => {
     if (lock.current || !selected.length || selected.length !== chosen.length) return
     const before = context.current

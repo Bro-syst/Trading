@@ -28,17 +28,18 @@ existing tests green.
 | UI copy is Russian-only and bypasses the typed `en`/`ru` catalog | all Trading files | Locale switch does not affect the main workspace. | **Left on purpose.** The TZ requires a Russian interface for Trading. |
 | Flat folder: 16 components, 41 test files, helpers and CSS in one directory | `modules/Trading/` | Does not follow `api/ model/ ui/ pages/` from [package-structure.md](package-structure.md). | **Closed.** Layout `api/ model/ ui/ pages/` plus `index.ts`; see [package-structure.md](package-structure.md). |
 
-Found during the refactor and **left unchanged** (behaviour is preserved; the
-decision belongs to the product owner, see the dated section in
-`ЧЕК-ЛИСТ-ФУНКЦИЙ-РЕФАКТОРИНГА.md`):
+Found during the refactor and left for the product owner; decided on 21.11.2026
+([tz-trading-refactor.md](tz-trading-refactor.md) §14–§15):
 
 - the `owner` part of the keys comes in three forms: `TradingPage` passes
   `trading-create-draft-v2:OWNER` to the history window and the sources panel (`SourcePreview`), while the queue uses the plain `OWNER`. A repeat confirmation started from
-  the history is not visible in the queue (the keys differ);
+  the history is not visible in the queue (the keys differ). **Kept on purpose**: a repeat is its own snapshot;
+  the hand-written owner formulas now use `storageOwner()`;
 - by code reading, `DocumentUpload.upload()` returns silently while a lifecycle operation is
-  unfinished, but the "upload files" button is not disabled for that case;
-- Trading drafts are not cleared on logout (open question 1 of the TZ);
-- irreversible actions are confirmed with checkboxes, not `shared/ConfirmDialog` (open question 2).
+  unfinished, but the "upload files" button is not disabled for that case. **Fixed**: disabled with a status;
+- Trading drafts are not cleared on logout. **Fixed**: drafts are removed on explicit sign-out, markers of sent
+  requests are kept;
+- irreversible actions are confirmed with checkboxes, not `shared/ConfirmDialog`. **Accepted exception**.
 
 What is **not** a problem and should be kept: the sessionStorage-backed
 "pending operation" recovery (it prevents double submission after a reload),

@@ -20,6 +20,10 @@ class ClientUserEmailConflict(Exception):
     """Persistence-level normalized e-mail conflict without driver details."""
 
 
+class ClientWorkspaceConflict(Exception):
+    """Persistence-level single-workspace conflict without driver details."""
+
+
 class ClientManagementError(Exception):
     """Transport-neutral Admin-operated Client management failure."""
 
@@ -34,6 +38,11 @@ def client_error(code: str) -> ClientIAMError:
         "client_user_not_found": "Client user not found.",
         "client_user_email_exists": "A Client Portal user with this e-mail already exists.",
         "client_account_inactive": "Client account is inactive.",
+        "client_workspace_exists": (
+            "A Client account already exists and Trading allows exactly one. "
+            "Run list-accounts to get its id, then add-user --account-id <id> "
+            "to add a user; no data was changed."
+        ),
         "client_invalid_role": "Client user role is invalid.",
         "client_invalid_status_transition": "Client lifecycle transition is invalid.",
         "client_password_invalid": "Password must contain between 8 and 256 characters.",

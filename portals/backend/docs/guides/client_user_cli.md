@@ -10,8 +10,23 @@ routes); the CLI mirrors it for bootstrap and recovery. `create-account`
 creates the account and its first user with role `client_admin`; CLI actions
 are audited as `ops.client_account.*` / `ops.client_user.*`.
 
+Trading allows exactly one Client account (the staff workspace, unique index
+`uq_client_accounts_trading_workspace`). Migration `0016_trading_workspace`
+seeds it, without users, on a fresh database, so `create-account` is expected to
+fail there with `A Client account already exists and Trading allows exactly one`
+and changes nothing (the single transaction is rolled back; the seeded row is
+the migration's, not a leftover of the failed call). On a fresh Trading database
+create the first user in the seeded account instead:
+
+```bash
+poetry run python scripts/client_user_cli.py list-accounts --env dev
+poetry run python scripts/client_user_cli.py add-user \
+  --env dev --account-id <account-id-from-list-accounts> \
+  --email owner@example.test --role client_admin
+```
+
 Run commands from `backend` only after the database is at the exact singleton
-migration head `0015_session_lifecycle`:
+migration head `0016_trading_workspace`:
 
 ```bash
 OTC_MIGRATION_ENVIRONMENT=dev poetry run alembic upgrade head

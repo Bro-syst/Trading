@@ -4,7 +4,8 @@
 //
 //   account  'acc/1 ä' -> acc%2F1%20%C3%A4        user 'u:2' -> u%3A2        OWNER = acc%2F1%20%C3%A4:u%3A2
 //
-// Key owners differ by component today (this is the behaviour to keep, even though it looks accidental):
+// Key owners differ by component on purpose (a repeated send from the history keeps its own snapshot, separate from
+// the first record in the queue, so it does not replace the first event; ТЗ-ЛОКАЛЬНЫЙ-ВЕБ §14.1):
 //   - CreateOffer, CardEditor, PublicTextEditor, DocumentUpload, Lifecycle, RecipientQueue (-> ChatManagement,
 //     TransferPreparation, TransferConfirmation inside it) use OWNER.
 //   - TradingPage passes `trading-create-draft-v2:OWNER` as the owner of TransferHistory (and the

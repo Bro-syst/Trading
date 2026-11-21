@@ -2,7 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { removePersisted, setPersisted, usePersistedValue } from '../model/persistedState'
-import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from '../model/storageKeys'
+import {
+  cardDraftKey,
+  lifecycleStorageKey,
+  publicTextKey,
+  storageOwner,
+  uploadKey,
+  uploadShareKey,
+} from '../model/storageKeys'
 import { cardSchema } from '../model/tradingSchema'
 import { readBoth, fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from '../api/tradingApi'
 import { hasDocumentWork } from './DocumentUpload'
@@ -49,7 +56,7 @@ export function Lifecycle({
 }) {
   const { user } = useAuth()
   if (!user) return null
-  const owner = `${encodeURIComponent(user.clientAccountId)}:${encodeURIComponent(user.userId)}`
+  const owner = storageOwner(user.clientAccountId, user.userId)
   return (
     <LifecycleForm key={owner} owner={owner} date={date} selected={selected} onClear={onClear} onUpdated={onUpdated} />
   )

@@ -26,7 +26,11 @@ from app.modules.client_iam.application.dto import (
     ReplaceClientPasswordCommand,
     SessionRevocationResult,
 )
-from app.modules.client_iam.application.errors import ClientUserEmailConflict, client_error
+from app.modules.client_iam.application.errors import (
+    ClientUserEmailConflict,
+    ClientWorkspaceConflict,
+    client_error,
+)
 from app.modules.client_iam.application.ports import (
     ClientIAMAuditWriter,
     ClientIAMRepository,
@@ -92,6 +96,9 @@ class ClientIAMService:
             )
             await self.unit_of_work.commit()
             return ClientAccountBootstrap(account=account, first_user=user)
+        except ClientWorkspaceConflict as exc:
+            await self.unit_of_work.rollback()
+            raise client_error("client_workspace_exists") from exc
         except ClientUserEmailConflict as exc:
             await self.unit_of_work.rollback()
             raise client_error("client_user_email_exists") from exc

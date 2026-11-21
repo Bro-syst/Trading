@@ -30,7 +30,7 @@ to call outside `/api/client/v1/*`, or has no test plan.
       `backendCodes`.
 - [ ] Loading, empty, error, success and pending states are rendered.
 - [ ] Destructive/irreversible actions use `ConfirmDialog` and block double
-      submit.
+      submit (Trading: confirmation by the form, see development-guide).
 - [ ] No secrets in `localStorage`, `sessionStorage`, IndexedDB, URLs or logs.
 - [ ] All copy is in the catalog for `en` and `ru`.
 - [ ] Role-based UI hiding is backed by backend enforcement and `forbidden`

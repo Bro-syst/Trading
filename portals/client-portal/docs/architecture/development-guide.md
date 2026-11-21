@@ -65,12 +65,18 @@ a mocked frontend.
   close check as the close button, focus return). The per-form busy/lock/message
   code stays inside the components. The strings of the `sessionStorage` keys are
   part of the contract (an unfinished operation is restored after a reload) and
-  do not change.
+  do not change. The history window keeps its own owner part on purpose: a
+  repeat of a transfer is a separate snapshot from the first record in the
+  queue. On explicit sign-out the drafts are removed and the markers of sent
+  requests are kept ([tz-trading-refactor.md](tz-trading-refactor.md#15-доработки-перед-тестированием-21112026)).
 - **Copy:** `Trading` UI text is Russian-only by decision (the TZ requires a
   Russian interface); the rest of the app uses the typed `en`/`ru` catalog.
-  Trading confirms irreversible actions with checkboxes in the form instead of
-  `shared/ConfirmDialog`; this is an open product question
-  ([tz-trading-refactor.md](tz-trading-refactor.md#14-документы-и-открытые-вопросы)).
+  Trading is an accepted exception to the `ConfirmDialog` rule: transfer facts,
+  corrections and offer withdrawal are confirmed by the form itself (required
+  reason, explicit checkboxes for a repeat, a stale block or an unchecked file,
+  a separate record button). The checkboxes are request data, records are only
+  appended (no DELETE), withdrawal is reversible, and the legacy cabinet did the
+  same ([tz-trading-refactor.md](tz-trading-refactor.md#14-документы-и-открытые-вопросы)).
 
 ## Adding a feature module (example: Orders)
 

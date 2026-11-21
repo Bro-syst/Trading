@@ -18,6 +18,7 @@ from app.modules.client_iam.application.dto import (
 from app.modules.client_iam.application.errors import (
     ClientIAMError,
     ClientUserEmailConflict,
+    ClientWorkspaceConflict,
 )
 from app.modules.client_iam.application.service import (
     ClientIAMService,
@@ -320,6 +321,30 @@ async def test_integrity_race_maps_to_stable_duplicate_error() -> None:
         )
     _assert_error(exc_info, "client_user_email_exists")
     assert "driver detail" not in exc_info.value.message
+    assert uow.rollbacks == 1
+
+
+@pytest.mark.asyncio
+async def test_single_workspace_conflict_maps_to_actionable_error_and_rolls_back() -> None:
+    repository = FakeRepository()
+
+    async def fail_create_account(*, now):
+        repository.calls.append("create_account")
+        raise ClientWorkspaceConflict from Exception("uq_client_accounts_trading_workspace")
+
+    repository.create_account = fail_create_account  # type: ignore[method-assign]
+    service, _, audit, uow, _ = _service(repository)
+    with pytest.raises(ClientIAMError) as exc_info:
+        await service.create_account(
+            CreateClientAccountCommand("owner@example.test", "StrongPass1", CONTEXT)
+        )
+    _assert_error(exc_info, "client_workspace_exists")
+    assert "list-accounts" in exc_info.value.message
+    assert "add-user" in exc_info.value.message
+    assert "uq_client_accounts" not in exc_info.value.message
+    assert "create_user" not in repository.calls
+    assert audit.events == []
+    assert uow.commits == 0
     assert uow.rollbacks == 1
 
 
