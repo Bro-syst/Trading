@@ -39,8 +39,8 @@ export function useModalFocus({
     }
     const frame = requestAnimationFrame(focusInside)
     // Loaded content can replace the focused element, or a pressed button is disabled while its request runs; the
-    // browser then drops focus to the page body. Until the user has pressed a key or the pointer, this is the window
-    // still loading, and focus goes to the first field as on opening. After that, the window itself takes focus
+    // browser then drops focus to the page body. Until the user has pressed a key, the pointer or activated a control
+    // (a screen reader or voice control sends only a click), this is the window still loading, and focus goes to the first field as on opening. After that, the window itself takes focus
     // without scrolling: the first field or button would scroll a tall window to the top and move focus away from the
     // message that has just appeared.
     let used = false
@@ -56,6 +56,7 @@ export function useModalFocus({
     if (container) {
       content.observe(container, { childList: true, subtree: true })
       container.addEventListener('pointerdown', use)
+      container.addEventListener('click', use, true)
     }
     const keys = (event: KeyboardEvent) => {
       use()
@@ -87,6 +88,7 @@ export function useModalFocus({
       cancelAnimationFrame(frame)
       content.disconnect()
       container?.removeEventListener('pointerdown', use)
+      container?.removeEventListener('click', use, true)
       document.body.style.overflow = overflow
       window.removeEventListener('keydown', keys)
       if (previous?.isConnected && previous !== document.body) previous.focus()

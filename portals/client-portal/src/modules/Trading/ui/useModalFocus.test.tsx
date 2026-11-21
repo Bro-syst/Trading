@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useModalFocus } from './useModalFocus'
 
@@ -297,15 +297,11 @@ describe('useModalFocus', () => {
   })
 
   test('focus that the browser drops when loaded content replaces the focused element goes to the first field', async () => {
+    let finishLoading = () => {}
     function Loading() {
       const [loaded, setLoaded] = useState(false)
-      return loaded ? (
-        <input aria-label="Поле" />
-      ) : (
-        <button type="button" onClick={() => setLoaded(true)}>
-          Загрузить
-        </button>
-      )
+      finishLoading = () => setLoaded(true)
+      return loaded ? <input aria-label="Поле" /> : <button type="button">Загружаем…</button>
     }
     render(
       <Harness onRequestClose={() => undefined} focusableContainer>
@@ -313,12 +309,39 @@ describe('useModalFocus', () => {
       </Harness>,
     )
     const dialog = await openWindow()
-    const loadButton = await screen.findByRole('button', { name: 'Загрузить' })
-    await waitFor(() => expect(loadButton).toHaveFocus())
-    // The content loads by itself (no key or pointer press inside the window yet).
-    fireEvent.click(loadButton)
+    const placeholder = await screen.findByRole('button', { name: 'Загружаем…' })
+    await waitFor(() => expect(placeholder).toHaveFocus())
+    // The content loads by itself: no key, pointer press or click inside the window.
+    act(() => finishLoading())
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Поле' })).toHaveFocus())
     expect(dialog).not.toHaveFocus()
+  })
+
+  test('a click alone (screen reader, voice control) counts as using the window: dropped focus goes to the window', async () => {
+    function Form() {
+      const [sent, setSent] = useState(false)
+      return (
+        <>
+          <input aria-label="Поле" />
+          {!sent && (
+            <button type="button" onClick={() => setSent(true)}>
+              Отправить
+            </button>
+          )}
+        </>
+      )
+    }
+    render(
+      <Harness onRequestClose={() => undefined} focusableContainer>
+        <Form />
+      </Harness>,
+    )
+    const dialog = await openWindow()
+    await waitFor(() => expect(screen.getByLabelText('Поле')).toHaveFocus())
+    screen.getByLabelText('Поле').blur()
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
+    await waitFor(() => expect(dialog).toHaveFocus())
+    expect(screen.getByLabelText('Поле')).not.toHaveFocus()
   })
 
   test('focus that falls to the page body after a change in the window goes to the window itself, without scrolling', async () => {
