@@ -12,6 +12,7 @@ import { hasAnyDocumentWork, hasDocumentWork } from './DocumentUpload'
 import { TransferPreparation } from './TransferPreparation'
 import { ChatManagement } from './ChatManagement'
 import { useModalFocus } from './useModalFocus'
+import { IconButton } from './IconButton'
 
 type SourceSelection = { date: string; cards: z.infer<typeof cardSchema>[] }
 const statusLabels: Record<string, string> = {
@@ -436,9 +437,7 @@ function Queue({
                 void chats.refetch()
               }}
             />
-            <button type="button" className="chat-manage-close" onClick={closeManage}>
-              Закрыть
-            </button>
+            <IconButton icon="close" label="Закрыть" className="chat-manage-close" onClick={closeManage} />
           </div>
         </div>
       )}
@@ -464,16 +463,15 @@ function Queue({
       )}
       {!chats.isFetching && !chats.isError && chats.data && (
         <>
-          <button
-            type="button"
+          <IconButton
+            icon="refresh"
+            label="Обновить чаты"
             onClick={() => {
               if (!canNavigate()) return
               setSelected(null)
               void chats.refetch()
             }}
-          >
-            Обновить чаты
-          </button>
+          />
           {chats.data.chats.filter((item) => !item.hidden).length ? (
             <ul className="chat-grid">
               {chats.data.chats
@@ -513,19 +511,14 @@ function Queue({
             <>
               <p>Активных чатов нет.</p>
               {!manageOpen && (
-                <button
-                  type="button"
-                  className="add-chat-fab"
-                  aria-label="Добавить первый чат"
-                  title="Добавить первый чат"
+                <IconButton
+                  icon="plus"
+                  label="Добавить первый чат"
+                  className="icon-add"
                   onClick={() => {
                     if (canNavigate()) setManageOpen(true)
                   }}
-                >
-                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </button>
+                />
               )}
             </>
           )}
@@ -599,9 +592,7 @@ function Queue({
                 {queueData && (
                   <>
                     <p>{queueData.coverage}</p>
-                    <button type="button" onClick={refresh}>
-                      Обновить очередь
-                    </button>
+                    <IconButton icon="refresh" label="Обновить очередь" onClick={refresh} />
                     <label>
                       Тип предложения в очереди
                       <select

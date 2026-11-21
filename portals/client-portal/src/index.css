@@ -91,39 +91,50 @@ select {
 ::selection {
   background: var(--selection);
 }
-button,
 a {
   min-height: 40px;
 }
+/* One button language for the whole portal: light neutral by default, filled only for the main action. */
 button {
-  cursor: pointer;
-  border: 0;
-  border-radius: 10px;
-  padding: 0.65rem 1rem;
-  background: var(--primary);
-  color: white;
-  font-weight: 700;
-}
-button.secondary {
-  background: transparent;
-  color: inherit;
+  min-height: 38px;
+  padding: 0.4rem 0.9rem;
   border: 1px solid var(--border);
-}
-button.danger {
-  background: var(--danger);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--link);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 button:hover:not(:disabled) {
+  background: var(--hover);
+}
+button.primary,
+button[type='submit'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+button.primary:hover:not(:disabled),
+button[type='submit']:hover:not(:disabled) {
+  border-color: var(--primary-hover);
   background: var(--primary-hover);
 }
-button.secondary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--border) 50%, transparent);
+button.danger {
+  border-color: var(--err-border);
+  background: var(--surface);
+  color: var(--danger-text);
 }
 button.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 85%, black);
+  background: var(--err-bg);
 }
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 a {
   color: var(--link);
@@ -467,6 +478,7 @@ select {
   padding-right: 3.5rem;
 }
 .login-password-toggle {
+  border: 0;
   position: absolute;
   right: 0.25rem;
   top: 50%;

@@ -107,11 +107,11 @@
   min-height: 38px;
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--link);
-  font-weight: 650;
-  font-size: 0.88rem;
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 .trading-page button:hover:not(:disabled) {
   background: var(--hover);
@@ -220,6 +220,11 @@
   border-color: var(--err-border);
   background: var(--err-bg);
   color: var(--danger-text);
+}
+.trading-page .chat-manage-ok[role='status'] {
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  background: var(--ok-bg);
+  color: var(--ok);
 }
 .trading-page .card[role='status'] {
   color: inherit;
@@ -1313,35 +1318,65 @@
   font-size: 0.88rem;
 }
 
-/* Лёгкая кнопка «＋» для первого чата */
-.trading-page button.add-chat-fab {
-  justify-self: start;
-  display: grid;
+/* Лёгкие кнопки-значки (обновить, закрыть, подтвердить, добавить) */
+.trading-page button.icon-btn {
+  display: inline-grid;
   place-items: center;
-  width: 48px;
-  min-height: 48px;
-  height: 48px;
+  width: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  height: 38px;
   padding: 0;
-  border: 1.5px dashed color-mix(in srgb, var(--primary) 55%, transparent);
-  border-radius: 50%;
+  border-color: transparent;
+  border-radius: 10px;
   background: transparent;
-  color: var(--link);
-  box-shadow: none;
+  color: var(--muted);
   transition:
     background-color 0.15s,
-    border-color 0.15s,
-    transform 0.15s;
+    color 0.15s,
+    border-color 0.15s;
 }
-.trading-page button.add-chat-fab svg {
+.trading-page button.icon-btn svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.9;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.trading-page button.add-chat-fab:hover:not(:disabled) {
+.trading-page button.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--link);
+}
+.trading-page button.icon-btn-refresh:hover:not(:disabled) svg {
+  transform: rotate(60deg);
+  transition: transform 0.25s;
+}
+.trading-page button.icon-btn-check {
+  color: var(--ok);
+}
+.trading-page button.icon-btn-check:hover:not(:disabled) {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.trading-page button.icon-add {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border: 1.5px dashed color-mix(in srgb, var(--primary) 55%, transparent);
+  border-radius: 50%;
+  color: var(--link);
+  justify-self: start;
+}
+.trading-page button.icon-add:hover:not(:disabled) {
   border-style: solid;
   border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--link);
   transform: scale(1.06);
+}
+.trading-page button.icon-add svg {
+  width: 22px;
+  height: 22px;
+}
+.trading-page button.create-offer-close {
+  float: right;
 }

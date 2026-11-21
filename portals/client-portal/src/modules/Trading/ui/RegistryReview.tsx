@@ -4,6 +4,7 @@ import { SourceMessage } from './SourceMessage'
 import { fetchReview } from '../api/tradingApi'
 import { downloadDocument } from '../api/tradingFilesApi'
 import { unknownLabels } from '../model/unknownLabels'
+import { IconButton } from './IconButton'
 
 const str = (value: unknown) =>
   typeof value === 'string' && value.trim()
@@ -101,15 +102,14 @@ export function RegistryReview({ owner }: { owner: string }) {
       <div className="eyebrow">Открытые вопросы</div>
       <h2>Вопросы для проверки</h2>
       <p>Список относится к загруженным данным и не подтверждает полноту истории. Даты указаны по источникам.</p>
-      <button
-        type="button"
+      <IconButton
+        icon="refresh"
+        label="Обновить список проверки"
         disabled={query.isFetching}
         onClick={() => {
           void query.refetch()
         }}
-      >
-        Обновить список проверки
-      </button>
+      />
       {query.isFetching ? (
         <p role="status">Загружаем вопросы…</p>
       ) : query.isError ? (
