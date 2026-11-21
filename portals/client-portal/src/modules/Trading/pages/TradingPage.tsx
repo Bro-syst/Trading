@@ -81,6 +81,7 @@ const publicDraft = z
   })
   .strict()
 const filterUnknown = new Set(['group', 'category', 'color', 'duration', 'rate', 'rate_comparability', 'vat_condition'])
+const formatDate = (iso: string) => iso.split('-').reverse().join('.')
 export function TradingPage() {
   const { user } = useAuth()
   const client = useQueryClient()
@@ -462,21 +463,6 @@ export function TradingPage() {
             </button>
           )}
           <IconButton icon="refresh" label="Обновить предложения" onClick={refreshResults} />
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              if (hasAnyDocumentWork(attachmentOwner)) {
-                setQueueMessage('Завершите работу с выбранными файлами перед сменой раздела.')
-                return
-              }
-              setQueueMessage('')
-              setQueueOpen(true)
-              setView('queue')
-            }}
-          >
-            К чатам →
-          </button>
         </div>
         {creating && (
           <div className="dialog-backdrop create-offer-backdrop" onMouseDown={onCreateBackdropMouseDown}>
@@ -593,6 +579,12 @@ export function TradingPage() {
                 </option>
               ))}
             </select>
+            {sourceQuery.data?.length === 0 && (
+              <small className="helper">
+                Источник появляется, когда в чате есть предложение за выбранную дату. За {formatDate(draft.date)}{' '}
+                предложений нет: создайте предложение («+») или выберите другую дату.
+              </small>
+            )}
           </label>
           {sourceQuery.isError && (
             <p role="alert">
@@ -606,11 +598,6 @@ export function TradingPage() {
               >
                 Повторить
               </button>
-            </p>
-          )}
-          {sourceQuery.data?.length === 0 && (
-            <p className="helper">
-              За выбранную дату источников нет. Чтобы добавить чат, нажмите «К чатам →», затем «Управление чатами».
             </p>
           )}
           <label className="filter-type">

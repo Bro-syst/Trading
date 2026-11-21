@@ -154,3 +154,19 @@ test('withdrawal reconciliation returns to the page and reloads the list', async
     ).toBeGreaterThan(searches),
   )
 })
+test('an empty source list explains that sources come from offers of the chosen date', async () => {
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/search')
+          ? { results: [], coverage_warning: '' }
+          : url.includes('/product-groups') || url.includes('/vat')
+            ? { groups: [], options: [] }
+            : { chats: [], past_dates: [] },
+    }),
+  )
+  mount()
+  expect(await screen.findByText(/Источник появляется, когда в чате есть предложение/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'К чатам →' })).not.toBeInTheDocument()
+})

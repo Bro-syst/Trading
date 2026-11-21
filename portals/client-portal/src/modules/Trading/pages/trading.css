@@ -284,7 +284,7 @@
 }
 .trading-filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1.3fr) minmax(150px, 0.7fr) minmax(260px, 1.6fr);
+  grid-template-columns: minmax(260px, 1.8fr) minmax(170px, 1fr) minmax(150px, 0.7fr);
   gap: 0.6rem 0.9rem;
   align-items: start;
 }
@@ -292,14 +292,19 @@
   display: grid;
   align-content: start;
 }
-.trading-filters .filter-source {
+.trading-filters .filter-search {
   order: 1;
 }
-.trading-filters .filter-type {
+.trading-filters .filter-source {
   order: 2;
 }
-.trading-filters .filter-search {
+.trading-filters .filter-type {
   order: 3;
+}
+.trading-filters .helper {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 .trading-filters .filter-search-row {
   display: flex;
@@ -315,11 +320,14 @@
 }
 .trading-filters .trading-extra-filters {
   order: 5;
-  grid-column: 1 / -1;
+  grid-column: 1 / span 2;
   padding: 0.65rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+}
+.trading-filters .trading-extra-filters[open] {
+  grid-column: 1 / -1;
 }
 .trading-extra-grid {
   display: grid;
@@ -341,9 +349,17 @@
 }
 .trading-filters .filter-actions {
   order: 6;
-  grid-column: 1 / -1;
+  grid-column: 3;
   display: flex;
   gap: 0.5rem;
+  align-self: center;
+  justify-content: flex-end;
+}
+.trading-filters .trading-extra-filters[open] ~ .filter-actions {
+  grid-column: 1 / -1;
+}
+.trading-selection-toolbar.is-idle {
+  display: none;
 }
 
 /* Действия над списком */
@@ -352,7 +368,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  margin: 0;
+  margin: 0 0 0.7rem;
 }
 .trading-source-actions > section {
   margin: 0;

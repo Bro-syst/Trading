@@ -104,7 +104,6 @@ test('page: selected files block section, date, search, filters and refresh unti
   expect(screen.getByText(sectionMessage)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Проверка файлов' }))
   expect(screen.getByText(sectionMessage)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'К чатам →' }))
   expect(screen.getByText(sectionMessage)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Предложения по источникам' })).toHaveAttribute('aria-current', 'page')
 
