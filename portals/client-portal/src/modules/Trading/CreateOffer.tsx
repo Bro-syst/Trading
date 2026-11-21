@@ -348,7 +348,7 @@ function CreateOfferForm({
   if (createdWithFiles)
     return (
       <section className="card">
-        <h2>Предложение создано: {createdWithFiles.company}</h2>
+        <h2 id="trading-create-offer-title">Предложение создано: {createdWithFiles.company}</h2>
         <p>Создание подтверждено. Файлы загружаются отдельным запросом; их результат проверяется отдельно.</p>
         <DocumentUpload card={createdWithFiles} initialFiles={files} autoUpload onUpdated={() => {}} />
         <button type="button" onClick={() => onCreated(createdWithFiles.date, createdWithFiles)}>
@@ -358,7 +358,7 @@ function CreateOfferForm({
     )
   return (
     <section className="card">
-      <h2>Новое предложение</h2>
+      <h2 id="trading-create-offer-title">Новое предложение</h2>
       {onClose && (
         <>
           <p>При закрытии ввод и незавершённая попытка сохраняются; выбранные файлы понадобится выбрать заново.</p>

@@ -25,6 +25,7 @@ import {
 } from './tradingTransferApi'
 import { TransferConfirmation } from './TransferConfirmation'
 import { TransferHistory } from './TransferHistory'
+import { useModalFocus } from './useModalFocus'
 
 type Task = PreparationTask
 const intentSchema = z.object({
@@ -714,57 +715,14 @@ export function SourcePreview({
   useEffect(() => {
     if (!active) setDialogOpen(false)
   }, [active])
-  useEffect(() => {
-    if (!dialogOpen) return
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const trigger = triggerRef.current
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const frame = requestAnimationFrame(() => {
-      if (!dialogRef.current?.contains(document.activeElement))
-        (
-          dialogRef.current?.querySelector<HTMLElement>('textarea:not(:disabled)') ??
-          dialogRef.current?.querySelector<HTMLElement>('button:not(:disabled)')
-        )?.focus()
-    })
-    const keys = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !lock.current) {
-        setDialogOpen(false)
-        return
-      }
-      if (event.key !== 'Tab') return
-      const items = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled)') ?? [],
-      )
-      if (!items.length) {
-        event.preventDefault()
-        return
-      }
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (
-        event.shiftKey &&
-        (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))
-      ) {
-        event.preventDefault()
-        last.focus()
-      } else if (
-        !event.shiftKey &&
-        (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))
-      ) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', keys)
-    return () => {
-      cancelAnimationFrame(frame)
-      document.body.style.overflow = overflow
-      window.removeEventListener('keydown', keys)
-      if (previous?.isConnected && previous !== document.body) previous.focus()
-      else trigger?.focus()
-    }
-  }, [dialogOpen])
+  const { onBackdropMouseDown } = useModalFocus({
+    open: dialogOpen,
+    containerRef: dialogRef,
+    returnFocusRef: triggerRef,
+    onRequestClose: () => {
+      if (!lock.current) setDialogOpen(false)
+    },
+  })
   const valid = cards
     .map((card) =>
       cardSchema
@@ -980,12 +938,7 @@ export function SourcePreview({
         )}
       </section>
       {dialogOpen && (
-        <div
-          className="dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !lock.current) setDialogOpen(false)
-          }}
-        >
+        <div className="dialog-backdrop" onMouseDown={onBackdropMouseDown}>
           <div
             className="dialog trading-common-dialog"
             role="dialog"

@@ -21,6 +21,7 @@ import { RecipientQueue } from './RecipientQueue'
 import { RegistryReview } from './RegistryReview'
 import { SourcePreview } from './TransferPreparation'
 import { TransferHistory } from './TransferHistory'
+import { useModalFocus } from './useModalFocus'
 import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
 import { createStorageKeys } from './storageKeys'
 import './trading.css'
@@ -97,6 +98,8 @@ export function TradingPage() {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  const createDialogRef = useRef<HTMLDivElement>(null)
+  const createTriggerRef = useRef<HTMLButtonElement>(null)
   const [savedEdit, setSavedEdit] = useState<{ owner: string; card: Card } | null>(null)
   const currentOwner = user ? createStorageKeys(user.clientAccountId, user.userId).draft : ''
   const lifecycleKey = user ? lifecycleStorageKey(storageOwner(user.clientAccountId, user.userId)) : ''
@@ -130,6 +133,16 @@ export function TradingPage() {
       /* damaged evidence stays visible and requires manual review */
     }
   }
+  const { onBackdropMouseDown: onCreateBackdropMouseDown } = useModalFocus({
+    open: creating,
+    containerRef: createDialogRef,
+    returnFocusRef: createTriggerRef,
+    // Closing is allowed while the create request is in flight (the result arrives later), but not once the window
+    // shows the created offer with its files: its only exit is «Вернуться к предложениям».
+    onRequestClose: () => {
+      if (!hasAttachments) setCreating(false)
+    },
+  })
   const attachmentOwner = user ? storageOwner(user.clientAccountId, user.userId) : ''
   const createdUploadKey = created && user ? uploadKey(attachmentOwner, created.date, created.term_id) : ''
   // Uploads and file selections of this owner (the sets live in DocumentUpload and announce every change).
@@ -422,6 +435,7 @@ export function TradingPage() {
           )}
           {!creating && (
             <button
+              ref={createTriggerRef}
               type="button"
               className="primary"
               aria-label="Новое предложение"
@@ -452,8 +466,14 @@ export function TradingPage() {
           </button>
         </div>
         {creating && (
-          <div className="dialog-backdrop create-offer-backdrop">
-            <div className="create-offer-dialog">
+          <div className="dialog-backdrop create-offer-backdrop" onMouseDown={onCreateBackdropMouseDown}>
+            <div
+              className="create-offer-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="trading-create-offer-title"
+              ref={createDialogRef}
+            >
               <CreateOffer
                 date={draft.date}
                 onClose={() => setCreating(false)}

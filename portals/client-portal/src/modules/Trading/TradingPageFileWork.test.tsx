@@ -97,3 +97,53 @@ test('closing the result removes it from the page and from the storage', async (
   expect(screen.queryByRole('heading', { name: 'Предложение создано: Результат' })).not.toBeInTheDocument()
   expect(sessionStorage.getItem(resultKey)).toBeNull()
 })
+
+describe('file work started on a listed card', () => {
+  // The page lists the cards of its default date: pin the date (only Date, as in TradingPage.test).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  test('a share change on a listed card puts the page into file work, so the created offer review stays locked', async () => {
+    const answer = deferred()
+    api.post.mockReturnValueOnce(answer.promise)
+    const listed = {
+      ...created,
+      term_id: 1,
+      company: 'Из списка',
+      offer_type: 'invoice',
+      invoice: { id: 9 },
+      documents: [{ id: 3, name: 'Счёт.pdf', intact: true, status: 'unverified', share_selected: false }],
+      company_documents: [],
+    }
+    api.get.mockImplementation((url: string) =>
+      Promise.resolve({
+        data: url.includes('/sources')
+          ? { sources: [] }
+          : url.includes('/product-groups')
+            ? { groups: [] }
+            : url.includes('/vat-options')
+              ? { values: ['не указан'] }
+              : { results: [listed], coverage_warning: 'История неполная' },
+      }),
+    )
+    render(
+      <QueryClientProvider client={createPortalQueryClient()}>
+        <TradingPage />
+      </QueryClientProvider>,
+    )
+    expect(review()).toBeEnabled()
+    await userEvent.click((await screen.findByText('Из списка', { selector: 'strong' })).closest('summary')!)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Для отправки: Счёт.pdf' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    // The key of the listed card differs from the key of the created offer: only the page's own follow-up of the
+    // file work (the Sharing announcement) makes the page lock the review.
+    expect(sessionStorage.getItem('trading-upload-v1:a:u:2026-11-20:1:share')).not.toBeNull()
+    await waitFor(() => expect(review()).toBeDisabled())
+    answer.resolve({ data: { term_id: 1, document_id: 3, selected: true, url: null } })
+    await screen.findByText('Отметка сохранена. Публичный адрес файлов не настроен.')
+  })
+})

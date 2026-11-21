@@ -11,6 +11,7 @@ import { OfferCard } from './OfferCard'
 import { hasAnyDocumentWork, hasDocumentWork } from './DocumentUpload'
 import { TransferPreparation } from './TransferPreparation'
 import { ChatManagement } from './ChatManagement'
+import { useModalFocus } from './useModalFocus'
 
 type SourceSelection = { date: string; cards: z.infer<typeof cardSchema>[] }
 const statusLabels: Record<string, string> = {
@@ -227,6 +228,8 @@ function Queue({
   const [queueStale, setQueueStale] = useState(false)
   const [navigationMessage, setNavigationMessage] = useState('')
   const [manageOpen, setManageOpen] = useState(false)
+  const manageDialogRef = useRef<HTMLDivElement>(null)
+  const manageTriggerRef = useRef<HTMLButtonElement>(null)
   const [date, setDate] = useState(initialDate)
   const [selected, setSelected] = useState<number | null>(null)
   const [tab, setTab] = useState('pending')
@@ -276,6 +279,15 @@ function Queue({
     setNavigationMessage('Завершите работу с выбранными файлами перед сменой очереди или вкладки.')
     return false
   }
+  const closeManage = () => {
+    if (canNavigate()) setManageOpen(false)
+  }
+  const { onBackdropMouseDown: onManageBackdropMouseDown } = useModalFocus({
+    open: manageOpen,
+    containerRef: manageDialogRef,
+    returnFocusRef: manageTriggerRef,
+    onRequestClose: closeManage,
+  })
   const fileBusy = hasAnyDocumentWork(owner)
   const currentChat = chats.data?.chats.find((item) => item.id === selected && !item.hidden)
   const previousChat = useRef<typeof currentChat>(undefined)
@@ -398,6 +410,7 @@ function Queue({
       <h2>Чаты и очередь получателей</h2>
       <p>При открытии списка сервер может создать отсутствующие задачи. Просмотр не означает отправку.</p>
       <button
+        ref={manageTriggerRef}
         type="button"
         onClick={() => {
           if (canNavigate()) setManageOpen((value) => !value)
@@ -406,8 +419,14 @@ function Queue({
         {manageOpen ? 'Закрыть управление чатами' : 'Управление чатами'}
       </button>
       {manageOpen && (
-        <div className="dialog-backdrop chat-manage-backdrop">
-          <div className="chat-manage-dialog">
+        <div className="dialog-backdrop chat-manage-backdrop" onMouseDown={onManageBackdropMouseDown}>
+          <div
+            className="chat-manage-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="trading-chat-manage-title"
+            ref={manageDialogRef}
+          >
             <ChatManagement
               key={owner}
               owner={owner}
@@ -416,13 +435,7 @@ function Queue({
                 void chats.refetch()
               }}
             />
-            <button
-              type="button"
-              className="chat-manage-close"
-              onClick={() => {
-                if (canNavigate()) setManageOpen(false)
-              }}
-            >
+            <button type="button" className="chat-manage-close" onClick={closeManage}>
               Закрыть
             </button>
           </div>

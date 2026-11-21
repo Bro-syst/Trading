@@ -1,9 +1,9 @@
-// Characterization (step 0 of the Trading refactor): records how the Trading windows behave TODAY.
-// - create-offer window and chat-management window are plain `div`s: no dialog role, no Escape,
-//   no backdrop close, no focus trap, no focus restore.
-// - the common-text window in TransferPreparation is the only one with a real dialog contract.
+// Characterization of the Trading windows (written in step 0, the first two changed on purpose in step 5):
+// - the create-offer window, the chat-management window and the common-text window in TransferPreparation share
+//   one dialog contract (useModalFocus): role and name, initial focus, Tab trap, page scroll lock, Escape and a
+//   press on the backdrop through the same checks as the close button, focus back to the trigger.
 // - the withdrawn-offers panel in Lifecycle is a non-modal section.
-// If a later step changes any of these on purpose, the corresponding test must be changed explicitly.
+import { webcrypto } from 'node:crypto'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -85,52 +85,76 @@ beforeEach(() => {
   })
 })
 
-describe('create-offer window (TradingPage) (текущее поведение; намеренно меняется на шаге 5 ТЗ)', () => {
+describe('create-offer window (TradingPage)', () => {
   async function open() {
     mountPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Новое предложение' }))
-    const form = screen.getByRole('heading', { name: 'Новое предложение' }).closest('section')!
-    await within(form).findByRole('option', { name: 'Источник' })
-    return form
+    const trigger = await screen.findByRole('button', { name: 'Новое предложение' })
+    await userEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Новое предложение' })
+    await within(dialog).findByRole('option', { name: 'Источник' })
+    return { dialog, trigger }
   }
-  test('is not exposed as a dialog and receives no initial focus (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const form = await open()
+  test('is a modal dialog named by its heading: takes focus, locks page scroll and restores it on close', async () => {
+    const { dialog } = await open()
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    expect(document.body.style.overflow).toBe('hidden')
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(form.closest('.create-offer-dialog')).not.toBeNull()
-    expect(form.contains(document.activeElement)).toBe(false)
     expect(document.body.style.overflow).toBe('')
   })
-  test('Escape and a click on the backdrop do not close it (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const form = await open()
-    await userEvent.type(within(form).getByLabelText('Название компании'), 'Остаётся')
+  test('Escape closes it, keeps the draft like the close button and returns focus to the trigger', async () => {
+    const { dialog } = await open()
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Остаётся')
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByRole('heading', { name: 'Новое предложение' })).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'Escape' })
-    fireEvent.mouseDown(form.closest('.create-offer-backdrop')!)
-    await userEvent.click(form.closest('.create-offer-backdrop')!)
-    expect(screen.getByRole('heading', { name: 'Новое предложение' })).toBeInTheDocument()
-    expect(within(form).getByLabelText('Название компании')).toHaveValue('Остаётся')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('trading-create-draft-v2:a:u')).toContain('Остаётся')
+    expect(screen.getByRole('button', { name: 'Новое предложение' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
+    const reopened = await screen.findByRole('dialog', { name: 'Новое предложение' })
+    expect(within(reopened).getByLabelText('Название компании')).toHaveValue('Остаётся')
   })
-  test('Tab is not trapped: focus leaves the window from its last control (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const form = await open()
-    const submit = within(form).getByRole('button', { name: 'Создать предложение' })
+  test('a press on the backdrop closes it and keeps the draft, a press inside does not', async () => {
+    const { dialog } = await open()
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Фон')
+    fireEvent.mouseDown(dialog)
+    fireEvent.mouseDown(within(dialog).getByLabelText('Название компании'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.mouseDown(dialog.parentElement!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('trading-create-draft-v2:a:u')).toContain('Фон')
+    expect(screen.getByRole('button', { name: 'Новое предложение' })).toHaveFocus()
+  })
+  test('Tab is trapped: it wraps from the last control to the first and Shift+Tab back', async () => {
+    const { dialog } = await open()
+    const close = within(dialog).getByRole('button', { name: 'Закрыть форму создания' })
+    const submit = within(dialog).getByRole('button', { name: 'Создать предложение' })
     submit.focus()
     await userEvent.tab()
+    expect(dialog.contains(document.activeElement)).toBe(true)
     expect(document.activeElement).not.toBe(submit)
-    expect(form.contains(document.activeElement)).toBe(false)
     await userEvent.tab({ shift: true })
-    expect(document.activeElement).toBe(submit)
-    within(form).getByRole('button', { name: 'Закрыть форму создания' }).focus()
+    expect(submit).toHaveFocus()
+    close.focus()
     await userEvent.tab({ shift: true })
-    expect(form.contains(document.activeElement)).toBe(false)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(close)
   })
-  test('the explicit close button closes it, keeps the draft and returns no focus to the trigger (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const form = await open()
-    await userEvent.type(within(form).getByLabelText('Название компании'), 'Сохранить')
-    await userEvent.click(within(form).getByRole('button', { name: 'Закрыть форму создания' }))
-    expect(screen.queryByRole('heading', { name: 'Новое предложение' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Новое предложение' })).not.toHaveFocus()
-    expect(document.body).toHaveFocus()
+  test('focus that escaped the window is pulled back on Tab', async () => {
+    const { dialog } = await open()
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    await userEvent.tab()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    outside.remove()
+  })
+  test('the explicit close button closes it, keeps the draft and returns focus to the trigger', async () => {
+    const { dialog } = await open()
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Сохранить')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть форму создания' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Новое предложение' })).toHaveFocus()
     expect(sessionStorage.getItem('trading-create-draft-v2:a:u')).toContain('Сохранить')
   })
   test('closing is still allowed while the create request is in flight, and the result arrives later', async () => {
@@ -141,64 +165,117 @@ describe('create-offer window (TradingPage) (текущее поведение; 
           finish = resolve
         }),
     )
-    const form = await open()
-    await userEvent.selectOptions(within(form).getByLabelText('Тип предложения'), 'company')
-    await userEvent.selectOptions(within(form).getByLabelText('Чат-источник'), '2')
-    await userEvent.type(within(form).getByLabelText('Название компании'), 'Компания')
-    await userEvent.click(within(form).getByRole('button', { name: 'Создать предложение' }))
+    const { dialog } = await open()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Тип предложения'), 'company')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Чат-источник'), '2')
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Компания')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Создать предложение' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
-    expect(within(form).getByRole('button', { name: 'Закрыть форму создания' })).toBeEnabled()
-    await userEvent.click(within(form).getByRole('button', { name: 'Закрыть форму создания' }))
-    expect(screen.queryByRole('heading', { name: 'Новое предложение' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Закрыть форму создания' })).toBeEnabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть форму создания' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(sessionStorage.getItem('trading-create-pending-v2:a:u')).not.toBeNull()
     expect(screen.getByText(/Есть незавершённая попытка создания предложения/)).toBeInTheDocument()
     finish({ data: { item: { ...card, invoice: null }, term_id: 1, invoice_id: null, duplicate: false } })
     expect(await screen.findByRole('heading', { name: 'Предложение создано: Компания' })).toBeInTheDocument()
     expect(sessionStorage.getItem('trading-create-pending-v2:a:u')).toBeNull()
   })
+  test('Escape and the backdrop close it during the in-flight create request just like the button', async () => {
+    api.post.mockImplementation(() => new Promise(() => {}))
+    const { dialog } = await open()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Тип предложения'), 'company')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Чат-источник'), '2')
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Компания')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Создать предложение' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('trading-create-pending-v2:a:u')).not.toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Новое предложение' }))
+    const reopened = screen.getByRole('dialog', { name: 'Новое предложение' })
+    fireEvent.mouseDown(reopened.parentElement!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  test('while it shows the created offer with its files, Escape and the backdrop do not close it; its own button does', async () => {
+    Object.defineProperty(crypto, 'subtle', { value: webcrypto.subtle, configurable: true })
+    const created = { ...card, invoice: null, documents: [], company_documents: [] }
+    api.post.mockImplementation((url: string) =>
+      Promise.resolve({
+        data: url.endsWith('/offers/create')
+          ? { item: created, term_id: 1, invoice_id: null, duplicate: false }
+          : { version: 'v2', documents: [{ document_id: 5, status: 'unverified' }] },
+      }),
+    )
+    const { dialog } = await open()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Тип предложения'), 'company')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Чат-источник'), '2')
+    await userEvent.type(within(dialog).getByLabelText('Название компании'), 'Компания')
+    await userEvent.upload(within(dialog).getByLabelText('Файлы при создании'), new File(['abc'], 'Файл.txt'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Создать предложение' }))
+    const files = await screen.findByRole('dialog', { name: 'Предложение создано: Компания' })
+    await within(files).findByText(/Загрузка подтверждена сервером/)
+    await userEvent.keyboard('{Escape}')
+    fireEvent.mouseDown(files.parentElement!)
+    expect(screen.getByRole('dialog', { name: 'Предложение создано: Компания' })).toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('hidden')
+    await userEvent.click(within(files).getByRole('button', { name: 'Вернуться к предложениям' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('')
+  })
 })
 
-describe('chat-management window (RecipientQueue) (текущее поведение; намеренно меняется на шаге 5 ТЗ)', () => {
+describe('chat-management window (RecipientQueue)', () => {
   async function open() {
     mountPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Чаты-получатели' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Управление чатами' }))
-    const dialog = (await screen.findByRole('heading', { name: 'Управление чатами', level: 3 })).closest(
-      '.chat-manage-dialog',
-    ) as HTMLElement
+    const toggle = await screen.findByRole('button', { name: 'Управление чатами' })
+    await userEvent.click(toggle)
+    const dialog = await screen.findByRole('dialog', { name: 'Управление чатами' })
     await within(dialog).findByLabelText('Название нового чата')
-    return dialog
+    return { dialog, toggle }
   }
-  test('is not exposed as a dialog, receives no focus and does not lock page scroll (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const dialog = await open()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(dialog.contains(document.activeElement)).toBe(false)
+  test('is a modal dialog named by its heading: takes focus, locks page scroll and restores it on close', async () => {
+    const { dialog } = await open()
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    expect(document.body.style.overflow).toBe('hidden')
+    await userEvent.keyboard('{Escape}')
     expect(document.body.style.overflow).toBe('')
   })
-  test('Escape and a click on the backdrop do not close it (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const dialog = await open()
+  test('Escape closes it and returns focus to the toggle', async () => {
+    const { toggle } = await open()
     await userEvent.keyboard('{Escape}')
-    fireEvent.keyDown(window, { key: 'Escape' })
-    fireEvent.mouseDown(dialog.parentElement!)
-    await userEvent.click(dialog.parentElement!)
-    expect(screen.getByRole('heading', { name: 'Управление чатами', level: 3 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(toggle).toHaveFocus()
   })
-  test('Tab is not trapped (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const dialog = await open()
+  test('a press on the backdrop closes it, a press inside does not', async () => {
+    const { dialog, toggle } = await open()
+    fireEvent.mouseDown(dialog)
+    fireEvent.mouseDown(within(dialog).getByLabelText('Название нового чата'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.mouseDown(dialog.parentElement!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+  })
+  test('Tab is trapped: it wraps from the last control to the first and Shift+Tab back', async () => {
+    const { dialog } = await open()
     const close = within(dialog).getByRole('button', { name: 'Закрыть' })
     close.focus()
     await userEvent.tab()
-    expect(dialog.contains(document.activeElement)).toBe(false)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(close)
+    await userEvent.tab({ shift: true })
+    expect(close).toHaveFocus()
   })
-  test('both the toggle and the close button close it; no focus is restored (текущее поведение; намеренно меняется на шаге 5 ТЗ)', async () => {
-    const dialog = await open()
+  test('both the close button and the toggle close it and return focus to the toggle', async () => {
+    const { dialog, toggle } = await open()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть' }))
-    expect(screen.queryByRole('heading', { name: 'Управление чатами', level: 3 })).not.toBeInTheDocument()
-    expect(document.body).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(toggle).toHaveFocus()
     await userEvent.click(screen.getByRole('button', { name: 'Управление чатами' }))
     expect(await screen.findByRole('button', { name: 'Закрыть управление чатами' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Закрыть управление чатами' }))
-    expect(screen.queryByRole('heading', { name: 'Управление чатами', level: 3 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Управление чатами' })).toHaveFocus()
   })
   test('closing during an in-flight write keeps the lock when the window is reopened', async () => {
@@ -209,11 +286,11 @@ describe('chat-management window (RecipientQueue) (текущее поведен
           finish = resolve
         }),
     )
-    const dialog = await open()
+    const { dialog } = await open()
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Скрыть чат: Источник' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть' }))
-    expect(screen.queryByRole('heading', { name: 'Управление чатами', level: 3 })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Управление чатами' }))
     expect(await screen.findByRole('button', { name: 'Сверить каталог чатов' })).toBeDisabled()
     finish({ data: {} })

@@ -134,7 +134,7 @@ export function ChatManagement({ owner, date, onUpdated }: { owner: string; date
   return (
     <section className="chat-manage">
       <div className="eyebrow">Передачи</div>
-      <h3>Управление чатами</h3>
+      <h3 id="trading-chat-manage-title">Управление чатами</h3>
       <p>Скрытие и снятие роли не удаляют историю. Создание чата не назначает получателя.</p>
       {raw && (
         <section role="status">
