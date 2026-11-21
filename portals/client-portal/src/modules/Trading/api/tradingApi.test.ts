@@ -1,7 +1,9 @@
 import { downloadDocument, postDocuments, postDocumentShare } from './tradingFilesApi'
 import {
   fetchCompanies,
+  fetchCreateChats,
   fetchSources,
+  fetchWithdrawn,
   postCard,
   postCreateOffer,
   postLifecycle,
@@ -16,6 +18,7 @@ import {
   fetchChatDirectory,
   fetchChats,
   fetchConfirmationBlock,
+  fetchPreparationTasks,
   fetchPreparedBlock,
   fetchQueue,
   postBlock,
@@ -134,6 +137,61 @@ test('other reads keep their parameters', async () => {
   expect(api.get).toHaveBeenLastCalledWith(`${P}/chats`, { params: { date: '2026-11-20' } })
   await expect(fetchQueue('2026-11-20', 9, signal)).rejects.toBeTruthy()
   expect(api.get).toHaveBeenLastCalledWith(`${P}/tasks`, { params: { date: '2026-11-20', chat_id: 9 }, signal })
+})
+
+test('the tasks of a chat and the withdrawn offers of a day keep their parameters', async () => {
+  api.get.mockResolvedValue({ data: { tasks: [], items: [] } })
+  await expect(fetchPreparationTasks('2026-11-20', 9)).resolves.toEqual([])
+  expect(api.get).toHaveBeenLastCalledWith(`${P}/tasks`, { params: { date: '2026-11-20', chat_id: 9 } })
+  await expect(fetchWithdrawn('2026-11-20')).resolves.toEqual([])
+  expect(api.get).toHaveBeenLastCalledWith(`${P}/withdrawn`, { params: { date: '2026-11-20' } })
+})
+
+describe('answers keep their strict shape', () => {
+  const contract = { code: 'api_response_contract_invalid' }
+  const item = {
+    term_id: 1,
+    company: 'Компания',
+    inn: null,
+    source_chat: 'Чат',
+    date: '2026-11-20',
+    offer_type: 'company',
+    terms: {},
+    client_fields: {},
+    unknown: [],
+    match: 'full',
+  }
+
+  test('a send result needs at least one send id', async () => {
+    api.post.mockResolvedValue({ data: { id: 4, send_ids: [], warning: null } })
+    await expect(postBlockSend(4, {})).rejects.toMatchObject(contract)
+    api.post.mockResolvedValue({ data: { id: 4, send_ids: [4], warning: null } })
+    await expect(postBlockSend(4, {})).resolves.toEqual({ id: 4, send_ids: [4], warning: null })
+  })
+
+  test('a withdrawn offer needs a version', async () => {
+    const withdrawn = { ...item, version: 'v1', reopenable: true }
+    api.get.mockResolvedValue({ data: { items: [{ ...withdrawn, version: '' }] } })
+    await expect(fetchWithdrawn('2026-11-20')).rejects.toMatchObject(contract)
+    api.get.mockResolvedValue({ data: { items: [withdrawn] } })
+    await expect(fetchWithdrawn('2026-11-20')).resolves.toHaveLength(1)
+  })
+
+  test('a creation result must say whether it is a duplicate', async () => {
+    const result = { item, term_id: 1, invoice_id: null }
+    api.post.mockResolvedValue({ data: result })
+    await expect(postCreateOffer({})).rejects.toMatchObject(contract)
+    api.post.mockResolvedValue({ data: { ...result, duplicate: false } })
+    await expect(postCreateOffer({})).resolves.toMatchObject({ duplicate: false })
+  })
+
+  test('a chat of the creation window must say whether it is hidden', async () => {
+    const signal = new AbortController().signal
+    api.get.mockResolvedValue({ data: { chats: [{ id: 2, name: 'Чат' }] } })
+    await expect(fetchCreateChats(signal)).rejects.toMatchObject(contract)
+    api.get.mockResolvedValue({ data: { chats: [{ id: 2, name: 'Чат', hidden: false }] } })
+    await expect(fetchCreateChats(signal)).resolves.toEqual({ chats: [{ id: 2, name: 'Чат', hidden: false }] })
+  })
 })
 
 describe('readBoth', () => {
