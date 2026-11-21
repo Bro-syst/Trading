@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
+import { removePersisted, setPersisted, usePersistedValue } from './persistedState'
 import { cardDraftKey, lifecycleStorageKey, publicTextKey, uploadKey, uploadShareKey } from './storageKeys'
 import { cardSchema } from './tradingSchema'
 import { bothFinished, fetchWithdrawn, postLifecycle, searchCards, type Withdrawn } from './tradingApi'
@@ -35,7 +36,6 @@ function hasCardDraft(key: string) {
   }
 }
 const inflight = new Set<string>()
-const eventName = 'trading-lifecycle-state'
 export function Lifecycle({
   date,
   selected,
@@ -68,7 +68,7 @@ function LifecycleForm({
   onUpdated: () => void
 }) {
   const key = lifecycleStorageKey(owner)
-  const [raw, setRaw] = useState(() => sessionStorage.getItem(key))
+  const raw = usePersistedValue(key)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Withdrawn[] | null>(null)
   const [choice, setChoice] = useState<Withdrawn | null>(null)
@@ -81,15 +81,10 @@ function LifecycleForm({
   const request = useRef(0)
   useEffect(() => {
     alive.current = true
-    const listener = (event: Event) => {
-      if ((event as CustomEvent).detail === key) setRaw(sessionStorage.getItem(key))
-    }
-    window.addEventListener(eventName, listener)
     return () => {
       alive.current = false
-      window.removeEventListener(eventName, listener)
     }
-  }, [key])
+  }, [])
   useEffect(() => {
     request.current += 1
     setItems(null)
@@ -103,7 +98,6 @@ function LifecycleForm({
   } catch {
     /* повреждённое намерение остаётся заблокированным */
   }
-  const announce = () => window.dispatchEvent(new CustomEvent(eventName, { detail: key }))
   const showWithdrawn = async () => {
     if (lock.current) return
     lock.current = true
@@ -201,10 +195,8 @@ function LifecycleForm({
       comment_revision: revisions?.success ? revisions.data.client_comment.revision : null,
       review_revision: revisions?.success ? revisions.data.operator_review.revision : null,
     }
-    sessionStorage.setItem(key, JSON.stringify(snapshot))
-    setRaw(JSON.stringify(snapshot))
+    setPersisted(key, JSON.stringify(snapshot))
     inflight.add(key)
-    announce()
     lock.current = true
     setBusy(true)
     setMessage('')
@@ -212,8 +204,7 @@ function LifecycleForm({
       const result = await postLifecycle(snapshot.termId, payload)
       if (result.term_id !== snapshot.termId || result.active !== (action === 'reopen'))
         throw new Error('invalid result')
-      sessionStorage.setItem(key, JSON.stringify({ ...snapshot, confirmed: true }))
-      announce()
+      setPersisted(key, JSON.stringify({ ...snapshot, confirmed: true }))
       if (alive.current) {
         setMessage('Ответ получен. Сверьте актуальное состояние.')
         onUpdated()
@@ -222,7 +213,6 @@ function LifecycleForm({
       if (alive.current) setMessage('Результат не подтверждён или запрос отклонён. Сверьте оба списка.')
     } finally {
       inflight.delete(key)
-      announce()
       lock.current = false
       if (alive.current) setBusy(false)
     }
@@ -334,9 +324,7 @@ function LifecycleForm({
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  sessionStorage.removeItem(key)
-                  setRaw(null)
-                  announce()
+                  removePersisted(key)
                   setComparison('')
                   setChoice(null)
                   setReason('')

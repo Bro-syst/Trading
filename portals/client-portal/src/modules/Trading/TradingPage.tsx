@@ -14,6 +14,7 @@ import {
 import { CardDetails } from './CardDetails'
 import { OfferCard } from './OfferCard'
 import { cardSchema } from './tradingSchema'
+import { usePersistedValue } from './persistedState'
 import { CreateOffer } from './CreateOffer'
 import { Lifecycle } from './Lifecycle'
 import { RecipientQueue } from './RecipientQueue'
@@ -97,18 +98,10 @@ export function TradingPage() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [, updateCreated] = useState(0)
-  const [, lifecycleUpdate] = useState(0)
   const [savedEdit, setSavedEdit] = useState<{ owner: string; card: Card } | null>(null)
   const currentOwner = user ? createStorageKeys(user.clientAccountId, user.userId).draft : ''
   const lifecycleKey = user ? lifecycleStorageKey(storageOwner(user.clientAccountId, user.userId)) : ''
-  const lifecyclePending = !!lifecycleKey && !!sessionStorage.getItem(lifecycleKey)
-  useEffect(() => {
-    const update = (event: Event) => {
-      if ((event as CustomEvent).detail === lifecycleKey) lifecycleUpdate((value) => value + 1)
-    }
-    window.addEventListener('trading-lifecycle-state', update)
-    return () => window.removeEventListener('trading-lifecycle-state', update)
-  }, [lifecycleKey])
+  const lifecyclePending = !!usePersistedValue(lifecycleKey || null)
   const resultKey = user ? createStorageKeys(user.clientAccountId, user.userId).result : null
   let created: Card | null = null
   if (resultKey) {
