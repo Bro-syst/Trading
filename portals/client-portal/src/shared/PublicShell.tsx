@@ -17,7 +17,7 @@ export function PublicShell({ title, children }: { title: string; children: Reac
             <span className="brandmark" aria-hidden="true">
               ↗
             </span>
-            <p className="brand">{t('brand')}</p>
+            <p className="brand">{t('brand_public')}</p>
           </div>
           <h1>{title}</h1>
           {children}

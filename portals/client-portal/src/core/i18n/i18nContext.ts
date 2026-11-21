@@ -5,7 +5,8 @@ const enMessages = {
   app_error_title: 'Client Portal could not continue',
   app_error_description: 'A safe diagnostic was recorded. Reload the portal to start a clean application session.',
   app_error_reload: 'Reload portal',
-  brand: 'OTC Desk Client Portal',
+  brand: 'Mission Control',
+  brand_public: 'Members Only',
   settings: 'Settings',
   nav_trading: 'Offers',
   settings_intro: 'Manage your profile preferences and account security.',
@@ -118,7 +119,8 @@ const enMessages = {
 export type MessageKey = keyof typeof enMessages
 
 const ruMessages: Record<MessageKey, string> = {
-  brand: 'OTC Desk Client Portal',
+  brand: 'Mission Control',
+  brand_public: 'Members Only',
   app_error_title: 'Client Portal не может продолжить работу',
   app_error_description: 'Безопасная диагностика записана. Перезагрузите портал, чтобы начать новую сессию приложения.',
   app_error_reload: 'Перезагрузить портал',
