@@ -56,8 +56,11 @@ a mocked frontend.
   purpose: [trading-audit.md](trading-audit.md).
 - **Trading module:** HTTP only in `modules/Trading/api/`. State that several
   components share through `sessionStorage` (draft and pending-operation keys)
-  goes through `model/persistedState.ts` and the key builders in
-  `model/storageKeys.ts`, not through `window` events. Modal windows use
+  is announced through `model/persistedState.ts` (keys from
+  `model/storageKeys.ts`), not through `window` events: a component writes the
+  key (`setPersisted`, or `sessionStorage.setItem` followed by an announcement
+  where the order of writes and the in-flight set matters) and readers subscribe
+  with the `usePersisted*` hooks. Modal windows use
   `ui/useModalFocus.ts` (focus trap, Escape and backdrop close through the same
   close check as the close button, focus return). The per-form busy/lock/message
   code stays inside the components. The strings of the `sessionStorage` keys are
