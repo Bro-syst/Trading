@@ -1,0 +1,451 @@
+[
+  {
+    "name": "base",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "01b691878b81888ff7be86b8a8448406ff50cd77366eebc0dc9ba531b32f5944"
+  },
+  {
+    "name": "same_json_reordered",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{ \"a\": [1, 2], \"z\": \"18.0\" }",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "01b691878b81888ff7be86b8a8448406ff50cd77366eebc0dc9ba531b32f5944"
+  },
+  {
+    "name": "different_method",
+    "method": "PATCH",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"PATCH\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "e2369e58b7a9bfafb43a61eab8dabd29d7171dd85aa68c77595e20953af03aa9"
+  },
+  {
+    "name": "different_path",
+    "method": "POST",
+    "path": "/local/v1/tasks/22222222-2222-4222-8222-222222222222/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/22222222-2222-4222-8222-222222222222/prepare\",\"query\":[]}",
+    "sha256": "85ceaf9ba987950554c62845bd43c05e9b6164083e740e7d9eac3d3307d0e537"
+  },
+  {
+    "name": "query_b_a",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "b=2&a=1",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[[\"a\",\"1\"],[\"b\",\"2\"]]}",
+    "sha256": "847395df0764939519293dabdf2c22378c0d277f73f6d14a33f72655106897b3"
+  },
+  {
+    "name": "query_a_b",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=1&b=2",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[[\"a\",\"1\"],[\"b\",\"2\"]]}",
+    "sha256": "847395df0764939519293dabdf2c22378c0d277f73f6d14a33f72655106897b3"
+  },
+  {
+    "name": "query_plus",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=one+two",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[[\"a\",\"one+two\"]]}",
+    "sha256": "ff219ea4363af8000ce39f054b6bad762d304f3f53ba3b87f2cdace414cf7552"
+  },
+  {
+    "name": "query_space",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=one%20two",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[[\"a\",\"one two\"]]}",
+    "sha256": "047bcf099081311320a5cf8945fc9feb667ebc6c3cb93c13d76a377a2a300858"
+  },
+  {
+    "name": "query_unicode",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "%D0%BF=%D0%90",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[[\"п\",\"А\"]]}",
+    "sha256": "20614c24f120740900b1a9f5078cb36cb0186bdd72f21444376f587bb835ead0"
+  },
+  {
+    "name": "query_empty",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "allow_empty": [
+      "a"
+    ],
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[[\"a\",\"\"]]}",
+    "sha256": "f950bf697db517582f6e347a3b82107e9cf447c8f02f36c2f1dd251d35402a6f"
+  },
+  {
+    "name": "absent_body",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": null,
+    "canonical_utf8": "{\"body\":{\"present\":false},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "f3cedaf9f2ffd7c6bbc050b161024a32c0dcae6ad66d739b500c8238f89fb515"
+  },
+  {
+    "name": "null_body",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "null",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":null},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "4787aa7339e3db4b0f5bea071827504db62cc8dbc10938185f70a2c86270d980"
+  },
+  {
+    "name": "empty_object",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "73d99aa6103e0f2c10211798ae5abb9812d9a8c8cb09249ba833a48c1c078c28"
+  },
+  {
+    "name": "decimal_string_changed",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18\",\"a\":[1,2]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[1,2],\"z\":\"18\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "a32ad841f44cc5a74970bb8d156e759a28cade99ab8ae022de3916cf887508d1"
+  },
+  {
+    "name": "array_order_changed",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[2,1]}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"a\":[2,1],\"z\":\"18.0\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "6889f18fada79a74a995829b0c53e3aaa3f93ea304056f9f2b0bd5c93ce2a5c4"
+  },
+  {
+    "name": "integer",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"n\":1}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"n\":1}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "136e8f209cedc865a9ed9e5912460c19dd794df5afb76431f33322c28c40b87e"
+  },
+  {
+    "name": "float",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"n\":1.0}",
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"n\":1.0}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare\",\"query\":[]}",
+    "sha256": "0cebc0d84a86f7132c93e862c06d0f9dd0e19fd640b2197507a477ede19ca4d0"
+  },
+  {
+    "name": "duplicate_query",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=1&%61=2",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "query_disallowed",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "unknown=1",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "query_missing_equals",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "query_bad_utf8",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=%FF",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "query_bad_percent",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=%2",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "query_raw_unicode",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=А",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "empty_value_not_allowed",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": "a=",
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "path_encoded",
+    "method": "POST",
+    "path": "/local/v1/tasks/%31/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "path_dot",
+    "method": "POST",
+    "path": "/local/v1/tasks/../prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "path_trailing",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare/",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "lowercase_method",
+    "method": "post",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"z\":\"18.0\",\"a\":[1,2]}",
+    "reject": true
+  },
+  {
+    "name": "duplicate_body_key",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"x\":1,\"x\":2}",
+    "reject": true
+  },
+  {
+    "name": "body_whitespace",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": " ",
+    "reject": true
+  },
+  {
+    "name": "body_nan",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"x\":NaN}",
+    "reject": true
+  },
+  {
+    "name": "body_overflow",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"x\":1e400}",
+    "reject": true
+  },
+  {
+    "name": "body_unpaired_surrogate",
+    "method": "POST",
+    "path": "/local/v1/tasks/11111111-1111-4111-8111-111111111111/prepare",
+    "query": null,
+    "allowed_query": [
+      "a",
+      "b",
+      "п"
+    ],
+    "body": "{\"x\":\"\\ud800\"}",
+    "reject": true
+  }
+]

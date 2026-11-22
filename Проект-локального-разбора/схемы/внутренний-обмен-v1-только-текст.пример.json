@@ -1,0 +1,81 @@
+{
+  "context": {
+    "task_id": "00000001-1111-4111-8111-000000000001",
+    "run_id": "00000021-1111-4111-8111-000000000021",
+    "task_revision": "r0",
+    "message_versions": [
+      {
+        "source_version_id": "00000003-1111-4111-8111-000000000003",
+        "text": "пример",
+        "author": "Источник",
+        "sent_at": "2026-11-21T10:00:00+01:00"
+      }
+    ],
+    "file_versions": [],
+    "parameters": {
+      "kind": "company",
+      "source_rate": "3.5",
+      "final_rate": "4.5",
+      "markup_pp": "1",
+      "instruction": null,
+      "instruction_scope": {
+        "kind": "selected_sources",
+        "source_version_ids": [
+          "00000003-1111-4111-8111-000000000003"
+        ],
+        "position_ids": []
+      }
+    },
+    "dialogue": [],
+    "manual_values": []
+  },
+  "extraction_results": [],
+  "analysis": {
+    "task_id": "00000001-1111-4111-8111-000000000001",
+    "run_id": "00000021-1111-4111-8111-000000000021",
+    "task_revision": "r0",
+    "outcome": "completed",
+    "response": {
+      "schema_version": 3,
+      "task_id": "00000001-1111-4111-8111-000000000001",
+      "task_revision": "r0",
+      "reply": "Для второй компании нужен БИК.",
+      "positions": [
+        {
+          "position_id": null,
+          "draft_ref": "draft-1",
+          "kind": "company",
+          "fields": [],
+          "source_ids": [
+            "00000003-1111-4111-8111-000000000003"
+          ],
+          "file_ids": []
+        },
+        {
+          "position_id": null,
+          "draft_ref": "draft-2",
+          "kind": "company",
+          "fields": [],
+          "source_ids": [
+            "00000003-1111-4111-8111-000000000003"
+          ],
+          "file_ids": []
+        }
+      ],
+      "questions": [
+        {
+          "text": "Укажите БИК второй позиции",
+          "position_ids": [],
+          "draft_refs": [
+            "draft-2"
+          ],
+          "source_ids": [
+            "00000003-1111-4111-8111-000000000003"
+          ],
+          "file_ids": []
+        }
+      ]
+    },
+    "error": null
+  }
+}

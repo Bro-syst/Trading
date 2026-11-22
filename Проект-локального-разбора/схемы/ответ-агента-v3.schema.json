@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Проект ответа модели локального разбора v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "task_revision",
+    "reply",
+    "positions",
+    "questions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "task_revision": {
+      "type": "string"
+    },
+    "reply": {
+      "type": "string"
+    },
+    "positions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "position_id",
+          "kind",
+          "fields",
+          "source_ids",
+          "file_ids",
+          "draft_ref"
+        ],
+        "properties": {
+          "position_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "company",
+              "invoice",
+              null
+            ]
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          },
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "value",
+                "source_type",
+                "reference_id",
+                "excerpt",
+                "page",
+                "uncertain"
+              ],
+              "properties": {
+                "name": {
+                  "enum": [
+                    "company.name",
+                    "company.inn",
+                    "terms.source_rate",
+                    "terms.source_rate_original",
+                    "terms.final_rate",
+                    "terms.markup_pp",
+                    "terms.subject",
+                    "terms.payment_purpose",
+                    "terms.delivery_original",
+                    "terms.delivery_days_min",
+                    "terms.delivery_days_max",
+                    "terms.delivery_day_type",
+                    "terms.vat_condition",
+                    "terms.company_vat",
+                    "terms.color",
+                    "terms.conditions",
+                    "terms.restrictions",
+                    "terms.amount",
+                    "terms.minimum",
+                    "terms.currency",
+                    "terms.groups",
+                    "bank.bik",
+                    "bank.account",
+                    "invoice.number",
+                    "invoice.date",
+                    "invoice.due_date",
+                    "invoice.amount",
+                    "invoice.currency",
+                    "invoice.subject",
+                    "invoice.vat",
+                    "invoice.description",
+                    "company.kpp",
+                    "company.ogrn"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_type": {
+                  "enum": [
+                    "message",
+                    "file",
+                    "user",
+                    "unknown"
+                  ]
+                },
+                "reference_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "excerpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "page": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "uncertain": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "draft_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "position_ids",
+          "source_ids",
+          "file_ids",
+          "draft_refs"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "position_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          },
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          },
+          "draft_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  },
+  "$id": "urn:trading:analysis-response:v3"
+}

@@ -1,0 +1,1272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:trading:telegram-enrichment:v3",
+  "title": "Проект дополнительных типов OCR и DaData v3",
+  "description": "Проектные внутренние данные; не внешнее API DaData/OpenRouter и не реализация. Композиция с существующими строгими API требует отдельных версионированных форм.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/OcrDocument"
+    },
+    {
+      "$ref": "#/$defs/CompanyIdentity"
+    },
+    {
+      "$ref": "#/$defs/DadataLookupRequest"
+    },
+    {
+      "$ref": "#/$defs/DadataLookupResponse"
+    },
+    {
+      "$ref": "#/$defs/DadataAssessment"
+    },
+    {
+      "$ref": "#/$defs/PositionEnrichment"
+    },
+    {
+      "$ref": "#/$defs/PositionEnrichmentReadback"
+    }
+  ],
+  "$defs": {
+    "CompanyIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "inn",
+        "kpp",
+        "ogrn"
+      ],
+      "properties": {
+        "kind": {
+          "const": "company_identity"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{10}|[0-9]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kpp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{9}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ogrn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{13}|[0-9]{15})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CompanyIdentifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inn",
+        "kpp",
+        "ogrn"
+      ],
+      "properties": {
+        "inn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{10}|[0-9]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kpp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{9}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ogrn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{13}|[0-9]{15})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "PageExtraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page_number",
+        "text_layer_state",
+        "ocr_state",
+        "coverage",
+        "text_layer",
+        "ocr_text",
+        "issues"
+      ],
+      "properties": {
+        "page_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text_layer_state": {
+          "enum": [
+            "present",
+            "empty",
+            "failed",
+            "not_applicable"
+          ]
+        },
+        "ocr_state": {
+          "enum": [
+            "complete",
+            "partial",
+            "failed",
+            "not_attempted"
+          ]
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "text_layer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ocr_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "unsupported",
+              "file_missing",
+              "corrupt",
+              "timeout",
+              "resource_limit",
+              "page_limit",
+              "pixel_limit",
+              "render_failed",
+              "ocr_failed",
+              "unreadable",
+              "coverage_unknown"
+            ]
+          }
+        }
+      }
+    },
+    "OcrDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "file_version_id",
+        "sha256",
+        "mime_type",
+        "total_pages",
+        "status",
+        "pages",
+        "issues"
+      ],
+      "properties": {
+        "kind": {
+          "const": "ocr_document"
+        },
+        "file_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mime_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total_pages": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "partial",
+            "failed",
+            "not_attempted"
+          ]
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageExtraction"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "unsupported",
+              "file_missing",
+              "corrupt",
+              "timeout",
+              "resource_limit",
+              "page_limit",
+              "pixel_limit",
+              "render_failed",
+              "ocr_failed",
+              "coverage_unknown"
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "sha256": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "not_attempted"
+              },
+              "total_pages": {
+                "type": "null"
+              },
+              "pages": {
+                "maxItems": 0
+              },
+              "issues": {
+                "contains": {
+                  "const": "file_missing"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "complete",
+                  "partial"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sha256": {
+                "type": "string"
+              },
+              "total_pages": {
+                "type": "integer"
+              },
+              "pages": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ],
+      "description": "При ожидании байтов sha256 и MIME могут быть null; тогда OCR не выполнялся, страниц нет и указан file_missing. После получения байтов sha256 обязателен для complete/partial. Coverage не свидетельствует о достоверности."
+    },
+    "DadataLookupRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema_version",
+        "request_id",
+        "identifiers"
+      ],
+      "properties": {
+        "kind": {
+          "const": "dadata_lookup_request"
+        },
+        "schema_version": {
+          "const": 3
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identifiers": {
+          "$ref": "#/$defs/CompanyIdentifiers"
+        }
+      },
+      "allOf": [
+        {
+          "properties": {
+            "identifiers": {
+              "properties": {
+                "inn": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "inn"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "DadataCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "inn",
+        "kpp",
+        "ogrn"
+      ],
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{10}|[0-9]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kpp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{9}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ogrn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{13}|[0-9]{15})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "DadataLookupResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema_version",
+        "request_id",
+        "provider",
+        "state",
+        "checked_at",
+        "candidates",
+        "error_code"
+      ],
+      "properties": {
+        "kind": {
+          "const": "dadata_lookup_response"
+        },
+        "schema_version": {
+          "const": 3
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "provider": {
+          "const": "dadata"
+        },
+        "state": {
+          "enum": [
+            "ok",
+            "not_found",
+            "unavailable",
+            "error"
+          ]
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DadataCandidate"
+          },
+          "maxItems": 100
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "authentication",
+                "forbidden",
+                "rate_limited",
+                "timeout",
+                "network",
+                "upstream",
+                "invalid_response"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "candidates": {
+                "minItems": 1
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_found"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unavailable",
+                  "error"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DadataAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "assessment_id",
+        "position_id",
+        "position_revision",
+        "target_instance_ref",
+        "identity_snapshot",
+        "lookup_request_id",
+        "checked_at",
+        "status",
+        "candidates",
+        "selected_candidate_index",
+        "selection_reason",
+        "error_code"
+      ],
+      "properties": {
+        "kind": {
+          "const": "dadata_assessment"
+        },
+        "assessment_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "target_instance_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identity_snapshot": {
+          "$ref": "#/$defs/CompanyIdentity"
+        },
+        "lookup_request_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "not_checked",
+            "pending",
+            "match",
+            "mismatch",
+            "ambiguous",
+            "not_found",
+            "unavailable",
+            "error",
+            "stale"
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DadataCandidate"
+          },
+          "maxItems": 100
+        },
+        "selected_candidate_index": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selection_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "authentication",
+                "forbidden",
+                "rate_limited",
+                "timeout",
+                "network",
+                "upstream",
+                "invalid_response"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_checked"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "lookup_request_id": {
+                "type": "null"
+              },
+              "checked_at": {
+                "type": "null"
+              },
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "null"
+              },
+              "selected_candidate_index": {
+                "type": "null"
+              },
+              "selection_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "pending"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "lookup_request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "checked_at": {
+                "type": "null"
+              },
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "null"
+              },
+              "selected_candidate_index": {
+                "type": "null"
+              },
+              "selection_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "match",
+                  "mismatch",
+                  "ambiguous"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "lookup_request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "candidates": {
+                "minItems": 1
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_found"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "lookup_request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "null"
+              },
+              "selected_candidate_index": {
+                "type": "null"
+              },
+              "selection_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "unavailable",
+                  "error"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "lookup_request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "string"
+              },
+              "selected_candidate_index": {
+                "type": "null"
+              },
+              "selection_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "stale"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "lookup_request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "selected_candidate_index": {
+                "type": "integer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "selection_reason": {
+                "type": "string"
+              },
+              "candidates": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "selection_reason": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "description": "При stale история хранится без заявления об актуальности. Проверка выбранного индекса на границы массива и сверка идентификаторов, позиции, ревизии и сервера выполняется сервисом."
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "origin",
+        "source_version_id",
+        "file_version_id",
+        "page_number",
+        "description"
+      ],
+      "properties": {
+        "field": {
+          "enum": [
+            "company.name",
+            "company.inn",
+            "company.kpp",
+            "company.ogrn"
+          ]
+        },
+        "origin": {
+          "enum": [
+            "message",
+            "file",
+            "user",
+            "dadata"
+          ]
+        },
+        "source_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "page_number": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CompanyResolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "existing_company_id",
+        "existing_company_revision",
+        "reason"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "create",
+            "use_existing",
+            "unresolved"
+          ]
+        },
+        "existing_company_id": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "existing_company_revision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "use_existing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "existing_company_id": {
+                "type": "integer"
+              },
+              "existing_company_revision": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "create",
+                  "unresolved"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "existing_company_id": {
+                "type": "null"
+              },
+              "existing_company_revision": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PositionEnrichment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema_version",
+        "position_id",
+        "position_revision",
+        "company",
+        "provenance",
+        "company_resolution",
+        "dadata_assessment"
+      ],
+      "properties": {
+        "kind": {
+          "const": "position_enrichment"
+        },
+        "schema_version": {
+          "const": 3
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "company": {
+          "$ref": "#/$defs/CompanyIdentity"
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "company_resolution": {
+          "$ref": "#/$defs/CompanyResolution"
+        },
+        "dadata_assessment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DadataAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "PositionEnrichmentReadback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema_version",
+        "position_id",
+        "server_revision",
+        "company",
+        "provenance",
+        "company_resolution",
+        "dadata_assessment",
+        "recorded_at",
+        "verification_origin",
+        "position_revision",
+        "assessment_freshness"
+      ],
+      "properties": {
+        "kind": {
+          "const": "position_enrichment_readback"
+        },
+        "schema_version": {
+          "const": 3
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "server_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "company": {
+          "$ref": "#/$defs/CompanyIdentity"
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "company_resolution": {
+          "$ref": "#/$defs/CompanyResolution"
+        },
+        "dadata_assessment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DadataAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "verification_origin": {
+          "const": "client_reported"
+        },
+        "position_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Ревизия локального снимка, переданного клиентом; не серверная ревизия."
+        },
+        "assessment_freshness": {
+          "enum": [
+            "current",
+            "stale",
+            "unknown",
+            "not_applicable"
+          ],
+          "description": "Актуальность сохранённой оценки относительно общей компании на момент чтения; не изменяет исторический результат."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "dadata_assessment": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "dadata_assessment"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assessment_freshness": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "assessment_freshness": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "unknown"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,239 @@
+[
+  {
+    "schema": "OcrDocument",
+    "valid": true,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": null,
+      "mime_type": null,
+      "total_pages": null,
+      "status": "not_attempted",
+      "pages": [],
+      "issues": [
+        "file_missing"
+      ]
+    },
+    "case": "Файл ещё ожидается"
+  },
+  {
+    "schema": "OcrDocument",
+    "valid": false,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": null,
+      "mime_type": null,
+      "total_pages": null,
+      "status": "complete",
+      "pages": [],
+      "issues": [
+        "file_missing"
+      ]
+    },
+    "case": "Нельзя закончить без полученных байтов"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "match",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "0012345678",
+          "kpp": "001234567",
+          "ogrn": "0012345678901"
+        }
+      ],
+      "selected_candidate_index": 0,
+      "selection_reason": "Выбран оператором после сверки",
+      "error_code": null
+    },
+    "case": "Совпадение и явный выбор"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": false,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "match",
+      "candidates": [],
+      "selected_candidate_index": null,
+      "selection_reason": null,
+      "error_code": null
+    },
+    "case": "Совпадение без кандидатов"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": false,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "match",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "0012345678",
+          "kpp": "001234567",
+          "ogrn": "0012345678901"
+        }
+      ],
+      "selected_candidate_index": 0,
+      "selection_reason": "Выбран оператором после сверки",
+      "error_code": "network"
+    },
+    "case": "Успешный статус с сетевой ошибкой"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "unavailable",
+      "candidates": [],
+      "selected_candidate_index": null,
+      "selection_reason": null,
+      "error_code": "timeout"
+    },
+    "case": "Временная ошибка не является совпадением"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": false,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "test-instance",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "match",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "0012345678",
+          "kpp": "001234567",
+          "ogrn": "0012345678901"
+        }
+      ],
+      "selected_candidate_index": 0,
+      "selection_reason": "Выбран оператором после сверки",
+      "error_code": null
+    },
+    "case": "Идентификатор экземпляра не является UUID"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": null,
+      "checked_at": null,
+      "status": "not_checked",
+      "candidates": [],
+      "selected_candidate_index": null,
+      "selection_reason": null,
+      "error_code": null
+    },
+    "case": "Отсутствие проверки"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": null,
+      "status": "pending",
+      "candidates": [],
+      "selected_candidate_index": null,
+      "selection_reason": null,
+      "error_code": null
+    },
+    "case": "Ожидание ответа"
+  }
+]

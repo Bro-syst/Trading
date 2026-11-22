@@ -1,0 +1,5772 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Проект локального API v0 — определения JSON",
+  "description": "Не реализованный и не согласованный проект. Проверка DTO выполняется через соответствующий $defs; маршруты описаны в x-routes. Семантика и ограничения состояния проверяются сервисом. Некоторые ответы и история ещё не определены в ТЗ.",
+  "x-prefix": "/local/v1",
+  "x-routes": {
+    "GET /session": {
+      "request": null,
+      "response": "#/$defs/SessionResponse",
+      "session_required": false
+    },
+    "POST /login": {
+      "request": "#/$defs/LoginRequest",
+      "response": "#/$defs/LoginResponse",
+      "idempotency_key_required": false,
+      "session_required": false,
+      "origin_required": true,
+      "csrf_required": false
+    },
+    "POST /logout": {
+      "request": null,
+      "response": "#/$defs/LogoutResponse",
+      "idempotency_key_required": false,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "GET /status": {
+      "request": null,
+      "response": "#/$defs/StatusResponse",
+      "session_required": true
+    },
+    "GET /chats": {
+      "request": null,
+      "response": "#/$defs/ChatsResponse",
+      "query": "#/$defs/PeriodQuery",
+      "session_required": true
+    },
+    "GET /chats/{chat_id}/messages": {
+      "request": null,
+      "response": "#/$defs/MessagesResponse",
+      "query": "#/$defs/PeriodQuery",
+      "session_required": true
+    },
+    "GET /files/{file_id}/preview": {
+      "request": null,
+      "response": null,
+      "query": "#/$defs/PreviewQuery",
+      "session_required": true
+    },
+    "GET /mappings": {
+      "request": null,
+      "response": "#/$defs/MappingsResponse",
+      "session_required": true
+    },
+    "GET /target-chats": {
+      "request": null,
+      "response": "#/$defs/TargetChatsResponse",
+      "query": "#/$defs/TargetChatsQuery",
+      "session_required": true
+    },
+    "POST /mappings": {
+      "request": "#/$defs/MappingRequest",
+      "response": "#/$defs/MappingResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks": {
+      "request": "#/$defs/CreateTaskRequest",
+      "response": "#/$defs/TaskResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "GET /tasks/{task_id}": {
+      "request": null,
+      "response": "#/$defs/TaskDetailResponse",
+      "session_required": true,
+      "query": "#/$defs/TaskDetailQuery"
+    },
+    "PATCH /tasks/{task_id}/drafts/{position_id}": {
+      "request": "#/$defs/PatchDraftRequest",
+      "response": "#/$defs/PatchDraftResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/analysis": {
+      "request": "#/$defs/RevisionRequest",
+      "response": "#/$defs/RunResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/messages": {
+      "request": "#/$defs/DialogRequest",
+      "response": "#/$defs/DialogMessageResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/analysis/{run_id}/cancel": {
+      "request": "#/$defs/RevisionRequest",
+      "response": "#/$defs/CancelResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/prepare": {
+      "request": "#/$defs/PrepareRequest",
+      "response": "#/$defs/PrepareResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /submissions": {
+      "request": "#/$defs/SubmitRequest",
+      "response": "#/$defs/SubmitResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "GET /submissions/{submission_id}": {
+      "request": null,
+      "response": "#/$defs/SubmissionResponse",
+      "session_required": true
+    },
+    "POST /tasks/{task_id}/disposition": {
+      "request": "#/$defs/DispositionRequest",
+      "response": "#/$defs/RevisionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "GET /chats/{chat_id}/tasks": {
+      "request": null,
+      "response": "#/$defs/TasksResponse",
+      "query": "#/$defs/TaskListQuery",
+      "session_required": true
+    },
+    "GET /tasks/{task_id}/messages": {
+      "request": null,
+      "response": "#/$defs/DialogResponse",
+      "query": "#/$defs/CursorQuery",
+      "session_required": true
+    },
+    "GET /submissions": {
+      "request": null,
+      "response": "#/$defs/SubmissionsResponse",
+      "query": "#/$defs/SubmissionsQuery",
+      "session_required": true
+    },
+    "GET /submissions/by-key/{key}": {
+      "request": null,
+      "response": "#/$defs/SubmissionResponse",
+      "session_required": true
+    },
+    "PATCH /tasks/{task_id}/selection": {
+      "request": "#/$defs/SelectionRequest",
+      "response": "#/$defs/SelectionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/links/preview": {
+      "request": "#/$defs/LinksPreviewRequest",
+      "response": "#/$defs/LinksPreviewResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/links/apply": {
+      "request": "#/$defs/LinksApplyRequest",
+      "response": "#/$defs/LinksApplyResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/files/{version_id}/review": {
+      "request": "#/$defs/FileReviewRequest",
+      "response": "#/$defs/DraftResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/files/{version_id}/attachment": {
+      "request": "#/$defs/FileAttachmentRequest",
+      "response": "#/$defs/DraftResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/drafts/{position_id}/check": {
+      "request": "#/$defs/CheckRequest",
+      "response": "#/$defs/DraftResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /chats/{chat_id}/messages/{message_id}/view": {
+      "request": "#/$defs/ViewRequest",
+      "response": "#/$defs/ActionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /submissions/{submission_id}/reconcile": {
+      "request": "#/$defs/EmptyRequest",
+      "response": "#/$defs/SubmissionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /submissions/{submission_id}/markdown-status": {
+      "request": "#/$defs/MarkdownStatusRequest",
+      "response": "#/$defs/ActionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "GET /tasks/{task_id}/history": {
+      "request": null,
+      "response": "#/$defs/TaskHistoryResponse",
+      "query": "#/$defs/CursorQuery",
+      "session_required": true
+    },
+    "GET /tasks/{task_id}/links/history": {
+      "request": null,
+      "response": "#/$defs/LinkHistoryResponse",
+      "query": "#/$defs/CursorQuery",
+      "session_required": true
+    }
+  },
+  "x-error-statuses": {
+    "400": [],
+    "401": [],
+    "403": [],
+    "404": [],
+    "409": [
+      "stale_revision",
+      "overlap",
+      "snapshot_changed",
+      "idempotency_conflict"
+    ],
+    "413": [
+      "file_too_large"
+    ],
+    "422": [
+      "invalid_input",
+      "missing_bank",
+      "unconfirmed_link",
+      "blocked"
+    ],
+    "423": [
+      "busy"
+    ],
+    "429": [
+      "rate_limited"
+    ],
+    "503": [
+      "archive_unavailable",
+      "agent_unavailable",
+      "server_unavailable"
+    ]
+  },
+  "$defs": {
+    "UUID": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    },
+    "Revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "Hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Issue": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "code",
+        "description",
+        "blocking",
+        "source_refs"
+      ],
+      "additionalProperties": false
+    },
+    "InstructionScope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "selected_sources"
+            },
+            "source_version_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UUID"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "position_ids": {
+              "type": "array",
+              "maxItems": 0
+            }
+          },
+          "required": [
+            "kind",
+            "source_version_ids",
+            "position_ids"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "selected_positions"
+            },
+            "source_version_ids": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "position_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UUID"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "source_version_ids",
+            "position_ids"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "LocalEvidence": {
+      "type": "object",
+      "properties": {
+        "assertion_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "field": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 16384
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "message"
+                },
+                "local_source_version_id": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "local_attachment_version_id": {
+                  "type": "null"
+                },
+                "quote": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decision_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/UUID"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scope": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "uniqueItems": true
+                },
+                "decided_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "local_source_version_id",
+                "local_attachment_version_id",
+                "quote",
+                "start",
+                "end",
+                "page",
+                "region",
+                "decision_id",
+                "scope",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "file"
+                },
+                "local_source_version_id": {
+                  "type": "null"
+                },
+                "local_attachment_version_id": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "quote": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decision_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/UUID"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scope": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "uniqueItems": true
+                },
+                "decided_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "local_source_version_id",
+                "local_attachment_version_id",
+                "quote",
+                "start",
+                "end",
+                "page",
+                "region",
+                "decision_id",
+                "scope",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "user"
+                },
+                "local_source_version_id": {
+                  "type": "null"
+                },
+                "local_attachment_version_id": {
+                  "type": "null"
+                },
+                "quote": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decision_id": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "scope": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "maxItems": 1
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "type",
+                "local_source_version_id",
+                "local_attachment_version_id",
+                "quote",
+                "start",
+                "end",
+                "page",
+                "region",
+                "decision_id",
+                "scope",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assertion_id",
+        "field",
+        "value",
+        "source",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "Mapping": {
+      "type": "object",
+      "properties": {
+        "archive_chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "target_chat_id": {
+          "type": "integer"
+        },
+        "target_name": {
+          "type": "string"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "archive_chat_id",
+        "target_chat_id",
+        "target_name",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "Chat": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "telegram_chat_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "unseen": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unanalysed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "questions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_received_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mapping": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mapping"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "telegram_chat_id",
+        "name",
+        "unseen",
+        "unanalysed",
+        "questions",
+        "last_received_at",
+        "mapping"
+      ],
+      "additionalProperties": false
+    },
+    "File": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "version": {
+          "$ref": "#/$defs/Revision"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "received": {
+          "enum": [
+            "pending",
+            "saved",
+            "missing",
+            "corrupt"
+          ]
+        },
+        "analysis": {
+          "enum": [
+            "unread",
+            "partial",
+            "read",
+            "failed"
+          ]
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "link_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "link_revision": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Revision"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "human_review": {
+                "enum": [
+                  "unreviewed",
+                  "reviewed"
+                ]
+              },
+              "attachment": {
+                "enum": [
+                  "not_selected",
+                  "selected",
+                  "uploaded",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "position_id",
+              "link_id",
+              "link_revision",
+              "human_review",
+              "attachment"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "version_id",
+        "version",
+        "name",
+        "mime",
+        "size",
+        "sha256",
+        "received",
+        "analysis",
+        "uses"
+      ],
+      "additionalProperties": false
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "sent_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/File"
+          }
+        },
+        "relations": {
+          "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/TelegramRelations"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "local_relations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "reply",
+                  "external_reply",
+                  "forward"
+                ]
+              },
+              "local_chat_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "local_message_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "enum": [
+                  "resolved",
+                  "unavailable",
+                  "ambiguous"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "local_chat_id",
+              "local_message_id",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "id",
+        "source_version_id",
+        "chat_id",
+        "sent_at",
+        "author",
+        "text",
+        "attachments",
+        "relations",
+        "problems",
+        "local_relations"
+      ],
+      "additionalProperties": false
+    },
+    "Task": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "title": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "source_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "markup_pp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction_scope": {
+          "$ref": "#/$defs/InstructionScope"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "queued",
+            "analyzing",
+            "needs_review",
+            "ready",
+            "deferred",
+            "completed",
+            "failed"
+          ]
+        },
+        "message_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "file_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "chat_id",
+        "revision",
+        "title",
+        "created_at",
+        "kind",
+        "source_rate",
+        "final_rate",
+        "markup_pp",
+        "instruction",
+        "instruction_scope",
+        "state",
+        "message_versions",
+        "file_versions",
+        "run_id"
+      ],
+      "additionalProperties": false
+    },
+    "DraftCard": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "company": {
+          "type": "object",
+          "properties": {
+            "existing_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_version": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Revision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inn": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inn_status": {
+              "enum": [
+                "missing",
+                "unverified",
+                "verified",
+                "conflict"
+              ]
+            },
+            "confirmation_kind": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirmation_source": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "existing_id",
+            "expected_version",
+            "name",
+            "inn",
+            "inn_status",
+            "confirmation_kind",
+            "confirmation_source"
+          ],
+          "additionalProperties": false
+        },
+        "bank": {
+          "type": "object",
+          "properties": {
+            "bik": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "account": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "check": {
+              "enum": [
+                "unchecked",
+                "valid",
+                "invalid",
+                "unsupported"
+              ]
+            },
+            "decision": {
+              "anyOf": [
+                {
+                  "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/BankDecision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "bik",
+            "account",
+            "check",
+            "decision"
+          ],
+          "additionalProperties": false
+        },
+        "terms": {
+          "type": "object",
+          "properties": {
+            "source_rate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source_rate_original": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "markup_pp": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "final_rate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "subject": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_purpose": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_original": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_days_min": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_days_max": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_day_type": {
+              "enum": [
+                "working",
+                "calendar",
+                "unspecified",
+                null
+              ]
+            },
+            "vat_condition": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "company_vat": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "restrictions": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "minimum": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "color": {
+              "enum": [
+                "green",
+                "yellow",
+                null
+              ]
+            },
+            "conditions": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "source_rate",
+            "source_rate_original",
+            "markup_pp",
+            "final_rate",
+            "subject",
+            "payment_purpose",
+            "delivery_original",
+            "delivery_days_min",
+            "delivery_days_max",
+            "delivery_day_type",
+            "vat_condition",
+            "company_vat",
+            "groups",
+            "restrictions",
+            "amount",
+            "minimum",
+            "currency",
+            "color",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        "invoice": {
+          "anyOf": [
+            {
+              "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/InvoiceInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalEvidence"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "group_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupItem"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "company",
+        "bank",
+        "terms",
+        "invoice",
+        "provenance",
+        "issues",
+        "group_items"
+      ],
+      "additionalProperties": false
+    },
+    "Draft": {
+      "type": "object",
+      "properties": {
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "card": {
+          "$ref": "#/$defs/DraftCard"
+        },
+        "client_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "needs_review",
+            "ready",
+            "checked",
+            "deferred",
+            "submitting",
+            "saved",
+            "partial",
+            "unknown",
+            "error"
+          ]
+        }
+      },
+      "required": [
+        "position_id",
+        "revision",
+        "card",
+        "client_text",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "LinkRecord": {
+      "type": "object",
+      "properties": {
+        "link_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "attachment_version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "basis": {
+          "enum": [
+            "telegram",
+            "user"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "confirm",
+            "reject",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "enum": [
+            "primary",
+            "supporting",
+            "company",
+            "invoice"
+          ]
+        }
+      },
+      "required": [
+        "link_id",
+        "revision",
+        "position_id",
+        "source_version_id",
+        "attachment_version_id",
+        "basis",
+        "decision",
+        "reason",
+        "decision_id",
+        "role"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "basis": {
+                "const": "user"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_id": {
+                "$ref": "#/$defs/UUID"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "decision_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "attachment_version_id": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "enum": [
+                  "primary",
+                  "supporting"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "role": {
+                "enum": [
+                  "company",
+                  "invoice",
+                  "supporting"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Question": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "text": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "answered"
+          ]
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "position_ids",
+        "text",
+        "state",
+        "source_refs"
+      ],
+      "additionalProperties": false
+    },
+    "ConfirmationSnapshot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "hash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "instance_ref": {
+              "$ref": "#/$defs/UUID"
+            },
+            "mapping_revision": {
+              "$ref": "#/$defs/Revision"
+            },
+            "archive_chat_id": {
+              "$ref": "#/$defs/UUID"
+            },
+            "target_chat_id": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "label",
+            "origin",
+            "instance_ref",
+            "mapping_revision",
+            "archive_chat_id",
+            "target_chat_id"
+          ],
+          "additionalProperties": false
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "draft_revision": {
+                "$ref": "#/$defs/Revision"
+              },
+              "card": {
+                "$ref": "#/$defs/SnapshotCard"
+              },
+              "client_text": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "local_source_version_id": {
+                      "$ref": "#/$defs/UUID"
+                    },
+                    "source_fingerprint": {
+                      "$ref": "#/$defs/Hash"
+                    },
+                    "role": {
+                      "enum": [
+                        "primary",
+                        "supporting"
+                      ]
+                    },
+                    "basis": {
+                      "enum": [
+                        "telegram",
+                        "user"
+                      ]
+                    },
+                    "decision_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/UUID"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "local_source_version_id",
+                    "source_fingerprint",
+                    "role",
+                    "basis",
+                    "decision_id"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "basis": {
+                            "const": "user"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "decision_id": {
+                            "$ref": "#/$defs/UUID"
+                          }
+                        }
+                      },
+                      "else": {
+                        "properties": {
+                          "decision_id": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "maxItems": 100
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "local_attachment_version_id": {
+                      "$ref": "#/$defs/UUID"
+                    },
+                    "source_version_id": {
+                      "$ref": "#/$defs/UUID"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/Hash"
+                    },
+                    "role": {
+                      "enum": [
+                        "company",
+                        "invoice",
+                        "supporting"
+                      ]
+                    },
+                    "attach": {
+                      "type": "boolean"
+                    },
+                    "basis": {
+                      "enum": [
+                        "telegram",
+                        "user"
+                      ]
+                    },
+                    "decision_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/UUID"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "local_attachment_version_id",
+                    "source_version_id",
+                    "sha256",
+                    "role",
+                    "attach",
+                    "basis",
+                    "decision_id"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "basis": {
+                            "const": "user"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "decision_id": {
+                            "$ref": "#/$defs/UUID"
+                          }
+                        }
+                      },
+                      "else": {
+                        "properties": {
+                          "decision_id": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "maxItems": 100
+              },
+              "instruction_scope": {
+                "$ref": "#/$defs/InstructionScope"
+              },
+              "decisions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LocalDecision"
+                },
+                "maxItems": 1000
+              }
+            },
+            "required": [
+              "position_id",
+              "draft_revision",
+              "card",
+              "client_text",
+              "sources",
+              "files",
+              "instruction_scope",
+              "decisions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "task_input": {
+          "$ref": "#/$defs/SnapshotTaskInput"
+        }
+      },
+      "required": [
+        "id",
+        "hash",
+        "task_revision",
+        "target",
+        "positions",
+        "task_input"
+      ],
+      "additionalProperties": false
+    },
+    "Submission": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "running",
+            "partial",
+            "unknown",
+            "completed",
+            "failed"
+          ]
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "state": {
+                "type": "string"
+              },
+              "server_ids": {
+                "type": "object",
+                "properties": {
+                  "offer_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "term_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "company_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "invoice_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "offer_id",
+                  "term_ids",
+                  "company_id",
+                  "invoice_id"
+                ],
+                "additionalProperties": false
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "prepared",
+                        "sending",
+                        "confirmed",
+                        "rejected",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "readback": {
+                "anyOf": [
+                  {
+                    "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/PositionSnapshotV2"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "markdown_state": {
+                "enum": [
+                  "not_updated",
+                  "updated",
+                  "unavailable"
+                ]
+              }
+            },
+            "required": [
+              "position_id",
+              "state",
+              "server_ids",
+              "steps",
+              "readback",
+              "markdown_state"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "positions"
+      ],
+      "additionalProperties": false
+    },
+    "LinkChange": {
+      "type": "object",
+      "properties": {
+        "link_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_link_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Revision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "attachment_version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "action": {
+          "enum": [
+            "confirm",
+            "reject",
+            "unknown",
+            "unlink"
+          ]
+        },
+        "basis": {
+          "enum": [
+            "telegram",
+            "user"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "enum": [
+            "primary",
+            "supporting",
+            "company",
+            "invoice"
+          ]
+        }
+      },
+      "required": [
+        "link_id",
+        "expected_link_revision",
+        "position_id",
+        "source_version_id",
+        "attachment_version_id",
+        "action",
+        "basis",
+        "reason",
+        "role"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "attachment_version_id": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "enum": [
+                  "primary",
+                  "supporting"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "role": {
+                "enum": [
+                  "company",
+                  "invoice",
+                  "supporting"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "reject",
+                  "unlink"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DraftPatch": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "company",
+            "invoice"
+          ]
+        },
+        "company": {
+          "type": "object",
+          "properties": {
+            "existing_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_version": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "inn": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inn_status": {
+              "enum": [
+                "missing",
+                "unverified",
+                "verified",
+                "conflict"
+              ]
+            },
+            "confirmation_kind": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirmation_source": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "bank": {
+          "type": "object",
+          "properties": {
+            "bik": {
+              "type": "string",
+              "pattern": "^[0-9]{9}$"
+            },
+            "account": {
+              "type": "string",
+              "pattern": "^[0-9]{20}$"
+            },
+            "check": {
+              "enum": [
+                "valid",
+                "invalid",
+                "unsupported"
+              ]
+            },
+            "decision": {
+              "anyOf": [
+                {
+                  "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/BankDecision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "terms": {
+          "type": "object",
+          "properties": {
+            "source_rate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source_rate_original": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "markup_pp": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "final_rate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "subject": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_purpose": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_original": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_days_min": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_days_max": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_day_type": {
+              "enum": [
+                "working",
+                "calendar",
+                "unspecified",
+                null
+              ]
+            },
+            "vat_condition": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "company_vat": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "restrictions": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "minimum": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "color": {
+              "enum": [
+                "green",
+                "yellow",
+                null
+              ]
+            },
+            "conditions": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "invoice": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "existing_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expected_version": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "number": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "date": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "due_date": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "amount": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "currency": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "vat": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "link_reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalEvidence"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "client_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupItem"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "company"
+                ]
+              },
+              {
+                "required": [
+                  "bank"
+                ]
+              },
+              {
+                "required": [
+                  "terms"
+                ]
+              },
+              {
+                "required": [
+                  "invoice"
+                ]
+              },
+              {
+                "required": [
+                  "provenance"
+                ]
+              },
+              {
+                "required": [
+                  "issues"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "provenance"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "terms"
+            ],
+            "properties": {
+              "terms": {
+                "required": [
+                  "groups"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "group_items"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "group_items"
+            ]
+          },
+          "then": {
+            "required": [
+              "terms"
+            ],
+            "properties": {
+              "terms": {
+                "required": [
+                  "groups"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "request_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "request_id",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "PageQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SessionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "authenticated": {
+          "type": "boolean"
+        },
+        "csrf_token": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "authenticated",
+        "csrf_token"
+      ],
+      "additionalProperties": false
+    },
+    "LoginRequest": {
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "password"
+      ],
+      "additionalProperties": false
+    },
+    "StatusResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "archive": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "ready",
+                "unavailable",
+                "partial"
+              ]
+            },
+            "last_received_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "last_received_at"
+          ],
+          "additionalProperties": false
+        },
+        "agent": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "ready",
+                "unavailable",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirmed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "label",
+            "confirmed"
+          ],
+          "additionalProperties": false
+        },
+        "markdown": {
+          "const": "manual"
+        }
+      },
+      "required": [
+        "schema_version",
+        "archive",
+        "agent",
+        "target",
+        "markdown"
+      ],
+      "additionalProperties": false
+    },
+    "ChatsResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Chat"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "MessagesResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Message"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "TasksResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "SubmissionsResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Submission"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "TargetChatsResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "enum": [
+                  "telegram",
+                  "whatsapp",
+                  "unknown"
+                ]
+              },
+              "revision": {
+                "$ref": "#/$defs/Revision"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "platform",
+              "revision"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "DialogResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "role": {
+                "enum": [
+                  "user",
+                  "agent"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "position_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "role",
+              "text",
+              "created_at",
+              "position_ids"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "MappingsResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mapping"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "MappingRequest": {
+      "type": "object",
+      "properties": {
+        "archive_chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "target_chat_id": {
+          "type": "integer"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Revision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "archive_chat_id",
+        "target_chat_id",
+        "expected_revision",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "MappingResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "mapping": {
+          "$ref": "#/$defs/Mapping"
+        }
+      },
+      "required": [
+        "schema_version",
+        "mapping"
+      ],
+      "additionalProperties": false
+    },
+    "CreateTaskRequest": {
+      "type": "object",
+      "properties": {
+        "chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "file_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "instruction_scope": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "selected_sources"
+            },
+            "source_version_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UUID"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "position_ids": {
+              "type": "array",
+              "maxItems": 0
+            }
+          },
+          "required": [
+            "kind",
+            "source_version_ids",
+            "position_ids"
+          ],
+          "additionalProperties": false
+        },
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "source_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "markup_pp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "chat_id",
+        "title",
+        "message_versions",
+        "file_versions",
+        "instruction_scope",
+        "kind",
+        "source_rate",
+        "final_rate",
+        "markup_pp",
+        "instruction"
+      ],
+      "additionalProperties": false
+    },
+    "TaskResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        }
+      },
+      "required": [
+        "schema_version",
+        "task"
+      ],
+      "additionalProperties": false
+    },
+    "TaskDetailResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LinkRecord"
+          },
+          "maxItems": 100
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Draft"
+          },
+          "maxItems": 100
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "maxItems": 100
+        },
+        "source_changed": {
+          "type": "boolean"
+        },
+        "links_next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "positions_next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "questions_next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "task",
+        "links",
+        "positions",
+        "questions",
+        "source_changed",
+        "links_next_cursor",
+        "positions_next_cursor",
+        "questions_next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PatchDraftRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "changes": {
+          "$ref": "#/$defs/DraftPatch"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "changes",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "DraftResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "draft": {
+          "$ref": "#/$defs/Draft"
+        }
+      },
+      "required": [
+        "schema_version",
+        "draft"
+      ],
+      "additionalProperties": false
+    },
+    "RevisionRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "expected_revision"
+      ],
+      "additionalProperties": false
+    },
+    "RunResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "run_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "state": {
+          "const": "queued"
+        }
+      },
+      "required": [
+        "schema_version",
+        "run_id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "DialogRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "text": {
+          "type": "string"
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "expected_revision",
+        "text",
+        "position_ids"
+      ],
+      "additionalProperties": false
+    },
+    "DialogMessageResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "message_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "message_id",
+        "task_revision",
+        "run_id"
+      ],
+      "additionalProperties": false
+    },
+    "CancelResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "state": {
+          "enum": [
+            "cancel_requested",
+            "cancelled",
+            "completed"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "PrepareRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "expected_revision",
+        "position_ids"
+      ],
+      "additionalProperties": false
+    },
+    "PrepareResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ConfirmationSnapshot"
+        },
+        "blocking": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "snapshot",
+        "blocking",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "SubmitRequest": {
+      "type": "object",
+      "properties": {
+        "submission_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "snapshot_hash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "submission_id",
+        "snapshot_id",
+        "snapshot_hash",
+        "position_ids"
+      ],
+      "additionalProperties": false
+    },
+    "SubmitResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "submission_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "state": {
+          "const": "queued"
+        }
+      },
+      "required": [
+        "schema_version",
+        "submission_id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "SubmissionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "submission": {
+          "$ref": "#/$defs/Submission"
+        }
+      },
+      "required": [
+        "schema_version",
+        "submission"
+      ],
+      "additionalProperties": false
+    },
+    "DispositionRequest": {
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "expected_revision": {
+              "$ref": "#/$defs/Revision"
+            },
+            "position_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/UUID"
+              },
+              "uniqueItems": true
+            },
+            "action": {
+              "enum": [
+                "save",
+                "defer",
+                "not_offer",
+                "resume"
+              ]
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "expected_source_version_id": {
+                    "$ref": "#/$defs/UUID"
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "expected_source_version_id"
+                ],
+                "additionalProperties": false
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "expected_revision",
+            "position_ids",
+            "messages",
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "not_offer"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RevisionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "schema_version",
+        "task_revision"
+      ],
+      "additionalProperties": false
+    },
+    "SelectionRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "message_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "file_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "instruction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction_scope": {
+          "$ref": "#/$defs/InstructionScope"
+        },
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "source_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "markup_pp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "message_versions",
+        "file_versions",
+        "instruction",
+        "title",
+        "instruction_scope",
+        "kind",
+        "source_rate",
+        "final_rate",
+        "markup_pp"
+      ],
+      "additionalProperties": false
+    },
+    "SelectionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "task": {
+          "$ref": "#/$defs/Task"
+        },
+        "overlaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "task",
+        "overlaps"
+      ],
+      "additionalProperties": false
+    },
+    "LinksPreviewRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LinkChange"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "expected_revision",
+        "changes"
+      ],
+      "additionalProperties": false
+    },
+    "LinksPreviewResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "preview_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "preview_hash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "affected_positions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "preview_id",
+        "preview_hash",
+        "affected_positions",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "LinksApplyRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "preview_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "preview_hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "preview_id",
+        "preview_hash"
+      ],
+      "additionalProperties": false
+    },
+    "FileReviewRequest": {
+      "type": "object",
+      "properties": {
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "action": {
+          "enum": [
+            "reviewed",
+            "unreviewed"
+          ]
+        }
+      },
+      "required": [
+        "position_id",
+        "expected_revision",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "FileAttachmentRequest": {
+      "type": "object",
+      "properties": {
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "action": {
+          "enum": [
+            "select",
+            "deselect"
+          ]
+        }
+      },
+      "required": [
+        "position_id",
+        "expected_revision",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "CheckRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "action": {
+          "enum": [
+            "check",
+            "uncheck"
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "EmptyRequest": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "MarkdownStatusRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "confirm_updated"
+        },
+        "source_ref": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "source_ref",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "PeriodQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CursorQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "PreviewQuery": {
+      "type": "object",
+      "properties": {
+        "version_id": {
+          "$ref": "#/$defs/UUID"
+        }
+      },
+      "required": [
+        "version_id"
+      ],
+      "additionalProperties": false
+    },
+    "TargetChatsQuery": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "TaskListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "queued",
+            "analyzing",
+            "needs_review",
+            "ready",
+            "deferred",
+            "completed",
+            "failed"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SubmissionsQuery": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "LoginResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "authenticated": {
+          "const": true
+        },
+        "csrf_token": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "schema_version",
+        "authenticated",
+        "csrf_token"
+      ],
+      "additionalProperties": false
+    },
+    "LogoutResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "authenticated": {
+          "const": false
+        },
+        "csrf_token": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "authenticated",
+        "csrf_token"
+      ],
+      "additionalProperties": false
+    },
+    "ActionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "additionalProperties": false
+    },
+    "LinksApplyResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalDecision"
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "schema_version",
+        "task_revision",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "TaskDetailQuery": {
+      "type": "object",
+      "properties": {
+        "links_cursor": {
+          "type": "string"
+        },
+        "positions_cursor": {
+          "type": "string"
+        },
+        "questions_cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "TaskHistoryEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "message_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalDecision"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "task_revision",
+        "occurred_at",
+        "action",
+        "position_ids",
+        "message_ids",
+        "reason",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "LinkHistoryEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "action": {
+          "enum": [
+            "confirm",
+            "reject",
+            "unknown",
+            "unlink"
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalDecision"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "task_revision",
+        "occurred_at",
+        "action",
+        "before",
+        "after",
+        "reason",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "TaskHistoryResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskHistoryEvent"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "LinkHistoryResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LinkHistoryEvent"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "SnapshotTaskInput": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "instruction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction_scope": {
+          "$ref": "#/$defs/InstructionScope"
+        },
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "source_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "final_rate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "markup_pp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "message_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        },
+        "file_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "title",
+        "instruction",
+        "instruction_scope",
+        "kind",
+        "source_rate",
+        "final_rate",
+        "markup_pp",
+        "chat_id",
+        "message_versions",
+        "file_versions"
+      ],
+      "additionalProperties": false
+    },
+    "CompleteLocalEvidence": {
+      "type": "object",
+      "properties": {
+        "assertion_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 16384
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "message"
+                },
+                "local_source_version_id": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "local_attachment_version_id": {
+                  "type": "null"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "page": {
+                  "type": "null"
+                },
+                "region": {
+                  "type": "null"
+                },
+                "decision_id": {
+                  "type": "null"
+                },
+                "scope": {
+                  "type": "array",
+                  "maxItems": 0
+                },
+                "decided_at": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "type",
+                "local_source_version_id",
+                "local_attachment_version_id",
+                "quote",
+                "start",
+                "end",
+                "page",
+                "region",
+                "decision_id",
+                "scope",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "file"
+                },
+                "local_source_version_id": {
+                  "type": "null"
+                },
+                "local_attachment_version_id": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "quote": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decision_id": {
+                  "type": "null"
+                },
+                "scope": {
+                  "type": "array",
+                  "maxItems": 0
+                },
+                "decided_at": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "type",
+                "local_source_version_id",
+                "local_attachment_version_id",
+                "quote",
+                "start",
+                "end",
+                "page",
+                "region",
+                "decision_id",
+                "scope",
+                "decided_at"
+              ],
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "properties": {
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "region": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "quote": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "user"
+                },
+                "local_source_version_id": {
+                  "type": "null"
+                },
+                "local_attachment_version_id": {
+                  "type": "null"
+                },
+                "quote": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decision_id": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "scope": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "maxItems": 1
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "type",
+                "local_source_version_id",
+                "local_attachment_version_id",
+                "quote",
+                "start",
+                "end",
+                "page",
+                "region",
+                "decision_id",
+                "scope",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assertion_id",
+        "field",
+        "value",
+        "source",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "SnapshotCard": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "company": {
+          "type": "object",
+          "properties": {
+            "existing_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_version": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Revision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inn": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inn_status": {
+              "enum": [
+                "missing",
+                "unverified",
+                "verified",
+                "conflict"
+              ]
+            },
+            "confirmation_kind": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirmation_source": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "existing_id",
+            "expected_version",
+            "name",
+            "inn",
+            "inn_status",
+            "confirmation_kind",
+            "confirmation_source"
+          ],
+          "additionalProperties": false
+        },
+        "bank": {
+          "type": "object",
+          "properties": {
+            "bik": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "account": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "check": {
+              "enum": [
+                "unchecked",
+                "valid",
+                "invalid",
+                "unsupported"
+              ]
+            },
+            "decision": {
+              "anyOf": [
+                {
+                  "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/BankDecision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "bik",
+            "account",
+            "check",
+            "decision"
+          ],
+          "additionalProperties": false
+        },
+        "terms": {
+          "type": "object",
+          "properties": {
+            "source_rate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source_rate_original": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "markup_pp": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "final_rate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "subject": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_purpose": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_original": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_days_min": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_days_max": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_day_type": {
+              "enum": [
+                "working",
+                "calendar",
+                "unspecified",
+                null
+              ]
+            },
+            "vat_condition": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "company_vat": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "restrictions": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "minimum": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "color": {
+              "enum": [
+                "green",
+                "yellow",
+                null
+              ]
+            },
+            "conditions": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "source_rate",
+            "source_rate_original",
+            "markup_pp",
+            "final_rate",
+            "subject",
+            "payment_purpose",
+            "delivery_original",
+            "delivery_days_min",
+            "delivery_days_max",
+            "delivery_day_type",
+            "vat_condition",
+            "company_vat",
+            "groups",
+            "restrictions",
+            "amount",
+            "minimum",
+            "currency",
+            "color",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        "invoice": {
+          "anyOf": [
+            {
+              "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/InvoiceInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CompleteLocalEvidence"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "group_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupItem"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "company",
+        "bank",
+        "terms",
+        "invoice",
+        "provenance",
+        "issues",
+        "group_items"
+      ],
+      "additionalProperties": false
+    },
+    "ViewRequest": {
+      "type": "object",
+      "properties": {
+        "expected_source_version_id": {
+          "$ref": "#/$defs/UUID"
+        }
+      },
+      "required": [
+        "expected_source_version_id"
+      ],
+      "additionalProperties": false
+    },
+    "LocalDecisionSubject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "field"
+            },
+            "field": {
+              "enum": [
+                "company.name",
+                "company.inn",
+                "bank.bik",
+                "bank.account",
+                "terms.source_rate",
+                "terms.final_rate",
+                "terms.markup_pp",
+                "terms.delivery_days_min",
+                "terms.delivery_days_max",
+                "terms.amount",
+                "terms.minimum",
+                "terms.source_rate_original",
+                "terms.delivery_original",
+                "terms.subject",
+                "terms.payment_purpose",
+                "terms.vat_condition",
+                "terms.company_vat",
+                "terms.color",
+                "terms.conditions",
+                "terms.restrictions",
+                "terms.currency",
+                "terms.delivery_day_type",
+                "terms.groups",
+                "invoice.number",
+                "invoice.date",
+                "invoice.due_date",
+                "invoice.amount",
+                "invoice.currency",
+                "invoice.subject",
+                "invoice.vat",
+                "invoice.description"
+              ]
+            },
+            "item_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/UUID"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "set",
+                "clear"
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 16384
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "field",
+            "item_id",
+            "outcome",
+            "value"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "outcome": {
+                    "const": "set"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "maxLength": 16384
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "field": {
+                    "const": "terms.groups"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "item_id": {
+                    "$ref": "#/$defs/UUID"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "item_id": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source_link"
+            },
+            "source_version_id": {
+              "$ref": "#/$defs/UUID"
+            },
+            "role": {
+              "enum": [
+                "primary",
+                "supporting"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "confirm",
+                "reject",
+                "unknown",
+                "unlink"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "source_version_id",
+            "role",
+            "outcome"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "document_link"
+            },
+            "source_version_id": {
+              "$ref": "#/$defs/UUID"
+            },
+            "attachment_version_id": {
+              "$ref": "#/$defs/UUID"
+            },
+            "sha256": {
+              "$ref": "#/$defs/Hash"
+            },
+            "role": {
+              "enum": [
+                "company",
+                "invoice",
+                "supporting"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "confirm",
+                "reject",
+                "unknown",
+                "unlink"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "source_version_id",
+            "attachment_version_id",
+            "sha256",
+            "role",
+            "outcome"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "LocalDecision": {
+      "type": "object",
+      "properties": {
+        "decision_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "actor_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject": {
+          "$ref": "#/$defs/LocalDecisionSubject"
+        }
+      },
+      "required": [
+        "decision_id",
+        "position_id",
+        "draft_revision",
+        "actor_ref",
+        "decided_at",
+        "reason",
+        "supersedes",
+        "subject"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "subject": {
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "clear",
+                      "reject",
+                      "unlink"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PatchDraftResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "draft": {
+          "$ref": "#/$defs/Draft"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalDecision"
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "schema_version",
+        "draft",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "GroupItem": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "value"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$id": "https://example.invalid/trading/local-analysis/local-api-v2.schema.json",
+  "x-contract-notes": [
+    "Схема проверяет структуру; права, CSRF, Host, Origin, идемпотентность, связь ID с задачей, ревизии, хэши и ограничения состояния требуют отдельных проверок.",
+    "GET session и POST login публичные с описанными в решениях ограничениями; остальные GET требуют сессии, мутации сессию, Origin и CSRF. Idempotency-Key обязателен для действий, указанных в ТЗ, включая PATCH черновика.",
+    "Пределы строк и точность десятичных значений требуют согласования; исходные тексты не усекать.",
+    "Проектные дополнения: login/logout возвращают состояние сессии; check — Draft; view и markdown-status — пустой успешный JSON кроме schema_version; PATCH черновика и links/apply возвращают созданные решения и ревизии.",
+    "Проектные маршруты истории задач и связей возвращают типизированные события с cursor/limit; это дополнение к ТЗ, требующее согласования.",
+    "GET task ограничивает links, positions и questions независимо, для каждого массива возвращает следующий курсор; limit применяется к каждому списку, null означает конец. Первый запрос без курсоров начинает все списки; последующие курсоры передаются для необходимых списков.",
+    "Временные параметры и path/query значения HTTP проверяются отдельно; списки возвращаются без молчаливого усечения.",
+    "Снимок хранит task_input и включается в snapshot_content при хэшировании; неполное происхождение допустимо в черновике, но отсутствует в SnapshotCard: prepare блокируется до заполнения. Сопоставление цитат/областей и равенство ссылок проверяет сервис.",
+    "snapshot_content включает archive_chat_id, target_chat_id, chat_id и точные message_versions/file_versions; при подготовке и отправке сервис сверяет принадлежность, равенство локальных chat_id и актуальную серверную привязку/ревизию.",
+    "Локальные JSON DTO проектной версии 2 не заявляют совместимость с ранее предложенными DTO версии 1; серверные DTO версионируются отдельно. Префикс /local/v1 относится к маршруту, не к версии DTO. Проект не реализован."
+  ]
+}

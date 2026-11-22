@@ -1,0 +1,31 @@
+{
+  "submission_id": "00000019-1111-4111-8111-000000000019",
+  "position_id": "00000005-1111-4111-8111-000000000005",
+  "target_instance_ref": "00000007-1111-4111-8111-000000000007",
+  "snapshot_id": "123e4567-e89b-42d3-a456-426614174000",
+  "snapshot_hash": "3298a49cf5591a13794e63d400eed90b781823cac4f6f639800d9316719475c2",
+  "checked_at": "2026-11-22T10:10:00Z",
+  "steps": [
+    {
+      "step_id": "00000020-1111-4111-8111-000000000020",
+      "state": "unknown",
+      "evidence": [],
+      "issues": [
+        {
+          "category": "transport",
+          "code": "timeout",
+          "retryable": true,
+          "evidence_ref": "synthetic-timeout-evidence"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "status": "unavailable",
+    "local_position_revision": "r2",
+    "server_revision": null,
+    "readback_ref": null,
+    "differences": []
+  },
+  "issues": []
+}

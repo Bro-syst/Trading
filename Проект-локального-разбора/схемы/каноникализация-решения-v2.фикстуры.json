@@ -1,0 +1,4251 @@
+{
+  "notice": "Synthetic DTOs; positive examples are structurally checked against v2 schemas, not business rules or mapping semantics.",
+  "mapping": {
+    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+    "server_source_version_id": "22222222-2222-4222-8222-222222222222"
+  },
+  "cases": [
+    {
+      "name": "local-snapshot-v2-base",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"local_attachment_version_id\":null,\"local_source_version_id\":null,\"page\":null,\"quote\":null,\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"type\":\"source_link\"},\"supersedes\":null}],\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+      "sha256": "e0ddb350913ca883ddaef4ff5a7aeccf4cf590260ed2e516b15b80d3a0a6a343"
+    },
+    {
+      "name": "local-snapshot-v2-permutation",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"local_attachment_version_id\":null,\"local_source_version_id\":null,\"page\":null,\"quote\":null,\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"type\":\"source_link\"},\"supersedes\":null}],\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+      "sha256": "e0ddb350913ca883ddaef4ff5a7aeccf4cf590260ed2e516b15b80d3a0a6a343"
+    },
+    {
+      "name": "local-snapshot-v2-changed",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": "Уточнение",
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"local_attachment_version_id\":null,\"local_source_version_id\":null,\"page\":null,\"quote\":null,\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":\"Уточнение\",\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"type\":\"source_link\"},\"supersedes\":null}],\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+      "sha256": "c93067c06491a337ab2c49aa1416ab671d70f58fae5f8ab413b41ddd93fbff9f"
+    },
+    {
+      "name": "local-snapshot-v2-decimal-equivalent",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.0",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.0",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.0"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"local_attachment_version_id\":null,\"local_source_version_id\":null,\"page\":null,\"quote\":null,\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"type\":\"source_link\"},\"supersedes\":null}],\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+      "sha256": "e0ddb350913ca883ddaef4ff5a7aeccf4cf590260ed2e516b15b80d3a0a6a343"
+    },
+    {
+      "name": "local-snapshot-v2-duplicate",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "error": "duplicate_decision_id"
+    },
+    {
+      "name": "position-create-v2-base",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"page\":null,\"quote\":null,\"reference_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\",\"type\":\"source_link\"},\"supersedes\":null}],\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"schema_version\":2,\"source_links\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":42,\"mapping_revision\":\"example\"}}}",
+      "sha256": "92f29724064850e5425aefc865cad4460cd7dfb8a989b11de213a4acdbe68321"
+    },
+    {
+      "name": "position-create-v2-permutation",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            }
+          ]
+        }
+      },
+      "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"page\":null,\"quote\":null,\"reference_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\",\"type\":\"source_link\"},\"supersedes\":null}],\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"schema_version\":2,\"source_links\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":42,\"mapping_revision\":\"example\"}}}",
+      "sha256": "92f29724064850e5425aefc865cad4460cd7dfb8a989b11de213a4acdbe68321"
+    },
+    {
+      "name": "position-create-v2-changed",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": "Уточнение",
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"page\":null,\"quote\":null,\"reference_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":\"Уточнение\",\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\",\"type\":\"source_link\"},\"supersedes\":null}],\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"schema_version\":2,\"source_links\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":42,\"mapping_revision\":\"example\"}}}",
+      "sha256": "f6560e2797525ca66362b6324276a99d6d5703beba024a04728f892b6bbce5e9"
+    },
+    {
+      "name": "position-create-v2-decimal-equivalent",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.0",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.0",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.0"
+              }
+            }
+          ]
+        }
+      },
+      "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"page\":null,\"quote\":null,\"reference_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\",\"type\":\"source_link\"},\"supersedes\":null}],\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"schema_version\":2,\"source_links\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":42,\"mapping_revision\":\"example\"}}}",
+      "sha256": "92f29724064850e5425aefc865cad4460cd7dfb8a989b11de213a4acdbe68321"
+    },
+    {
+      "name": "position-create-v2-duplicate",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            }
+          ]
+        }
+      },
+      "error": "duplicate_decision_id"
+    },
+    {
+      "name": "local-snapshot-v2-group-id-changed",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"group_items\":[{\"item_id\":\"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"local_attachment_version_id\":null,\"local_source_version_id\":null,\"page\":null,\"quote\":null,\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"type\":\"source_link\"},\"supersedes\":null}],\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+      "sha256": "8f7139fb088b3fb6d8bf0de8d44e5f9c88215c58e08fdee9fa17fb969adda7b2"
+    },
+    {
+      "name": "position-create-v2-group-id-changed",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"group_items\":[{\"item_id\":\"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"page\":null,\"quote\":null,\"reference_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\",\"type\":\"source_link\"},\"supersedes\":null}],\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"schema_version\":2,\"source_links\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":42,\"mapping_revision\":\"example\"}}}",
+      "sha256": "58b363e3ce28ec9b839547077f6003b2160f029ae134750faa5c11fc5c0342d1"
+    },
+    {
+      "name": "local-snapshot-v2-group-permutation",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа Б",
+                  "Группа А"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                },
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"local_attachment_version_id\":null,\"local_source_version_id\":null,\"page\":null,\"quote\":null,\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"type\":\"source_link\"},\"supersedes\":null}],\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+      "sha256": "e0ddb350913ca883ddaef4ff5a7aeccf4cf590260ed2e516b15b80d3a0a6a343"
+    },
+    {
+      "name": "local-snapshot-v2-duplicate-group-id",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "error": "duplicate_group_item_id"
+    },
+    {
+      "name": "local-snapshot-v2-duplicate-group-value",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа А"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа А"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "error": "duplicate_group_value"
+    },
+    {
+      "name": "local-snapshot-v2-group-values-mismatch",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа В"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "error": "group_values_mismatch"
+    },
+    {
+      "name": "position-create-v2-group-permutation",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа Б",
+                "Группа А"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              },
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"group_items\":[{\"item_id\":\"dddddddd-dddd-4ddd-8ddd-ddddddddddd4\",\"value\":\"Группа А\"},{\"item_id\":\"ffffffff-ffff-4fff-8fff-fffffffffff6\",\"value\":\"Группа Б\"}],\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"item_id\":null,\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"},{\"assertion_id\":\"cccccccc-cccc-4ccc-8ccc-ccccccccccc3\",\"field\":\"terms.final_rate\",\"item_id\":null,\"source\":{\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"end\":null,\"page\":null,\"quote\":null,\"reference_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"region\":null,\"scope\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"start\":null,\"type\":\"user\"},\"value\":\"18\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":\"18\",\"groups\":[\"Группа А\",\"Группа Б\"],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"decisions\":[{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"field\":\"terms.final_rate\",\"item_id\":null,\"outcome\":\"set\",\"type\":\"field\",\"value\":\"18\"},\"supersedes\":null},{\"actor_ref\":\"оператор\",\"decided_at\":\"2026-11-21T10:00:00+01:00\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"draft_revision\":\"r1\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"reason\":null,\"subject\":{\"outcome\":\"confirm\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\",\"type\":\"source_link\"},\"supersedes\":null}],\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"schema_version\":2,\"source_links\":[{\"basis\":\"user\",\"decision_id\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2\",\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":42,\"mapping_revision\":\"example\"}}}",
+      "sha256": "92f29724064850e5425aefc865cad4460cd7dfb8a989b11de213a4acdbe68321"
+    },
+    {
+      "name": "position-create-v2-duplicate-group-id",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "error": "duplicate_group_item_id"
+    },
+    {
+      "name": "position-create-v2-duplicate-group-value",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа А"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа А"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "error": "duplicate_group_value"
+    },
+    {
+      "name": "position-create-v2-group-values-mismatch",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа В"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "error": "group_values_mismatch"
+    },
+    {
+      "name": "local-snapshot-v2-duplicate-groups-value",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа А"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа Б"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "error": "duplicate_group_value"
+    },
+    {
+      "name": "local-snapshot-v2-duplicate-items-value",
+      "profile": "local-snapshot-v2",
+      "input": {
+        "task_revision": "example",
+        "target": {
+          "label": "example",
+          "origin": "example",
+          "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+          "mapping_revision": "example",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target_chat_id": 42
+        },
+        "positions": [
+          {
+            "position_id": "123e4567-e89b-42d3-a456-426614174000",
+            "draft_revision": "r1",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": null,
+                "inn": null,
+                "inn_status": "missing",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": null,
+                "account": null,
+                "check": "unchecked",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": null,
+                "source_rate_original": null,
+                "markup_pp": null,
+                "final_rate": "18.00",
+                "subject": null,
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": "working",
+                "vat_condition": null,
+                "company_vat": null,
+                "groups": [
+                  "Группа А",
+                  "Группа Б"
+                ],
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": "green",
+                "conditions": null
+              },
+              "invoice": null,
+              "provenance": [
+                {
+                  "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "field": "company.name",
+                  "value": "Пример",
+                  "source": {
+                    "type": "message",
+                    "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                    "local_attachment_version_id": null,
+                    "quote": "Пример",
+                    "start": 0,
+                    "end": 6,
+                    "page": null,
+                    "region": null,
+                    "decision_id": null,
+                    "scope": [],
+                    "decided_at": null
+                  },
+                  "item_id": null
+                },
+                {
+                  "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "value": "18.00",
+                  "source": {
+                    "type": "user",
+                    "quote": null,
+                    "start": null,
+                    "end": null,
+                    "page": null,
+                    "region": null,
+                    "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                    "scope": [
+                      "123e4567-e89b-42d3-a456-426614174000"
+                    ],
+                    "decided_at": "2026-11-21T10:00:00+01:00",
+                    "local_source_version_id": null,
+                    "local_attachment_version_id": null
+                  }
+                }
+              ],
+              "issues": [],
+              "group_items": [
+                {
+                  "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                  "value": "Группа А"
+                },
+                {
+                  "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                  "value": "Группа А"
+                }
+              ]
+            },
+            "client_text": null,
+            "sources": [
+              {
+                "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "role": "primary",
+                "basis": "user",
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2"
+              }
+            ],
+            "files": [],
+            "instruction_scope": {
+              "kind": "selected_sources",
+              "source_version_ids": [
+                "123e4567-e89b-42d3-a456-426614174000"
+              ],
+              "position_ids": []
+            },
+            "decisions": [
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+                "subject": {
+                  "type": "source_link",
+                  "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "role": "primary",
+                  "outcome": "confirm"
+                }
+              },
+              {
+                "position_id": "123e4567-e89b-42d3-a456-426614174000",
+                "draft_revision": "r1",
+                "actor_ref": "оператор",
+                "decided_at": "2026-11-21T10:00:00+01:00",
+                "reason": null,
+                "supersedes": null,
+                "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                "subject": {
+                  "type": "field",
+                  "field": "terms.final_rate",
+                  "item_id": null,
+                  "outcome": "set",
+                  "value": "18.00"
+                }
+              }
+            ]
+          }
+        ],
+        "task_input": {
+          "title": "example",
+          "instruction": null,
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          },
+          "kind": "company",
+          "source_rate": null,
+          "final_rate": null,
+          "markup_pp": null,
+          "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "message_versions": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "file_versions": []
+        }
+      },
+      "error": "duplicate_group_value"
+    },
+    {
+      "name": "position-create-v2-duplicate-groups-value",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа А"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа Б"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "error": "duplicate_group_value"
+    },
+    {
+      "name": "position-create-v2-duplicate-items-value",
+      "profile": "position-create-v2",
+      "input": {
+        "command": "position-confirm",
+        "payload": {
+          "schema_version": 2,
+          "installation_namespace": "11111111-1111-4111-8111-111111111111",
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "target": {
+            "chat_id": 42,
+            "mapping_revision": "example"
+          },
+          "confirmation": {
+            "snapshot_id": "11111111-1111-4111-8111-111111111111",
+            "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "confirmed_at": "2026-11-21T10:00:00+01:00",
+            "actor_ref": "operator"
+          },
+          "source_links": [
+            {
+              "source_version_id": "22222222-2222-4222-8222-222222222222",
+              "role": "primary",
+              "basis": "user",
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "expected_revision": "r1"
+            }
+          ],
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": "Пример",
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": "123456789",
+              "account": "12345678901234567890",
+              "check": "valid",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": "18.00",
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": null,
+              "vat_condition": null,
+              "company_vat": null,
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": null,
+              "conditions": null,
+              "groups": [
+                "Группа А",
+                "Группа Б"
+              ]
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "11111111-1111-4111-8111-111111111111",
+                "field": "subject",
+                "value": "пример",
+                "source": {
+                  "type": "message",
+                  "reference_id": "22222222-2222-4222-8222-222222222222",
+                  "quote": "пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                },
+                "item_id": null
+              },
+              {
+                "assertion_id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "value": "18.00",
+                "source": {
+                  "type": "user",
+                  "quote": null,
+                  "start": null,
+                  "end": null,
+                  "page": null,
+                  "region": null,
+                  "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                  "scope": [
+                    "123e4567-e89b-42d3-a456-426614174000"
+                  ],
+                  "decided_at": "2026-11-21T10:00:00+01:00",
+                  "reference_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+                }
+              }
+            ],
+            "issues": [],
+            "group_items": [
+              {
+                "item_id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd4",
+                "value": "Группа А"
+              },
+              {
+                "item_id": "ffffffff-ffff-4fff-8fff-fffffffffff6",
+                "value": "Группа А"
+              }
+            ]
+          },
+          "documents": [],
+          "client_text": null,
+          "decisions": [
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+              "subject": {
+                "type": "source_link",
+                "source_version_id": "22222222-2222-4222-8222-222222222222",
+                "role": "primary",
+                "outcome": "confirm"
+              }
+            },
+            {
+              "position_id": "123e4567-e89b-42d3-a456-426614174000",
+              "draft_revision": "r1",
+              "actor_ref": "оператор",
+              "decided_at": "2026-11-21T10:00:00+01:00",
+              "reason": null,
+              "supersedes": null,
+              "decision_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              "subject": {
+                "type": "field",
+                "field": "terms.final_rate",
+                "item_id": null,
+                "outcome": "set",
+                "value": "18.00"
+              }
+            }
+          ]
+        }
+      },
+      "error": "duplicate_group_value"
+    }
+  ]
+}

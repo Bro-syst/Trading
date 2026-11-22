@@ -1,0 +1,22 @@
+{
+  "context": {
+    "task_id": "00000001-1111-4111-8111-000000000001",
+    "position_id": "00000005-1111-4111-8111-000000000005",
+    "task_revision": "r2",
+    "position_revision": "r2",
+    "target_instance_ref": "00000007-1111-4111-8111-000000000007",
+    "identity_snapshot": {
+      "kind": "company_identity",
+      "name": "ООО Пример",
+      "inn": "0012345673",
+      "kpp": "001234567",
+      "ogrn": "0012345678906"
+    },
+    "request_id": "00000010-1111-4111-8111-000000000010"
+  },
+  "response": null,
+  "transport_error": {
+    "code": "timeout",
+    "retryable": true
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "context": {
+    "task_id": "00000001-1111-4111-8111-000000000001",
+    "run_id": "00000022-1111-4111-8111-000000000022",
+    "task_revision": "r0",
+    "message_versions": [
+      {
+        "source_version_id": "00000003-1111-4111-8111-000000000003",
+        "text": "пример",
+        "author": "Источник",
+        "sent_at": "2026-11-21T10:00:00+01:00"
+      }
+    ],
+    "file_versions": [
+      {
+        "file_version_id": "00000004-1111-4111-8111-000000000004",
+        "source_version_id": "00000003-1111-4111-8111-000000000003",
+        "availability": "missing",
+        "sha256": null,
+        "mime_type": null,
+        "size_bytes": null
+      }
+    ],
+    "parameters": {
+      "kind": "company",
+      "source_rate": "3.5",
+      "final_rate": "4.5",
+      "markup_pp": "1",
+      "instruction": null,
+      "instruction_scope": {
+        "kind": "selected_sources",
+        "source_version_ids": [
+          "00000003-1111-4111-8111-000000000003"
+        ],
+        "position_ids": []
+      }
+    },
+    "dialogue": [],
+    "manual_values": []
+  },
+  "extraction": {
+    "task_id": "00000001-1111-4111-8111-000000000001",
+    "run_id": "00000022-1111-4111-8111-000000000022",
+    "task_revision": "r0",
+    "file_version_id": "00000004-1111-4111-8111-000000000004",
+    "outcome": "completed",
+    "document": {
+      "kind": "ocr_document",
+      "file_version_id": "00000004-1111-4111-8111-000000000004",
+      "sha256": null,
+      "mime_type": null,
+      "total_pages": null,
+      "status": "not_attempted",
+      "pages": [],
+      "issues": [
+        "file_missing"
+      ]
+    },
+    "prepared_pages": [],
+    "usage": {
+      "files_used": 0,
+      "pages_used": 0,
+      "elapsed_ms": 0
+    },
+    "error": null
+  }
+}

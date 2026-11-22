@@ -1,0 +1,12 @@
+{
+  "name": "trading-local-analysis-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Проектные схемы и синтетические фикстуры; API не реализован",
+  "scripts": {
+    "test": "node проверить-серверный-api.cjs && node проверить-локальный-api.cjs && node проверить-ответ-агента.cjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0"
+  }
+}

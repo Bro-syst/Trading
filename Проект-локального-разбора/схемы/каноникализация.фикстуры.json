@@ -1,0 +1,460 @@
+[
+  {
+    "name": "operation",
+    "profile": "operation-json-v1",
+    "input": {
+      "command": "source-event-register",
+      "payload": {
+        "schema_version": 1,
+        "observation": {
+          "archive_namespace": "11111111-1111-4111-8111-111111111111",
+          "telegram_chat_id": "-100001",
+          "message_id": "42"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "update_id": "7",
+          "raw_event": {
+            "update_id": 7
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "relations": {
+            "album_id": null,
+            "forward": null,
+            "channel_post": false,
+            "replies": []
+          },
+          "kind": "message",
+          "sent_at": "2026-11-21T10:00:00+01:00",
+          "edited_at": null,
+          "received_at": "2026-11-21T10:00:00+01:00",
+          "author": null,
+          "text": null,
+          "attachments": [
+            {
+              "attachment_id": "11111111-1111-4111-8111-111111111111",
+              "attachment_version_id": "22222222-2222-4222-8222-222222222222",
+              "name": "example.pdf",
+              "mime": null,
+              "size": null,
+              "sha256": null
+            }
+          ]
+        }
+      }
+    },
+    "canonical_utf8": "{\"command\":\"source-event-register\",\"payload\":{\"event\":{\"attachments\":[{\"attachment_id\":\"11111111-1111-4111-8111-111111111111\",\"attachment_version_id\":\"22222222-2222-4222-8222-222222222222\",\"mime\":null,\"name\":\"example.pdf\",\"sha256\":null,\"size\":null}],\"author\":null,\"edited_at\":null,\"kind\":\"message\",\"raw_event\":{\"update_id\":7},\"raw_sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"received_at\":\"2026-11-21T10:00:00+01:00\",\"relations\":{\"album_id\":null,\"channel_post\":false,\"forward\":null,\"replies\":[]},\"sent_at\":\"2026-11-21T10:00:00+01:00\",\"text\":null,\"update_id\":\"7\"},\"mapping\":{\"chat_id\":1,\"revision\":\"r1\"},\"observation\":{\"archive_namespace\":\"11111111-1111-4111-8111-111111111111\",\"message_id\":\"42\",\"telegram_chat_id\":\"-100001\"},\"schema_version\":1}}",
+    "sha256": "6bf7d7ffe330c48ca4f779a92fc1dfe0c4f14d6a2647666eca7b95364af88019"
+  },
+  {
+    "name": "position",
+    "profile": "position-create-v1",
+    "input": {
+      "command": "position-confirm",
+      "payload": {
+        "schema_version": 1,
+        "installation_namespace": "11111111-1111-4111-8111-111111111111",
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "target": {
+          "chat_id": 1,
+          "mapping_revision": "r1"
+        },
+        "confirmation": {
+          "snapshot_id": "11111111-1111-4111-8111-111111111111",
+          "snapshot_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "confirmed_at": "2026-11-21T10:00:00+01:00",
+          "actor_ref": "operator"
+        },
+        "source_links": [
+          {
+            "source_version_id": "22222222-2222-4222-8222-222222222222",
+            "role": "primary",
+            "basis": "telegram",
+            "decision_id": null,
+            "expected_revision": "r1"
+          }
+        ],
+        "card": {
+          "kind": "company",
+          "company": {
+            "existing_id": null,
+            "expected_version": null,
+            "name": "Пример",
+            "inn": null,
+            "inn_status": "missing",
+            "confirmation_kind": null,
+            "confirmation_source": null
+          },
+          "bank": {
+            "bik": "123456789",
+            "account": "12345678901234567890",
+            "check": "valid",
+            "decision": null
+          },
+          "terms": {
+            "source_rate": null,
+            "source_rate_original": null,
+            "markup_pp": null,
+            "final_rate": null,
+            "subject": null,
+            "payment_purpose": null,
+            "delivery_original": null,
+            "delivery_days_min": null,
+            "delivery_days_max": null,
+            "delivery_day_type": null,
+            "vat_condition": null,
+            "company_vat": null,
+            "restrictions": null,
+            "amount": null,
+            "minimum": null,
+            "currency": null,
+            "color": null,
+            "conditions": null,
+            "groups": []
+          },
+          "invoice": null,
+          "provenance": [
+            {
+              "assertion_id": "11111111-1111-4111-8111-111111111111",
+              "field": "subject",
+              "value": "пример",
+              "source": {
+                "type": "message",
+                "reference_id": "22222222-2222-4222-8222-222222222222",
+                "quote": "пример",
+                "start": 0,
+                "end": 6,
+                "page": null,
+                "region": null,
+                "decision_id": null,
+                "scope": [],
+                "decided_at": null
+              }
+            }
+          ],
+          "issues": []
+        },
+        "documents": [],
+        "client_text": null
+      }
+    },
+    "canonical_utf8": "{\"command\":\"position-confirm\",\"payload\":{\"card\":{\"bank\":{\"account\":\"12345678901234567890\",\"bik\":\"123456789\",\"check\":\"valid\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":\"Пример\"},\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"11111111-1111-4111-8111-111111111111\",\"field\":\"subject\",\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"page\":null,\"quote\":\"пример\",\"reference_id\":\"22222222-2222-4222-8222-222222222222\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"пример\"}],\"terms\":{\"amount\":null,\"color\":null,\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":null,\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":null,\"groups\":[],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"documents\":[],\"installation_namespace\":\"11111111-1111-4111-8111-111111111111\",\"position_id\":\"22222222-2222-4222-8222-222222222222\",\"schema_version\":1,\"source_links\":[{\"basis\":\"telegram\",\"decision_id\":null,\"expected_revision\":\"r1\",\"role\":\"primary\",\"source_version_id\":\"22222222-2222-4222-8222-222222222222\"}],\"target\":{\"chat_id\":1,\"mapping_revision\":\"r1\"}}}",
+    "sha256": "7b1626a51f8bffeece48d3ac7aadcb3a0a49a8bae4f84ecbfb7b123d3014faef"
+  },
+  {
+    "name": "snapshot",
+    "profile": "local-snapshot-v1",
+    "input": {
+      "task_revision": "example",
+      "target": {
+        "label": "example",
+        "origin": "example",
+        "instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+        "mapping_revision": "example",
+        "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "target_chat_id": 42
+      },
+      "positions": [
+        {
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "draft_revision": "r1",
+          "card": {
+            "kind": "company",
+            "company": {
+              "existing_id": null,
+              "expected_version": null,
+              "name": null,
+              "inn": null,
+              "inn_status": "missing",
+              "confirmation_kind": null,
+              "confirmation_source": null
+            },
+            "bank": {
+              "bik": null,
+              "account": null,
+              "check": "unchecked",
+              "decision": null
+            },
+            "terms": {
+              "source_rate": null,
+              "source_rate_original": null,
+              "markup_pp": null,
+              "final_rate": null,
+              "subject": null,
+              "payment_purpose": null,
+              "delivery_original": null,
+              "delivery_days_min": null,
+              "delivery_days_max": null,
+              "delivery_day_type": "working",
+              "vat_condition": null,
+              "company_vat": null,
+              "groups": [],
+              "restrictions": null,
+              "amount": null,
+              "minimum": null,
+              "currency": null,
+              "color": "green",
+              "conditions": null
+            },
+            "invoice": null,
+            "provenance": [
+              {
+                "assertion_id": "123e4567-e89b-42d3-a456-426614174000",
+                "field": "company.name",
+                "value": "Пример",
+                "source": {
+                  "type": "message",
+                  "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+                  "local_attachment_version_id": null,
+                  "quote": "Пример",
+                  "start": 0,
+                  "end": 6,
+                  "page": null,
+                  "region": null,
+                  "decision_id": null,
+                  "scope": [],
+                  "decided_at": null
+                }
+              }
+            ],
+            "issues": []
+          },
+          "client_text": null,
+          "sources": [
+            {
+              "local_source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+              "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "role": "primary",
+              "basis": "telegram",
+              "decision_id": null
+            }
+          ],
+          "files": [],
+          "instruction_scope": {
+            "kind": "selected_sources",
+            "source_version_ids": [
+              "123e4567-e89b-42d3-a456-426614174000"
+            ],
+            "position_ids": []
+          }
+        }
+      ],
+      "task_input": {
+        "title": "example",
+        "instruction": null,
+        "instruction_scope": {
+          "kind": "selected_sources",
+          "source_version_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "position_ids": []
+        },
+        "kind": "company",
+        "source_rate": null,
+        "final_rate": null,
+        "markup_pp": null,
+        "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "message_versions": [
+          "123e4567-e89b-42d3-a456-426614174000"
+        ],
+        "file_versions": []
+      }
+    },
+    "canonical_utf8": "{\"positions\":[{\"card\":{\"bank\":{\"account\":null,\"bik\":null,\"check\":\"unchecked\",\"decision\":null},\"company\":{\"confirmation_kind\":null,\"confirmation_source\":null,\"existing_id\":null,\"expected_version\":null,\"inn\":null,\"inn_status\":\"missing\",\"name\":null},\"invoice\":null,\"issues\":[],\"kind\":\"company\",\"provenance\":[{\"assertion_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"field\":\"company.name\",\"source\":{\"decided_at\":null,\"decision_id\":null,\"end\":6,\"local_attachment_version_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"page\":null,\"quote\":\"Пример\",\"region\":null,\"scope\":[],\"start\":0,\"type\":\"message\"},\"value\":\"Пример\"}],\"terms\":{\"amount\":null,\"color\":\"green\",\"company_vat\":null,\"conditions\":null,\"currency\":null,\"delivery_day_type\":\"working\",\"delivery_days_max\":null,\"delivery_days_min\":null,\"delivery_original\":null,\"final_rate\":null,\"groups\":[],\"markup_pp\":null,\"minimum\":null,\"payment_purpose\":null,\"restrictions\":null,\"source_rate\":null,\"source_rate_original\":null,\"subject\":null,\"vat_condition\":null}},\"client_text\":null,\"draft_revision\":\"r1\",\"files\":[],\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"position_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"sources\":[{\"basis\":\"telegram\",\"decision_id\":null,\"local_source_version_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"role\":\"primary\",\"source_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}],\"target\":{\"archive_chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"instance_ref\":\"123e4567-e89b-42d3-a456-426614174000\",\"label\":\"example\",\"mapping_revision\":\"example\",\"origin\":\"example\",\"target_chat_id\":42},\"task_input\":{\"chat_id\":\"123e4567-e89b-42d3-a456-426614174000\",\"file_versions\":[],\"final_rate\":null,\"instruction\":null,\"instruction_scope\":{\"kind\":\"selected_sources\",\"position_ids\":[],\"source_version_ids\":[\"123e4567-e89b-42d3-a456-426614174000\"]},\"kind\":\"company\",\"markup_pp\":null,\"message_versions\":[\"123e4567-e89b-42d3-a456-426614174000\"],\"source_rate\":null,\"title\":\"example\"},\"task_revision\":\"example\"}",
+    "sha256": "08b6d2950e61f5bfcd36cc5308e7f033c70ccaf4637291d2b125ae900ddfc866"
+  },
+  {
+    "name": "telegram",
+    "profile": "telegram-event-json-v1",
+    "input": {
+      "update_id": 9007199254740993,
+      "message": {
+        "message_id": 42,
+        "text": "Пример 😀",
+        "value": 1.0
+      }
+    },
+    "canonical_utf8": "{\"message\":{\"message_id\":42,\"text\":\"Пример 😀\",\"value\":1.0},\"update_id\":9007199254740993}",
+    "sha256": "82f30d231228b218f40f728256091dd656ac514f22ee7c863265284dd0229d9a"
+  },
+  {
+    "name": "http-base",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "POST",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "1"
+        ]
+      ],
+      "body": {
+        "present": true,
+        "value": {
+          "text": "Пример"
+        }
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"text\":\"Пример\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"1\"]]}",
+    "sha256": "faa389798452f7bab52ff7fd1f75bbafe1ddf97f14b4ba2757e7dac4c349e4c5"
+  },
+  {
+    "name": "http-method",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "PATCH",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "1"
+        ]
+      ],
+      "body": {
+        "present": true,
+        "value": {
+          "text": "Пример"
+        }
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"text\":\"Пример\"}},\"method\":\"PATCH\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"1\"]]}",
+    "sha256": "94c36672e30cb2eb7d547826b40de209ac098f8b7a53451df2d89d84df1cf638"
+  },
+  {
+    "name": "http-path",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "POST",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174001/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "1"
+        ]
+      ],
+      "body": {
+        "present": true,
+        "value": {
+          "text": "Пример"
+        }
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"text\":\"Пример\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174001/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"1\"]]}",
+    "sha256": "2fab176d9fa10aaeb81cebe0385b44823f1554e6a1669f7e5cfd14249bd6e616"
+  },
+  {
+    "name": "http-query",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "POST",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "2"
+        ]
+      ],
+      "body": {
+        "present": true,
+        "value": {
+          "text": "Пример"
+        }
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"text\":\"Пример\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"2\"]]}",
+    "sha256": "43f8533485be84ed7b159e433583b890f33b637f8a61d364a223210d67a0e4dc"
+  },
+  {
+    "name": "http-body",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "POST",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "1"
+        ]
+      ],
+      "body": {
+        "present": true,
+        "value": {
+          "text": "Иное"
+        }
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":{\"text\":\"Иное\"}},\"method\":\"POST\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"1\"]]}",
+    "sha256": "37e76304dd39ea720629c7ac94449572e57639c94539c8c9f00d4079157cbe45"
+  },
+  {
+    "name": "http-body-absent",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "POST",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "1"
+        ]
+      ],
+      "body": {
+        "present": false
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":false},\"method\":\"POST\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"1\"]]}",
+    "sha256": "619269b401208968dd8c60f45ef45515c6e1eecc19b4f6bcdb9b99e2f94921d1"
+  },
+  {
+    "name": "http-body-null",
+    "profile": "local-http-v1",
+    "input": {
+      "method": "POST",
+      "path": "/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages",
+      "query": [
+        [
+          "mode",
+          "test"
+        ],
+        [
+          "page",
+          "1"
+        ]
+      ],
+      "body": {
+        "present": true,
+        "value": null
+      }
+    },
+    "canonical_utf8": "{\"body\":{\"present\":true,\"value\":null},\"method\":\"POST\",\"path\":\"/local/v1/tasks/123e4567-e89b-42d3-a456-426614174000/messages\",\"query\":[[\"mode\",\"test\"],[\"page\",\"1\"]]}",
+    "sha256": "19c1ae7d952ee11a0af1b7f2d7fb0818250d94dfa7e0e943384ffe4c2c0f3c41"
+  }
+]

@@ -1,0 +1,1794 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:trading:internal-exchange:v1",
+  "title": "Проект внутренних форм одного процесса — общая фикстура",
+  "description": "Проектные формы и синтетические данные; публичные DTO остаются отдельными строгими схемами. protected_ref представляет закрытый процессный handle.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "synthetic_internal_flow"
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "context": {
+      "$ref": "#/$defs/RunContext"
+    },
+    "extraction": {
+      "$ref": "#/$defs/ExtractionResult"
+    },
+    "analysis": {
+      "$ref": "#/$defs/AnalysisResult"
+    },
+    "lookup_context": {
+      "$ref": "#/$defs/LookupContext"
+    },
+    "lookup_request": {
+      "$ref": "urn:trading:server-api:v3#/$defs/request_company-dadata-lookup-v3"
+    },
+    "lookup_response": {
+      "$ref": "urn:trading:server-api:v3#/$defs/response_company-dadata-lookup-v3"
+    },
+    "assessment": {
+      "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataAssessment"
+    },
+    "prepare": {
+      "$ref": "urn:trading:local-api:v3#/$defs/PrepareResponse"
+    },
+    "submit": {
+      "$ref": "urn:trading:local-api:v3#/$defs/SubmitRequest"
+    },
+    "server_confirm": {
+      "$ref": "urn:trading:server-api:v3#/$defs/request_position-confirm-v3"
+    },
+    "server_readback": {
+      "$ref": "urn:trading:server-api:v3#/$defs/response_position-show-v3"
+    },
+    "registration": {
+      "$ref": "https://example.invalid/trading/local-analysis/server-api-v0.schema.json#/$defs/request_source-event-register"
+    },
+    "step": {
+      "$ref": "#/$defs/StepRecord"
+    },
+    "task_detail": {
+      "$ref": "urn:trading:local-api:v3#/$defs/TaskDetailResponse"
+    },
+    "draft_mapping": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "draft_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "draft_ref",
+          "position_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lookup_outcome": {
+      "$ref": "#/$defs/LookupOutcome"
+    },
+    "prepare_input": {
+      "$ref": "#/$defs/PrepareInput"
+    },
+    "prepare_internal": {
+      "$ref": "#/$defs/PrepareResult"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "recovery_step": {
+      "$ref": "#/$defs/StepRecord"
+    },
+    "registration_response": {
+      "$ref": "urn:trading:server-api:v3#/$defs/response_source-event-register"
+    },
+    "stage_response": {
+      "$ref": "urn:trading:server-api:v3#/$defs/response_source-file-stage"
+    },
+    "publish_response": {
+      "$ref": "urn:trading:server-api:v3#/$defs/response_source-file-publish"
+    },
+    "application": {
+      "type": "object",
+      "properties": {
+        "analysis_input_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applied_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "analysis_input_revision",
+        "applied_revision",
+        "review_revision"
+      ],
+      "additionalProperties": false
+    },
+    "stage_request": {
+      "$ref": "urn:trading:server-api:v3#/$defs/request_source-file-stage"
+    },
+    "publish_request": {
+      "$ref": "urn:trading:server-api:v3#/$defs/request_source-file-publish"
+    },
+    "stage_step": {
+      "$ref": "#/$defs/StepRecord"
+    },
+    "publish_step": {
+      "$ref": "#/$defs/StepRecord"
+    }
+  },
+  "$defs": {
+    "MessageVersion": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sent_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "source_version_id",
+        "text",
+        "author",
+        "sent_at"
+      ],
+      "additionalProperties": false
+    },
+    "FileVersion": {
+      "type": "object",
+      "properties": {
+        "file_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "availability": {
+          "enum": [
+            "available",
+            "missing"
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mime_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file_version_id",
+        "source_version_id",
+        "availability",
+        "sha256",
+        "mime_type",
+        "size_bytes"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "availability": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sha256": {
+                "type": "string"
+              },
+              "size_bytes": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "availability": {
+                "const": "missing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sha256": {
+                "type": "null"
+              },
+              "size_bytes": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Parameters": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "source_rate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final_rate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "markup_pp": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instruction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instruction_scope": {
+          "$ref": "urn:trading:local-api:v3#/$defs/InstructionScope"
+        }
+      },
+      "required": [
+        "kind",
+        "source_rate",
+        "final_rate",
+        "markup_pp",
+        "instruction",
+        "instruction_scope"
+      ],
+      "additionalProperties": false
+    },
+    "DialogueEntry": {
+      "type": "object",
+      "properties": {
+        "decision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "role",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "ManualValue": {
+      "type": "object",
+      "properties": {
+        "position_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decision_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "position_id",
+        "field",
+        "value",
+        "decision_id"
+      ],
+      "additionalProperties": false
+    },
+    "RunContext": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "task_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MessageVersion"
+          }
+        },
+        "file_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileVersion"
+          }
+        },
+        "parameters": {
+          "$ref": "#/$defs/Parameters"
+        },
+        "dialogue": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DialogueEntry"
+          }
+        },
+        "manual_values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManualValue"
+          }
+        }
+      },
+      "required": [
+        "task_id",
+        "run_id",
+        "task_revision",
+        "message_versions",
+        "file_versions",
+        "parameters",
+        "dialogue",
+        "manual_values"
+      ],
+      "additionalProperties": false
+    },
+    "PreparedPage": {
+      "type": "object",
+      "properties": {
+        "file_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "page_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mime_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "content": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "protected_ref": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "protected_ref"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "bytes_base64": {
+                  "type": "string",
+                  "contentEncoding": "base64"
+                }
+              },
+              "required": [
+                "bytes_base64"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "file_version_id",
+        "page_number",
+        "mime_type",
+        "size_bytes",
+        "sha256",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "BoundaryError": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "enum": [
+            "extraction",
+            "analysis"
+          ]
+        },
+        "code": {
+          "enum": [
+            "unsupported",
+            "file_missing",
+            "corrupt",
+            "timeout",
+            "resource_limit",
+            "page_limit",
+            "pixel_limit",
+            "render_failed",
+            "ocr_failed",
+            "integrity_mismatch",
+            "incomplete_read",
+            "invalid_response",
+            "authentication",
+            "forbidden",
+            "rate_limited",
+            "network",
+            "upstream",
+            "cancelled",
+            "incomplete_response",
+            "invalid_references"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "stage",
+        "code",
+        "message",
+        "retryable"
+      ],
+      "additionalProperties": false
+    },
+    "ExtractionResult": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "task_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "outcome": {
+          "enum": [
+            "completed",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "urn:trading:telegram-enrichment:v3#/$defs/OcrDocument"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prepared_pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreparedPage"
+          }
+        },
+        "usage": {
+          "type": "object",
+          "properties": {
+            "files_used": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pages_used": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "elapsed_ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "files_used",
+            "pages_used",
+            "elapsed_ms"
+          ],
+          "additionalProperties": false
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundaryError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "task_id",
+        "run_id",
+        "task_revision",
+        "file_version_id",
+        "outcome",
+        "document",
+        "prepared_pages",
+        "usage",
+        "error"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "completed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "document": {
+                "type": "object"
+              },
+              "error": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "cancelled"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "const": "cancelled"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AnalysisResult": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "task_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": [
+            "completed",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "response": {
+          "anyOf": [
+            {
+              "$ref": "urn:trading:analysis-response:v3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundaryError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "task_id",
+        "run_id",
+        "task_revision",
+        "outcome",
+        "response",
+        "error"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "completed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "response": {
+                "type": "object"
+              },
+              "error": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "type": "object"
+              },
+              "response": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "cancelled"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "const": "cancelled"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "LookupContext": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "task_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_instance_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identity_snapshot": {
+          "$ref": "urn:trading:telegram-enrichment:v3#/$defs/CompanyIdentity"
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "task_id",
+        "position_id",
+        "task_revision",
+        "position_revision",
+        "target_instance_ref",
+        "identity_snapshot",
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
+    "SourceMap": {
+      "type": "object",
+      "properties": {
+        "local_source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "server_source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "raw_event_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "observation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "server_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "local_source_version_id",
+        "server_source_version_id",
+        "source_fingerprint",
+        "raw_event_sha256",
+        "observation_id",
+        "server_revision"
+      ],
+      "additionalProperties": false
+    },
+    "FileMap": {
+      "type": "object",
+      "properties": {
+        "local_attachment_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "server_attachment_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "local_source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "server_source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attachment_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blob_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "const": "published"
+        }
+      },
+      "required": [
+        "local_attachment_version_id",
+        "server_attachment_version_id",
+        "local_source_version_id",
+        "server_source_version_id",
+        "attachment_revision",
+        "blob_id",
+        "sha256",
+        "size",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "Mapping": {
+      "type": "object",
+      "properties": {
+        "installation_namespace": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_instance_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceMap"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileMap"
+          }
+        }
+      },
+      "required": [
+        "installation_namespace",
+        "target_instance_ref",
+        "sources",
+        "files"
+      ],
+      "additionalProperties": false
+    },
+    "StepRecord": {
+      "type": "object",
+      "properties": {
+        "submission_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_instance_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "step_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "const": "POST"
+        },
+        "endpoint": {
+          "const": "/agent/v1/execute"
+        },
+        "content_type": {
+          "const": "application/json"
+        },
+        "body": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "protected_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "protected_ref",
+                "size",
+                "sha256"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "bytes_base64": {
+                  "type": "string",
+                  "contentEncoding": "base64"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "bytes_base64",
+                "size",
+                "sha256"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "body_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "state": {
+          "enum": [
+            "prepared",
+            "sending",
+            "confirmed",
+            "rejected",
+            "unknown"
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_source-event-register"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_source-file-stage"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_source-file-publish"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_position-confirm-v3"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_position-update-v3"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_position-links-update-v3"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_position-text-save-v3"
+            }
+          ]
+        },
+        "readback": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/PositionSnapshotV3"
+            }
+          ]
+        },
+        "mapping": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Mapping"
+            }
+          ]
+        }
+      },
+      "required": [
+        "submission_id",
+        "position_id",
+        "target_instance_ref",
+        "step_id",
+        "command",
+        "method",
+        "endpoint",
+        "content_type",
+        "body",
+        "body_sha256",
+        "idempotency_key",
+        "state",
+        "result",
+        "readback",
+        "mapping"
+      ],
+      "additionalProperties": false
+    },
+    "TransportError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "timeout",
+            "network",
+            "authentication",
+            "forbidden",
+            "rate_limited",
+            "upstream"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "retryable"
+      ],
+      "additionalProperties": false
+    },
+    "LookupOutcome": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/LookupContext"
+        },
+        "response": {
+          "anyOf": [
+            {
+              "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataLookupResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transport_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransportError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "context",
+        "response",
+        "transport_error"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "response": {
+              "type": "object"
+            },
+            "transport_error": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "response": {
+              "type": "null"
+            },
+            "transport_error": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "FindContext": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "task_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_instance_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identity_snapshot": {
+          "$ref": "urn:trading:telegram-enrichment:v3#/$defs/CompanyIdentity"
+        }
+      },
+      "required": [
+        "task_id",
+        "position_id",
+        "task_revision",
+        "position_revision",
+        "target_instance_ref",
+        "identity_snapshot"
+      ],
+      "additionalProperties": false
+    },
+    "FindOutcome": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/FindContext"
+        },
+        "request": {
+          "$ref": "urn:trading:server-api:v3#/$defs/request_company-find-v3"
+        },
+        "response": {
+          "anyOf": [
+            {
+              "$ref": "urn:trading:server-api:v3#/$defs/response_company-find-v3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transport_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransportError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "context",
+        "request",
+        "response",
+        "transport_error"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "response": {
+              "type": "object"
+            },
+            "transport_error": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "response": {
+              "type": "null"
+            },
+            "transport_error": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "PrepareInput": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "task_id",
+        "expected_revision",
+        "position_ids"
+      ],
+      "additionalProperties": false
+    },
+    "PrepareResult": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "urn:trading:local-api:v3#/$defs/ConfirmationSnapshot"
+        },
+        "blocking": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:trading:local-api:v3#/$defs/Issue"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:trading:local-api:v3#/$defs/Issue"
+          }
+        }
+      },
+      "required": [
+        "snapshot",
+        "blocking",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "Budget": {
+      "type": "object",
+      "properties": {
+        "files_remaining": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_per_file": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pdf_pages_per_file": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pixels_per_page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ocr_seconds_per_page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "task_seconds_remaining": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pages_remaining": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "files_remaining",
+        "bytes_per_file",
+        "pdf_pages_per_file",
+        "pixels_per_page",
+        "ocr_seconds_per_page",
+        "task_seconds_remaining",
+        "pages_remaining"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryIssue": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "transport",
+            "unsupported_capability",
+            "cas_conflict",
+            "idempotency_conflict",
+            "forbidden",
+            "stale",
+            "other"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retryable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "evidence_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "code",
+        "retryable",
+        "evidence_ref"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryEvidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "response",
+            "operation_status",
+            "find",
+            "show",
+            "readback"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "value_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "observed_at",
+        "value_ref"
+      ],
+      "additionalProperties": false
+    },
+    "StepResolution": {
+      "type": "object",
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "enum": [
+            "prepared",
+            "sending",
+            "confirmed",
+            "rejected",
+            "unknown"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecoveryEvidence"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecoveryIssue"
+          }
+        }
+      },
+      "required": [
+        "step_id",
+        "state",
+        "evidence",
+        "issues"
+      ],
+      "additionalProperties": false
+    },
+    "ObservedValue": {
+      "type": "object",
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "value": {}
+      },
+      "required": [
+        "present",
+        "value"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "present": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RecoveryDifference": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected": {
+          "$ref": "#/$defs/ObservedValue"
+        },
+        "actual": {
+          "$ref": "#/$defs/ObservedValue"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "expected",
+        "actual",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryComparison": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "match",
+            "mismatch",
+            "unavailable",
+            "stale"
+          ]
+        },
+        "local_position_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "server_revision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "readback_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecoveryDifference"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "local_position_revision",
+        "server_revision",
+        "readback_ref",
+        "differences"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "match"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "server_revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "readback_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "differences": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "mismatch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "server_revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "readback_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "differences": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "InternalReconciliation": {
+      "type": "object",
+      "properties": {
+        "submission_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "target_instance_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "snapshot_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepResolution"
+          }
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryComparison"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecoveryIssue"
+          }
+        }
+      },
+      "required": [
+        "submission_id",
+        "position_id",
+        "target_instance_ref",
+        "snapshot_id",
+        "snapshot_hash",
+        "checked_at",
+        "steps",
+        "comparison",
+        "issues"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "kind",
+    "contract_version",
+    "context",
+    "extraction",
+    "analysis",
+    "lookup_context",
+    "lookup_request",
+    "lookup_response",
+    "assessment",
+    "prepare",
+    "submit",
+    "server_confirm",
+    "server_readback",
+    "registration",
+    "step",
+    "task_detail",
+    "draft_mapping",
+    "lookup_outcome",
+    "prepare_input",
+    "prepare_internal",
+    "budget",
+    "recovery_step",
+    "registration_response",
+    "stage_response",
+    "publish_response",
+    "application",
+    "stage_request",
+    "publish_request",
+    "stage_step",
+    "publish_step"
+  ],
+  "additionalProperties": false
+}
