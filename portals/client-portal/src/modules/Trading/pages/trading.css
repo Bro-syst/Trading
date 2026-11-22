@@ -1440,3 +1440,44 @@
 .trading-page button.create-offer-close {
   float: right;
 }
+
+/* Результат создания предложения */
+.created-offer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.created-offer-head h2,
+.trading-page .created-offer-head h2 {
+  margin: 0;
+}
+.created-offer .trading-list {
+  margin: 0 0 0.5rem;
+}
+.trading-page .created-offer .card.offer-card-static {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.offer-summary-static {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.2rem 0 0.5rem;
+}
+.offer-summary-static::after {
+  content: none;
+}
+.offer-summary-static:hover {
+  background: transparent;
+}
+.created-offer {
+  margin-bottom: 0.9rem;
+}
+.results-date {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}

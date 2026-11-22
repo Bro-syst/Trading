@@ -11,7 +11,6 @@ import {
   uploadPrefix,
   uploadShareKey,
 } from '../model/storageKeys'
-import { CardDetails } from '../ui/CardDetails'
 import { OfferCard } from '../ui/OfferCard'
 import { cardSchema } from '../model/tradingSchema'
 import { removePersisted, subscribePersisted, usePersistedSnapshot, usePersistedValue } from '../model/persistedState'
@@ -326,17 +325,27 @@ export function TradingPage() {
     if (!invalidateHandoff()) return
     setDraft((old) => ({ ...old, [key]: value, ...(key === 'date' ? { source_chat_id: '' } : {}) }))
   }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!invalidateHandoff()) return
-    if ((draft.min_rate.trim() || draft.max_rate.trim()) && (!draft.rate_type.trim() || !draft.rate_basis.trim())) {
+  const apply = (source: Filters) => {
+    if ((source.min_rate.trim() || source.max_rate.trim()) && (!source.rate_type.trim() || !source.rate_basis.trim())) {
       setValidation('Для числового фильтра ставки укажите тип и основание ставки.')
       return
     }
     setValidation('')
-    const applied = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as Filters
+    const applied = Object.fromEntries(Object.entries(source).map(([key, value]) => [key, value.trim()])) as Filters
     setFilters(applied)
     applySearch(applied)
+  }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!invalidateHandoff()) return
+    apply(draft)
+  }
+  // A new date is applied at once: the list below belongs to the date above it, not to the last press of «Найти».
+  const changeDate = (value: string) => {
+    if (!invalidateHandoff()) return
+    const next = { ...draft, date: value, source_chat_id: '' }
+    setDraft(next)
+    if (value) apply(next)
   }
   const reset = () => {
     if (!invalidateHandoff()) return
@@ -372,7 +381,7 @@ export function TradingPage() {
         </div>
         <label className="date-control">
           Дата
-          <input type="date" required value={draft.date} onChange={(e) => change('date', e.target.value)} />
+          <input type="date" required value={draft.date} onChange={(e) => changeDate(e.target.value)} />
         </label>
       </div>
       <div className="context-note">
@@ -511,9 +520,24 @@ export function TradingPage() {
           </div>
         )}
         {created && (
-          <section className="card">
-            <h2>Предложение создано: {created.company}</h2>
-            <CardDetails card={created} />
+          <section className="card created-offer">
+            <header className="created-offer-head">
+              <h2>Предложение создано: {created.company}</h2>
+              <IconButton
+                icon="close"
+                label="Закрыть результат"
+                disabled={hasAttachments}
+                onClick={() => {
+                  if (resultKey) removePersisted(resultKey)
+                }}
+              />
+            </header>
+            <ul className="trading-list">
+              <OfferCard card={created} readOnly onUpdated={() => {}} onSaved={() => {}} />
+            </ul>
+            <p className="helper">
+              Редактирование полей, текст для клиента и файлы доступны в карточке этого предложения в списке ниже.
+            </p>
             {hasAttachments && (
               <>
                 <p>
@@ -542,14 +566,6 @@ export function TradingPage() {
                 </button>
               </>
             )}
-            <IconButton
-              icon="close"
-              label="Закрыть результат"
-              disabled={hasAttachments}
-              onClick={() => {
-                if (resultKey) removePersisted(resultKey)
-              }}
-            />
           </section>
         )}
         <form className="card trading-filters" onSubmit={submit}>
@@ -760,6 +776,7 @@ export function TradingPage() {
             }}
             renderCards={(selection) => (
               <>
+                <p className="results-date">Показаны предложения за {formatDate(filters.date)}.</p>
                 <p className="coverage-note">{shownResults.coverage_warning}</p>
                 <details className="trading-applied-filters">
                   <summary>Параметры поиска</summary>

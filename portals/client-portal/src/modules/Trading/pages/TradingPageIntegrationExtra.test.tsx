@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
+import { createStorageKeys } from '../model/storageKeys'
 import { TradingPage } from './TradingPage'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -169,4 +170,51 @@ test('an empty source list explains that sources come from offers of the chosen 
   mount()
   expect(await screen.findByText(/Источник появляется, когда в чате есть предложение/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'К чатам →' })).not.toBeInTheDocument()
+})
+test('changing the date searches that date at once, without pressing «Найти»', async () => {
+  mount()
+  await screen.findByText('Тестовая компания', { selector: 'strong' })
+  fireEvent.change(screen.getByLabelText('Дата'), { target: { value: '2026-11-21' } })
+  await waitFor(() =>
+    expect(
+      api.get.mock.calls.some(
+        ([url]: unknown[]) => typeof url === 'string' && url.includes('/search?') && url.includes('date=2026-11-21'),
+      ),
+    ).toBe(true),
+  )
+  expect(await screen.findByText(/Показаны предложения за 21\.11\.2026/)).toBeInTheDocument()
+})
+test('the notice of a created offer shows the facts of the card, not only a title', async () => {
+  const created = {
+    ...card,
+    inn: '1234567890',
+    inn_status: 'unverified',
+    source_platform: 'telegram',
+    terms: { traffic_light: 'green', delivery: 'Через день' },
+    client_fields: { subject: '3241234', final_rate: '2' },
+    vat_condition: { value: 'Безотчёт', status: 'ok' },
+    company_vat: { value: 'НДС 22%', conflict: false },
+    public_text: {
+      revision: null,
+      preview: 'НДС: компании: 22%; предложения: Безотчёт',
+      text: '',
+      stale: false,
+      warnings: [],
+    },
+  }
+  sessionStorage.setItem(createStorageKeys('extra-account', 'extra-user').result, JSON.stringify(created))
+  mount()
+  const notice = (await screen.findByRole('heading', { name: /Предложение создано: Тестовая компания/ })).closest(
+    'section',
+  )!
+  const facts = within(notice)
+  expect(facts.getByText(/Назначение:/)).toHaveTextContent('3241234')
+  expect(facts.getByText(/Цена:/)).toHaveTextContent('2 %')
+  expect(facts.getByText(/НДС предложения:/)).toHaveTextContent('Безотчёт')
+  expect(facts.getByText(/Выдача:/)).toHaveTextContent('Через день')
+  expect(facts.getByText(/Светофор:/)).toHaveTextContent('зелёный')
+  expect(facts.getByText(/20\.11\.2026/)).toBeInTheDocument()
+  expect(facts.getByText(/Заготовка — проверьте:/)).toBeInTheDocument()
+  // The close button sits in the header of the notice.
+  expect(within(notice.querySelector('header')!).getByRole('button', { name: 'Закрыть результат' })).toBeInTheDocument()
 })

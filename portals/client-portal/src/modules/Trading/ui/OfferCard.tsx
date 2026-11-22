@@ -20,6 +20,7 @@ function text(value: unknown, fallback = 'не указано') {
     ? String(value)
     : fallback
 }
+const formatDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('.') : iso)
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
@@ -124,6 +125,7 @@ export const OfferCard = memo(function OfferCard({
   selected,
   selectionDisabled,
   onSelect,
+  readOnly,
 }: {
   card: Card
   onUpdated: () => void
@@ -135,6 +137,9 @@ export const OfferCard = memo(function OfferCard({
   selected?: boolean
   selectionDisabled?: boolean
   onSelect?: (termId: number, checked: boolean) => void
+  // Only the facts of the card, no folding and no editing: used by the notice of a just created offer, whose full
+  // card (editing, files) is the one in the list below.
+  readOnly?: boolean
 }) {
   const { user } = useAuth()
   const inRouter = useInRouterContext()
@@ -232,6 +237,90 @@ export const OfferCard = memo(function OfferCard({
     vat,
     comment.text,
   )
+  const brief = (
+    <>
+      <span className="offer-title">
+        <strong>{card.company}</strong>
+        <span>
+          ИНН {text(card.inn)} · {identity}
+        </span>
+      </span>
+      <span className="offer-source">
+        {formatDay(card.date)} · {card.source_chat} · {platform} ·{' '}
+        {card.offer_type === 'invoice' ? 'Оплата счёта' : 'Компания'} · Светофор:{' '}
+        <span
+          className={`tl tl-${({ зелёный: 'green', жёлтый: 'yellow', красный: 'red' } as Record<string, string>)[colorName] ?? 'none'}`}
+          aria-hidden="true"
+        />
+        {colorName}
+      </span>
+      <span className="offer-facts">
+        <span>
+          Назначение: <b>{text(subject)}</b>
+        </span>
+        <span>
+          Цена:{' '}
+          <b>
+            {text(price, 'не согласована')}
+            {price !== null && price !== undefined && price !== '' && unit ? ` ${unit}` : ''}
+          </b>
+        </span>
+        <span>
+          {Object.prototype.hasOwnProperty.call(card.client_fields, 'final_rate') ? 'Прежняя наценка:' : 'Наценка:'}{' '}
+          <b>{card.markup == null ? 'не согласована' : `${text(card.markup)} п.п.`}</b>
+        </span>
+        <span>
+          НДС предложения: <b>{vatName}</b>
+        </span>
+        <span>
+          НДС компании: <b>{companyVat.conflict === true ? 'есть расхождение' : text(companyVat.value, 'не указан')}</b>
+        </span>
+        <span>
+          Выдача: <b>{text(delivery)}</b>
+        </span>
+        <span>
+          Ключ счёта: <b>{bankKeyLabels[bankKeyStatus(bankValue('bik'), bankValue('account'))]}</b>
+        </span>
+      </span>
+      {card.offer_type === 'invoice' && (
+        <span className="offer-invoice">
+          Счёт № {text(invoice.number)} · Предмет: {text(invoice.subject)} · Сумма: {text(invoice.amount)}{' '}
+          {text(invoice.currency, '(валюта не указана)')}
+        </span>
+      )}
+      {preview && (
+        <span className="offer-client-text">
+          {publicText.stale === true
+            ? 'Текст устарел — проверьте: '
+            : publicText.revision == null
+              ? 'Заготовка — проверьте: '
+              : 'Текст для клиента: '}
+          {summary.preview}
+          {summary.signalMismatch && <span> Светофор в тексте отличается от светофора карточки — проверьте.</span>}
+        </span>
+      )}
+      {typeof comment.text === 'string' && comment.text && !summary.commentDuplicate && (
+        <span className="offer-client-text">
+          Комментарий: {comment.text}
+          {summary.commentMismatch && (
+            <span> Комментарий в тексте отличается от сохранённого комментария — проверьте.</span>
+          )}
+        </span>
+      )}
+      {card.unknown.length > 0 && (
+        <span className="offer-unknown">
+          Требует проверки:{' '}
+          {card.unknown.map((x) => unknownLabels[x] ?? 'требуется дополнительная проверка').join(', ')}
+        </span>
+      )}
+    </>
+  )
+  if (readOnly)
+    return (
+      <li className="card offer-card offer-card-static">
+        <div className="offer-summary offer-summary-static">{brief}</div>
+      </li>
+    )
   return (
     <li className="card offer-card">
       {onSelect && (
@@ -257,80 +346,7 @@ export const OfferCard = memo(function OfferCard({
             }
           }}
         >
-          <span className="offer-title">
-            <strong>{card.company}</strong>
-            <span>
-              ИНН {text(card.inn)} · {identity}
-            </span>
-          </span>
-          <span className="offer-source">
-            {card.source_chat} · {platform} · {card.offer_type === 'invoice' ? 'Оплата счёта' : 'Компания'} · Светофор:{' '}
-            <span
-              className={`tl tl-${({ зелёный: 'green', жёлтый: 'yellow', красный: 'red' } as Record<string, string>)[colorName] ?? 'none'}`}
-              aria-hidden="true"
-            />
-            {colorName}
-          </span>
-          <span className="offer-facts">
-            <span>
-              Назначение: <b>{text(subject)}</b>
-            </span>
-            <span>
-              Цена:{' '}
-              <b>
-                {text(price, 'не согласована')}
-                {price !== null && price !== undefined && price !== '' && unit ? ` ${unit}` : ''}
-              </b>
-            </span>
-            <span>
-              {Object.prototype.hasOwnProperty.call(card.client_fields, 'final_rate') ? 'Прежняя наценка:' : 'Наценка:'}{' '}
-              <b>{card.markup == null ? 'не согласована' : `${text(card.markup)} п.п.`}</b>
-            </span>
-            <span>
-              НДС предложения: <b>{vatName}</b>
-            </span>
-            <span>
-              НДС компании:{' '}
-              <b>{companyVat.conflict === true ? 'есть расхождение' : text(companyVat.value, 'не указан')}</b>
-            </span>
-            <span>
-              Выдача: <b>{text(delivery)}</b>
-            </span>
-            <span>
-              Ключ счёта: <b>{bankKeyLabels[bankKeyStatus(bankValue('bik'), bankValue('account'))]}</b>
-            </span>
-          </span>
-          {card.offer_type === 'invoice' && (
-            <span className="offer-invoice">
-              Счёт № {text(invoice.number)} · Предмет: {text(invoice.subject)} · Сумма: {text(invoice.amount)}{' '}
-              {text(invoice.currency, '(валюта не указана)')}
-            </span>
-          )}
-          {preview && (
-            <span className="offer-client-text">
-              {publicText.stale === true
-                ? 'Текст устарел — проверьте: '
-                : publicText.revision == null
-                  ? 'Заготовка — проверьте: '
-                  : 'Текст для клиента: '}
-              {summary.preview}
-              {summary.signalMismatch && <span> Светофор в тексте отличается от светофора карточки — проверьте.</span>}
-            </span>
-          )}
-          {typeof comment.text === 'string' && comment.text && !summary.commentDuplicate && (
-            <span className="offer-client-text">
-              Комментарий: {comment.text}
-              {summary.commentMismatch && (
-                <span> Комментарий в тексте отличается от сохранённого комментария — проверьте.</span>
-              )}
-            </span>
-          )}
-          {card.unknown.length > 0 && (
-            <span className="offer-unknown">
-              Требует проверки:{' '}
-              {card.unknown.map((x) => unknownLabels[x] ?? 'требуется дополнительная проверка').join(', ')}
-            </span>
-          )}
+          {brief}
           <span className="offer-toggle-hint">Открыть или свернуть карточку</span>
         </summary>
         <div className="offer-body">
