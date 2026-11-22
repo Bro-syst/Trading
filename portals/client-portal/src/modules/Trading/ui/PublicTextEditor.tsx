@@ -67,6 +67,29 @@ function Editor({
       unsubscribe()
     }
   }, [storageKey])
+  // Fields saved in the card editor change the server text; follow it unless the user has typed their own text.
+  const syncedWith = useRef(`${card.version}|${card.public_text.revision}|${card.public_text.text}`)
+  useEffect(() => {
+    const next = `${card.version}|${card.public_text.revision}|${card.public_text.text}`
+    if (syncedWith.current === next) return
+    syncedWith.current = next
+    if (textInflight.has(storageKey) || lock.current) return
+    setView(card)
+    setLatest(null)
+    if (sessionStorage.getItem(storageKey) !== null) {
+      setMessage('Поля карточки изменились. Ваш несохранённый текст оставлен; отмените его, чтобы взять обновлённый.')
+      return
+    }
+    observed.current = null
+    setDraft({
+      text: card.public_text.text,
+      version: card.version,
+      revision: card.public_text.revision,
+      blocked: false,
+    })
+    setMessage('Текст обновлён по изменённым полям карточки.')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.version, card.public_text.revision, card.public_text.text, storageKey])
   const persist = (value: Draft) => {
     if (
       external ||

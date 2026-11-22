@@ -252,3 +252,27 @@ test('accepts 20000 characters and rejects 20001 without sending', async () => {
   expect(post.mock.calls[0][1].text).toHaveLength(20000)
   view.unmount()
 })
+const changed = {
+  ...card,
+  version: 'v2',
+  public_text: { ...card.public_text, text: 'Заготовка\n  Цена: 12%' },
+}
+test('shows the new server text after the card fields were saved', async () => {
+  const view = mount()
+  await edit()
+  expect(screen.getByLabelText('Текст для клиента')).toHaveValue(card.public_text.text)
+  view.rerender(<PublicTextEditor card={changed} onSaved={vi.fn()} />)
+  expect(screen.getByLabelText('Текст для клиента')).toHaveValue(changed.public_text.text)
+  expect(screen.getByText('Текст обновлён по изменённым полям карточки.')).toBeInTheDocument()
+  expect(sessionStorage.getItem(key)).toBeNull()
+})
+test('keeps the text the user typed when the card fields change', async () => {
+  const view = mount()
+  await edit()
+  await userEvent.type(screen.getByLabelText('Текст для клиента'), ' мой текст')
+  view.rerender(<PublicTextEditor card={changed} onSaved={vi.fn()} />)
+  expect(screen.getByLabelText('Текст для клиента')).toHaveValue(`${card.public_text.text} мой текст`)
+  expect(screen.getByText(/Ваш несохранённый текст оставлен/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Отменить несохранённые изменения текста' }))
+  expect(screen.getByLabelText('Текст для клиента')).toHaveValue(changed.public_text.text)
+})

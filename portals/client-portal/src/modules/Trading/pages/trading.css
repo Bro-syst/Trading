@@ -279,15 +279,6 @@
   font-size: 0.83rem;
   white-space: pre-wrap;
 }
-.offer-unknown {
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--warn-border);
-  border-radius: 8px;
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  font-size: 0.83rem;
-  font-weight: 600;
-}
 .offer-invoice {
   font-size: 0.85rem;
   font-weight: 650;

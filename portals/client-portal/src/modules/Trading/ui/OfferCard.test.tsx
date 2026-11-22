@@ -53,7 +53,7 @@ test('shows compact facts and reveals all existing actions using keyboard', asyn
   expect(within(summary).getByText('Детали')).toBeInTheDocument()
   expect(within(summary).getByText('12 %')).toBeInTheDocument()
   expect(within(summary).queryByText(/ИНН указан; внешняя проверка не зафиксирована/)).not.toBeInTheDocument()
-  expect(within(summary).getByText(/ИНН или идентичность не подтверждены/)).toBeInTheDocument()
+  expect(within(summary).queryByText(/Требует проверки/)).not.toBeInTheDocument()
   expect(within(summary).getByText(/Текст для получателя/)).toBeInTheDocument()
   summary.focus()
   await userEvent.keyboard('{Enter}')
@@ -93,7 +93,6 @@ test('keeps unknown and stale values explicit in the compact view', () => {
   expect(within(summary).getAllByText(/не согласована/)).toHaveLength(2)
   expect(within(summary).getByText(/есть расхождение/)).toBeInTheDocument()
   expect(within(summary).getByText(/Текст устарел/)).toBeInTheDocument()
-  expect(within(summary).getByText(/требуется дополнительная проверка/)).toBeInTheDocument()
 })
 
 test('does not present source price as agreed when final_rate is unknown', () => {

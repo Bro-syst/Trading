@@ -12,7 +12,6 @@ import { PublicTextEditor } from './PublicTextEditor'
 import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
 import { Documents } from './Documents'
 import { SourceMessage } from './SourceMessage'
-import { unknownLabels } from '../model/unknownLabels'
 
 type Card = z.infer<typeof cardSchema>
 function text(value: unknown, fallback = 'не указано') {
@@ -307,12 +306,6 @@ export const OfferCard = memo(function OfferCard({
           {summary.commentMismatch && (
             <span> Комментарий в тексте отличается от сохранённого комментария — проверьте.</span>
           )}
-        </span>
-      )}
-      {card.unknown.length > 0 && (
-        <span className="offer-unknown">
-          Требует проверки:{' '}
-          {card.unknown.map((x) => unknownLabels[x] ?? 'требуется дополнительная проверка').join(', ')}
         </span>
       )}
     </>

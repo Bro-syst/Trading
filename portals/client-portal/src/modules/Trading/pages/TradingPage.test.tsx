@@ -87,7 +87,7 @@ beforeEach(() => {
 test('sends date and filters, shows uncertainty and opens the returned card', async () => {
   mount()
   expect(await screen.findByText('Пример', { selector: 'strong' })).toBeInTheDocument()
-  expect(screen.getByText('Требует проверки: назначение не указано')).toBeInTheDocument()
+  expect(screen.queryByText(/Требует проверки/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByText('Пример', { selector: 'strong' }).closest('summary')!)
   const cardDetails = screen.getByText('Просмотреть карточку').parentElement!
   await userEvent.click(screen.getByText('Просмотреть карточку'))
@@ -215,7 +215,7 @@ test('separates review results and preserves explicit client fields', async () =
   mount()
   expect(await screen.findByRole('heading', { name: 'Предложения · 1' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Предложения с вопросами на проверке · 1' })).toBeInTheDocument()
-  expect(screen.getByText('Требует проверки: счёт требует проверки')).toBeInTheDocument()
+  expect(screen.queryByText(/Требует проверки/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByText('Ручные условия', { selector: 'strong' }).closest('summary')!)
   const details = screen.getAllByText('Просмотреть карточку')
   const manualDetails = details[1].parentElement!
@@ -276,7 +276,7 @@ test('shows unspecified and conflicting fields without inventing values', async 
   expect(screen.getByText('7')).toBeInTheDocument()
   expect(screen.getByText('Есть расхождение')).toBeInTheDocument()
   expect(within(screen.getByText('Просмотреть карточку').parentElement!).getByText('Без НДС')).toBeInTheDocument()
-  expect(screen.getByText(/требуется дополнительная проверка/)).toBeInTheDocument()
+  expect(screen.queryByText(/Требует проверки/)).not.toBeInTheDocument()
   expect(screen.queryByText(/private/)).not.toBeInTheDocument()
 })
 
