@@ -421,3 +421,22 @@ test('warns when archiving an unfinished deal', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'В архив' }))
   expect(screen.getByText(/исчезнет из работы и напоминаний/)).toBeInTheDocument()
 })
+
+test('shows the status steps and makes the forward transition the main button, above the edit form', () => {
+  mount()
+  const steps = screen.getByRole('list', { name: 'Этапы сделки' })
+  expect(steps.querySelector('[aria-current="step"]')).toHaveTextContent('На исполнении')
+  expect(steps.children).toHaveLength(5)
+  expect(screen.getByRole('button', { name: 'Отметить оплату' })).toHaveClass('primary')
+  expect(screen.getByRole('button', { name: 'Отменить' })).not.toHaveClass('primary')
+  expect(
+    screen.getByRole('button', { name: 'Отметить оплату' }).compareDocumentPosition(screen.getByText('Редактировать')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+test('shows a cancelled deal as one cancelled step', () => {
+  mount({ ...detail, item: { ...item, status: 'cancelled' } } as unknown as DealDetail)
+  const steps = screen.getByRole('list', { name: 'Этапы сделки' })
+  expect(steps.children).toHaveLength(1)
+  expect(steps).toHaveTextContent('Отменена')
+})

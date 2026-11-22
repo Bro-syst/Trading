@@ -66,6 +66,9 @@ test('shows the stored snapshot and returns to the same list state', async () =>
     '2026-11-22T10:00:00Z',
   )
   expect(screen.getByText('Закрыта', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Не указано')
+  expect(screen.getByText(/Вариант № 3 · Сообщение № 5 · 22\.11\.2026/)).toBeInTheDocument()
+  expect(screen.getByText('Не указано: ИНН, Ставка для клиента')).toBeInTheDocument()
+  expect(screen.queryByText('ИНН', { selector: 'dt' })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'К списку сделок' })).toHaveAttribute('href', '/deals?view=archive&offset=50')
   expect(screen.getByRole('link', { name: 'Посмотреть исходный вариант' })).toHaveAttribute(
     'href',

@@ -12,17 +12,12 @@ import {
   downloadDealDocument,
   type DealDetail,
 } from '../api/dealsApi'
+import { statusLabels } from './format'
 
 type Props = { detail: DealDetail }
 const nullable = (value: FormDataEntryValue | null) => (typeof value === 'string' && value.trim() ? value : null)
-const statusLabels: Record<string, string> = {
-  created: 'Создана',
-  under_review: 'На рассмотрении',
-  in_progress: 'На исполнении',
-  paid: 'Оплачена',
-  completed: 'Завершена',
-  cancelled: 'Отменена',
-}
+const flowSteps = ['created', 'under_review', 'in_progress', 'paid', 'completed']
+const forwardCommands = ['review', 'execute', 'mark_paid', 'complete']
 const commandLabels: Record<string, string> = {
   review: 'На рассмотрение',
   execute: 'На исполнение',
@@ -241,6 +236,47 @@ function DealActionsForUser({ detail }: Props) {
           )}
         </div>
       )}
+      <div className="deal-flow">
+        <div className="deal-label">Статус сделки</div>
+        <ol className="deal-steps" aria-label="Этапы сделки">
+          {deal.status === 'cancelled' ? (
+            <li className="deal-step deal-step-current deal-step-cancelled" aria-current="step">
+              {statusLabels.cancelled}
+            </li>
+          ) : (
+            flowSteps.map((step, index) => {
+              const at = flowSteps.indexOf(deal.status)
+              const state = index < at ? 'done' : index === at ? 'current' : 'next'
+              return (
+                <li
+                  key={step}
+                  className={`deal-step deal-step-${state}`}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                >
+                  {statusLabels[step]}
+                </li>
+              )
+            })
+          )}
+        </ol>
+        <div className="deal-commands">
+          {commands.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={forwardCommands.includes(value) ? 'primary' : undefined}
+              disabled={pending || unknown}
+              onClick={() => {
+                setCommandVersion(deal.version)
+                setCommand(value)
+                setReason('')
+              }}
+            >
+              {commandLabels[value]}
+            </button>
+          ))}
+        </div>
+      </div>
       <details
         className="deal-edit"
         hidden={!editable}
@@ -342,21 +378,6 @@ function DealActionsForUser({ detail }: Props) {
           </form>
         )}
       </details>
-      <div className="deal-commands">
-        {commands.map((value) => (
-          <button
-            key={value}
-            disabled={pending || unknown}
-            onClick={() => {
-              setCommandVersion(deal.version)
-              setCommand(value)
-              setReason('')
-            }}
-          >
-            {commandLabels[value]}
-          </button>
-        ))}
-      </div>
       <ConfirmDialog
         isOpen={pendingEdit !== null}
         title="Изменить исполнителя"

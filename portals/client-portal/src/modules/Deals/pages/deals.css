@@ -562,3 +562,49 @@
     padding: 0.7rem 0.8rem;
   }
 }
+
+/* Статус сделки: этапы и кнопки перехода */
+.deal-flow {
+  display: grid;
+  gap: 0.6rem;
+}
+.deal-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deal-step {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.deal-step-done {
+  color: var(--ok);
+}
+.deal-step-done::before {
+  content: '✓ ';
+}
+.deal-step-current {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+.deal-step-cancelled {
+  border-color: var(--danger-text);
+  background: transparent;
+  color: var(--danger-text);
+}
+
+/* Исходное предложение: только заполненное */
+.deal-source-meta,
+.deal-source-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

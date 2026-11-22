@@ -129,6 +129,46 @@ export function DealPage() {
     { role: 'Источник', key: 'source', chat: item.offer.source_chat, done: 'Название источника скопировано.' },
     { role: 'Исполнитель', key: 'executor', chat: item.executor, done: 'Название исполнителя скопировано.' },
   ] as const
+  // Only the terms that are really present take space; the empty ones go into one short line.
+  const offer = item.offer
+  const sourceItems: { label: string; value: React.ReactNode | null; wide?: boolean }[] = [
+    { label: 'ИНН', value: offer.inn },
+    {
+      label: 'Сумма предложения',
+      value: offer.amount === null ? null : `${offer.amount} ${offer.currency ?? ''}`.trim(),
+    },
+    ...Object.entries(offer.details).map(([key, value]) => {
+      const raw = offer.raw_details[key as keyof typeof offer.raw_details]
+      return {
+        label: detailLabels[key],
+        wide: key === 'conditions',
+        value:
+          value ??
+          (raw !== null ? (
+            <>
+              Не представлено текстом<span> · Исходное JSON-значение: {raw}</span>
+            </>
+          ) : null),
+      }
+    }),
+    ...(
+      [
+        ['Ставка источника', offer.source_rate],
+        ['Ставка для клиента', offer.client_rate],
+      ] as const
+    ).map(([label, rate]) => ({
+      label,
+      wide: true,
+      value: rate.value === null && !rate.text ? null : rateText(rate),
+    })),
+  ]
+  const sourceFields = sourceItems.filter(
+    (field): field is { label: string; value: React.ReactNode; wide?: boolean } =>
+      field.value !== null && field.value !== '',
+  )
+  const sourceEmpty = sourceItems
+    .filter((field) => field.value === null || field.value === '')
+    .map((field) => field.label)
   const target =
     item.next_action.party === 'source'
       ? item.offer.source_chat.name
@@ -216,46 +256,35 @@ export function DealPage() {
           </Field>
         </dl>
       </div>
+      <div className="card deal-actions">
+        <DealActions detail={query.data} />
+      </div>
       <div className="card deal-source">
         <div className="deal-card-title">
           <h2>Исходное предложение</h2>
           <span>на момент создания</span>
         </div>
+        <p className="deal-source-meta">
+          Вариант № {item.term_id} · Сообщение № {item.offer.message_id} · {formatDay(item.offer.offer_date)}
+        </p>
         {item.offer.warnings.length > 0 && (
           <p role="alert" className="deal-warning">
             Исходные условия неполны или не подтверждены. Проверьте сообщение источника.
           </p>
         )}
-        <dl className="deal-fields">
-          <Field label="Вариант">№ {item.term_id}</Field>
-          <Field label="Сообщение">№ {item.offer.message_id}</Field>
-          <Field label="Дата">{formatDay(item.offer.offer_date)}</Field>
-          <Field label="ИНН">{display(item.offer.inn)}</Field>
-          <Field label="Сумма предложения">
-            {display(item.offer.amount)} {item.offer.currency ?? ''}
-          </Field>
-          {Object.entries(item.offer.details).map(([key, value]) => {
-            const raw = item.offer.raw_details[key as keyof typeof item.offer.raw_details]
-            return (
-              <Field key={key} label={detailLabels[key]} wide={key === 'conditions'}>
-                {value ?? (raw !== null ? 'Не представлено текстом' : 'Не указано')}
-                {value === null && raw !== null && <span> · Исходное JSON-значение: {raw}</span>}
+        {sourceFields.length > 0 && (
+          <dl className="deal-fields">
+            {sourceFields.map(({ label, value, wide }) => (
+              <Field key={label} label={label} wide={wide}>
+                {value}
               </Field>
-            )
-          })}
-          <Field label="Ставка источника" wide>
-            {rateText(item.offer.source_rate)}
-          </Field>
-          <Field label="Ставка для клиента" wide>
-            {rateText(item.offer.client_rate)}
-          </Field>
-        </dl>
+            ))}
+          </dl>
+        )}
+        {sourceEmpty.length > 0 && <p className="deal-source-empty">Не указано: {sourceEmpty.join(', ')}</p>}
         <p>
           <Link to={`/deals/new?term_id=${item.term_id}&readonly=1`}>Посмотреть исходный вариант</Link>
         </p>
-      </div>
-      <div className="card deal-actions">
-        <DealActions detail={query.data} />
       </div>
       <div className="card deal-history">
         <h2>История</h2>
