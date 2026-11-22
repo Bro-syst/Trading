@@ -184,9 +184,11 @@ test('changing the date searches that date at once, without pressing «Найт�
   )
   expect(await screen.findByText(/Показаны предложения за 21\.11\.2026/)).toBeInTheDocument()
 })
-test('the notice of a created offer shows the facts of the card, not only a title', async () => {
+test('the created offer is marked in the list, where it keeps its checkbox, facts and editing', async () => {
+  const today = new Date().toLocaleDateString('sv')
   const created = {
     ...card,
+    date: today,
     inn: '1234567890',
     inn_status: 'unverified',
     source_platform: 'telegram',
@@ -202,19 +204,97 @@ test('the notice of a created offer shows the facts of the card, not only a titl
       warnings: [],
     },
   }
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: ['не указан'] }
+            : url.includes('/chats')
+              ? { chats: [], past_dates: [] }
+              : { results: [created], coverage_warning: '' },
+    }),
+  )
   sessionStorage.setItem(createStorageKeys('extra-account', 'extra-user').result, JSON.stringify(created))
   mount()
-  const notice = (await screen.findByRole('heading', { name: /Предложение создано: Тестовая компания/ })).closest(
-    'section',
+  const notice = (await screen.findByText(/Предложение создано: Тестовая компания/)).closest<HTMLElement>(
+    '[role="status"]',
   )!
-  const facts = within(notice)
+  expect(within(notice).getByRole('button', { name: 'Закрыть результат' })).toBeInTheDocument()
+  // The notice is only a banner: the card itself is the one in the list.
+  expect(within(notice).queryByRole('checkbox')).not.toBeInTheDocument()
+  const listed = (await screen.findByRole('checkbox', { name: /Выбрать предложение Тестовая компания/ })).closest('li')!
+  expect(listed).toHaveClass('offer-card-new')
+  const facts = within(listed)
   expect(facts.getByText(/Назначение:/)).toHaveTextContent('3241234')
   expect(facts.getByText(/Цена:/)).toHaveTextContent('2 %')
-  expect(facts.getByText(/НДС предложения:/)).toHaveTextContent('Безотчёт')
   expect(facts.getByText(/Выдача:/)).toHaveTextContent('Через день')
-  expect(facts.getByText(/Светофор:/)).toHaveTextContent('зелёный')
-  expect(facts.getByText(/20\.11\.2026/)).toBeInTheDocument()
-  expect(facts.getByText(/Заготовка — проверьте:/)).toBeInTheDocument()
-  // The close button sits in the header of the notice.
-  expect(within(notice.querySelector('header')!).getByRole('button', { name: 'Закрыть результат' })).toBeInTheDocument()
+  expect(facts.getByText(new RegExp(today.split('-').reverse().join('\\.')))).toBeInTheDocument()
+  expect(facts.getByText('Редактирование и файлы')).toBeInTheDocument()
+  // «ИНН указан» is not repeated next to the number.
+  expect(facts.getByText(/ИНН 1234567890/)).not.toHaveTextContent('ИНН указан')
+})
+function listOf(created: { date: string }) {
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.includes('/sources')
+        ? { sources: [] }
+        : url.includes('/product-groups')
+          ? { groups: [] }
+          : url.includes('/vat-options')
+            ? { values: ['не указан'] }
+            : url.includes('/chats')
+              ? { chats: [], past_dates: [] }
+              : { results: url.includes(`date=${created.date}`) ? [created] : [], coverage_warning: '' },
+    }),
+  )
+}
+const resultKey = () => createStorageKeys('extra-account', 'extra-user').result
+test('the confirmation of a created offer is a notice that goes away by itself', async () => {
+  const today = new Date().toLocaleDateString('sv')
+  const created = { ...card, date: today }
+  listOf(created)
+  sessionStorage.setItem(resultKey(), JSON.stringify(created))
+  mount()
+  expect(await screen.findByText(/Предложение создано: Тестовая компания/)).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText(/Предложение создано/)).not.toBeInTheDocument(), { timeout: 9500 })
+  expect(sessionStorage.getItem(resultKey())).toBeNull()
+}, 15_000)
+test('the notice names what still needs checking and can be closed', async () => {
+  const created = { ...card, date: new Date().toLocaleDateString('sv'), unknown: ['category'] }
+  listOf(created)
+  sessionStorage.setItem(resultKey(), JSON.stringify(created))
+  mount()
+  const notice = (await screen.findByText(/Предложение создано: Тестовая компания/)).closest<HTMLElement>(
+    '[role="status"]',
+  )!
+  expect(within(notice).getByText(/Требует проверки: /)).toBeInTheDocument()
+  await userEvent.click(within(notice).getByRole('button', { name: 'Закрыть результат' }))
+  expect(screen.queryByText(/Предложение создано/)).not.toBeInTheDocument()
+  expect(sessionStorage.getItem(resultKey())).toBeNull()
+})
+test('the notice of an offer of another day shows that day with its button', async () => {
+  const created = { ...card, date: '2026-11-21' }
+  listOf(created)
+  sessionStorage.setItem(resultKey(), JSON.stringify(created))
+  mount()
+  await userEvent.click(await screen.findByRole('button', { name: 'Показать за 21.11.2026' }))
+  expect(await screen.findByRole('checkbox', { name: /Выбрать предложение Тестовая компания/ })).toBeInTheDocument()
+  expect((screen.getByLabelText('Дата') as HTMLInputElement).value).toBe('2026-11-21')
+  expect(screen.getByRole('button', { name: 'Показать' })).toBeInTheDocument()
+})
+test('a created offer with files to check keeps its block, not a vanishing notice', async () => {
+  const created = { ...card, date: '2026-11-21' }
+  listOf(created)
+  const keys = createStorageKeys('extra-account', 'extra-user')
+  sessionStorage.setItem(keys.result, JSON.stringify(created))
+  sessionStorage.setItem(
+    keys.attachmentResultPrefix + created.term_id,
+    JSON.stringify({ files: [{ name: 'a.pdf', size: 5 }], termId: created.term_id, operationId: 'op' }),
+  )
+  mount()
+  expect(await screen.findByRole('heading', { name: /Предложение создано/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Закрыть результат' })).toBeDisabled()
 })

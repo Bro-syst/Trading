@@ -11,7 +11,8 @@ const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: api }))
 vi.mock('@/core/auth/useAuth', () => ({ useAuth: () => ({ user: { clientAccountId: 'a', userId: 'u' } }) }))
 
-const date = '2026-11-20'
+// The page opens on the local day; a notice of another day is dropped by itself.
+const date = new Date().toLocaleDateString('sv')
 const created = {
   term_id: 10,
   company: 'Результат',
@@ -92,9 +93,9 @@ test('closing the result removes it from the page and from the storage', async (
       <TradingPage />
     </QueryClientProvider>,
   )
-  expect(screen.getByRole('heading', { name: 'Предложение создано: Результат' })).toBeInTheDocument()
+  expect(screen.getByText('Предложение создано: Результат')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Закрыть результат' }))
-  expect(screen.queryByRole('heading', { name: 'Предложение создано: Результат' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Предложение создано: Результат')).not.toBeInTheDocument()
   expect(sessionStorage.getItem(resultKey)).toBeNull()
 })
 
@@ -141,7 +142,7 @@ describe('file work started on a listed card', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     // The key of the listed card differs from the key of the created offer: only the page's own follow-up of the
     // file work (the Sharing announcement) makes the page lock the review.
-    expect(sessionStorage.getItem('trading-upload-v1:a:u:2026-11-20:1:share')).not.toBeNull()
+    expect(sessionStorage.getItem(`trading-upload-v1:a:u:${date}:1:share`)).not.toBeNull()
     await waitFor(() => expect(review()).toBeDisabled())
     answer.resolve({ data: { term_id: 1, document_id: 3, selected: true, url: null } })
     await screen.findByText('Отметка сохранена. Публичный адрес файлов не настроен.')

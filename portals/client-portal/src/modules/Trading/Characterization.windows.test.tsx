@@ -177,7 +177,7 @@ describe('create-offer window (TradingPage)', () => {
     expect(sessionStorage.getItem('trading-create-pending-v2:a:u')).not.toBeNull()
     expect(screen.getByText(/Есть незавершённая попытка создания предложения/)).toBeInTheDocument()
     finish({ data: { item: { ...card, invoice: null }, term_id: 1, invoice_id: null, duplicate: false } })
-    expect(await screen.findByRole('heading', { name: 'Предложение создано: Компания' })).toBeInTheDocument()
+    expect(await screen.findByText('Предложение создано: Компания')).toBeInTheDocument()
     expect(sessionStorage.getItem('trading-create-pending-v2:a:u')).toBeNull()
   })
   test('Escape and the backdrop close it during the in-flight create request just like the button', async () => {

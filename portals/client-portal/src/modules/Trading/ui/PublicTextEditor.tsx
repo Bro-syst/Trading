@@ -193,25 +193,11 @@ function Editor({
     setLatest(null)
     setMessage('Несохранённые изменения текста отменены.')
   }
-  const comment =
-    view.client_comment &&
-    typeof view.client_comment === 'object' &&
-    'text' in view.client_comment &&
-    typeof view.client_comment.text === 'string'
-      ? view.client_comment.text
-      : ''
   return (
     <details>
       <summary>Редактировать текст для клиента</summary>
       <section>
-        <p>
-          Текст сохраняется для варианта. Проверьте назначение, сроки и существенные условия; сохранение не подтверждает
-          отправку.
-        </p>
         {view.public_text.stale && <p>Сохранённый текст устарел; сверьте его с условиями.</p>}
-        {view.public_text.revision === null && (
-          <p>Показана автоматическая заготовка; проверьте её перед сохранением.</p>
-        )}
         {view.public_text.warnings.length > 0 && <p>Предупреждения: {view.public_text.warnings.join('; ')}</p>}
         {external && (
           <div role="status">
@@ -254,11 +240,6 @@ function Editor({
         >
           Отменить несохранённые изменения текста
         </button>
-        {comment && (
-          <p className="trading-text">
-            Отдельный комментарий: {comment}. Он добавляется при сборке и редактируется отдельно.
-          </p>
-        )}
         {message && <p role="status">{message}</p>}
         {draft.blocked && (
           <button

@@ -546,12 +546,9 @@
   font-weight: 650;
 }
 .offer-toggle-hint {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  color: var(--link);
+  font-size: 0.85rem;
+  font-weight: 650;
 }
 .offer-body {
   display: grid;
@@ -1456,28 +1453,93 @@
 .created-offer .trading-list {
   margin: 0 0 0.5rem;
 }
-.trading-page .created-offer .card.offer-card-static {
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.offer-summary-static {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.2rem 0 0.5rem;
-}
-.offer-summary-static::after {
-  content: none;
-}
-.offer-summary-static:hover {
-  background: transparent;
-}
 .created-offer {
   margin-bottom: 0.9rem;
+}
+.created-offer .helper {
+  margin: 0.2rem 0 0.5rem;
+}
+.offer-card-new {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 .results-date {
   margin: 0 0 0.4rem;
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+/* Уведомление о создании предложения */
+.created-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--ok);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.created-toast-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.created-toast-text span {
+  color: var(--warn-text);
+  font-size: 0.85rem;
+}
+@media (max-width: 520px) {
+  .created-toast {
+    left: 1rem;
+    flex-wrap: wrap;
+  }
+}
+
+/* Раскрытая карточка: компактные действия, загрузка и проверка ключа счёта */
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+  margin: 0 0 0.6rem;
+  font-weight: 600;
+}
+.offer-actions .withdraw {
+  margin-left: auto;
+}
+.upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.trading-page p.bank-key {
+  margin: 0.2rem 0 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ok);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.trading-page p.bank-key-bad {
+  color: var(--danger-text);
+}
+.upload-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.upload-form .upload-row {
+  flex: 1 1 18rem;
 }

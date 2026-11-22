@@ -160,7 +160,6 @@ test.each([
   api.post.mockResolvedValue({ data: { item: returned } })
   const done = vi.fn()
   const view = mount(done)
-  expect(screen.getByText(/привязка к документу снимается/)).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Номер счёта'), 'X')
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить поля' }))
   await screen.findByText(/Сохранение не подтверждено/)

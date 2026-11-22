@@ -101,7 +101,7 @@ test('a corrupt saved result cannot impersonate a created card', async () => {
   sessionStorage.setItem('trading-create-result-v2:a:u', '{')
   mount()
   await screen.findByText('Выбор', { selector: 'strong' })
-  expect(screen.queryByRole('heading', { name: /Предложение создано/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/Предложение создано/)).not.toBeInTheDocument()
 })
 test('absence of an authenticated owner does not open review data', async () => {
   state.user = null

@@ -499,11 +499,6 @@ function Editor({
   return (
     <section>
       <h4>{view.offer_type === 'invoice' ? 'Редактирование данных счёта' : 'Редактирование клиентских полей'}</h4>
-      <p>
-        {view.offer_type === 'invoice'
-          ? 'Изменение полей не подтверждает счёт и его документы. При изменении поля его привязка к документу снимается; история и исходные сведения сохраняются.'
-          : 'Доступны клиентские поля, исходная ставка, наценка, НДС предложения, комментарий и отметка проверки. Отметка не подтверждает документы и отправку.'}
-      </p>
       {external && (
         <div role="status">
           <p>Черновик изменился в другой карточке; ваш текущий ввод не заменял его. Сверьте его перед продолжением.</p>
@@ -539,13 +534,6 @@ function Editor({
               <option value="invoice">Оплата счёта</option>
             </select>
           </label>
-          {saved.offerType && (
-            <p>
-              Смена типа доступна только для предложения без зафиксированной отправки и с одним вариантом; проверку
-              выполняет сервер. При переходе к счёту может восстановиться ранее связанный счёт: проверьте его данные.
-              При переходе к компании связь счёта снимается, история сохраняется, документы могут требовать проверки.
-            </p>
-          )}
           {(selectedType === 'invoice' || Object.keys(saved.invoice ?? {}).length > 0) && (
             <fieldset>
               <legend>Данные счёта</legend>
@@ -611,26 +599,18 @@ function Editor({
               )}
             </label>
           ))}
-          <p role="status">
-            Ключ счёта кредитной организации:{' '}
-            {
-              bankKeyLabels[
-                bankKeyStatus(
-                  saved.fields.bik ?? fieldValue(view, 'bik'),
-                  saved.fields.account ?? fieldValue(view, 'account'),
-                )
-              ]
-            }
-            . Для счёта в Банке России применяется другой порядок. Проверка не подтверждает существование счёта или его
-            принадлежность.
-          </p>
+          {(() => {
+            const bik = saved.fields.bik ?? fieldValue(view, 'bik')
+            const account = saved.fields.account ?? fieldValue(view, 'account')
+            const state = bankKeyStatus(bik, account)
+            return state === 'unchecked' && !bik.trim() && !account.trim() ? null : (
+              <p role="status" className={state === 'invalid' ? 'bank-key bank-key-bad' : 'bank-key'}>
+                Ключ счёта: {bankKeyLabels[state]}
+              </p>
+            )
+          })()}
           <fieldset>
             <legend>Компания</legend>
-            <p>
-              Изменения компании применятся ко всем её предложениям. При изменении названия или ИНН потребуется
-              повторная проверка документов; проверенные документы станут неподтверждёнными. Введённый ИНН не является
-              внешне подтверждённым.
-            </p>
             <label>
               Название компании
               <input
@@ -681,7 +661,6 @@ function Editor({
                 ))}
               </select>
             </label>
-            <p>НДС компании относится ко всем её предложениям и хранится отдельно от НДС предложения.</p>
           </fieldset>
           <label>
             Исходная ставка, %
@@ -697,7 +676,6 @@ function Editor({
               }}
             />
           </label>
-          <p>После фактической отправки исходную ставку изменить нельзя; ограничение проверяет сервер.</p>
           <label>
             Наценка, п.п.
             <input
@@ -713,19 +691,11 @@ function Editor({
               }}
             />
           </label>
-          {view.markup == null && saved.markup === undefined && <p>Наценка не согласована.</p>}
           {view.terms.rate == null && view.markup != null && saved.sourceRate !== undefined && !!sourceRate.trim() && (
             <p>
               При сохранении исходной ставки ранее сохранённая наценка может примениться к ней; проверьте её значение.
             </p>
           )}
-          <p>
-            {!sourceRate.trim()
-              ? 'Для наценки нужна исходная ставка.'
-              : Object.prototype.hasOwnProperty.call(view.client_fields, 'final_rate')
-                ? 'Цена для передачи задана вручную и имеет приоритет над расчётом с наценкой.'
-                : 'Наценка прибавляется к исходной ставке.'}
-          </p>
           <label>
             НДС предложения
             <select
@@ -752,12 +722,13 @@ function Editor({
               ))}
             </select>
           </label>
-          <p>Исходные сведения об НДС и оплате сохраняются; выбранное условие относится к предложению.</p>
-          <p>
-            Сохранённый светофор: {typeof rawColor === 'string' && rawColor ? rawColor : 'не указан'} · дата:{' '}
-            {typeof view.terms.color_date === 'string' ? view.terms.color_date : 'не указана'} · источник:{' '}
-            {typeof view.terms.color_source === 'string' ? view.terms.color_source : 'не указан'}.
-          </p>
+          {typeof rawColor === 'string' && rawColor && (
+            <p>
+              Сохранённый светофор: {typeof rawColor === 'string' && rawColor ? rawColor : 'не указан'} · дата:{' '}
+              {typeof view.terms.color_date === 'string' ? view.terms.color_date : 'не указана'} · источник:{' '}
+              {typeof view.terms.color_source === 'string' ? view.terms.color_source : 'не указан'}.
+            </p>
+          )}
           <label>
             Светофор
             <select
@@ -788,10 +759,6 @@ function Editor({
           )}
           <fieldset disabled={groupOptions.isPending || groupOptions.isError}>
             <legend>Товарные группы</legend>
-            <p>
-              Метки относятся к варианту на {view.date}; они не подтверждают пригодность каждого товара или внешнюю
-              проверку.
-            </p>
             {[...(groupOptions.data ?? []), ...obsoleteGroups].map((group) => (
               <label key={group}>
                 <input
@@ -862,19 +829,12 @@ function Editor({
             />{' '}
             Проверено
           </label>
-          <p>
-            {review.stale === true
-              ? 'Проверка устарела после изменения данных; проверьте и отметьте заново.'
-              : currentAccepted
-                ? 'Проверено пользователем.'
-                : 'Не проверено.'}
-          </p>
+          {review.stale === true && <p>Проверка устарела после изменения данных; проверьте и отметьте заново.</p>}
           {review.stale === true && (
             <button type="button" className="secondary" onClick={() => persist({ ...saved, review: false })}>
               Отменить прежнюю отметку
             </button>
           )}
-          <p>Отметка не заменяет проверку пересечений, отправок и цены.</p>
         </fieldset>
         <button
           type="submit"

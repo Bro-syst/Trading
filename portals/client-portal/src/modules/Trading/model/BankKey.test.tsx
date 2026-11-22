@@ -36,7 +36,7 @@ test.each([
   ['', '', 'unchecked'],
   ['049805746', '40602810700000000025', 'valid'],
   ['049805746', '40602810700000000026', 'invalid'],
-  ['049805746', '30101810400000000225', 'unsupported'],
+  ['049805746', '30101810400000000225', 'invalid'],
 ])('bank key uses actual legacy algorithm for %s %s', (bik, account, expected) => {
   expect(bankKeyStatus(bik, account)).toBe(expected)
 })
@@ -50,16 +50,17 @@ test('draft changes update summary and editor and invalid checksum does not prev
     </QueryClientProvider>,
   )
   const summary = screen.getByText('Компания', { selector: 'strong' }).closest('summary')!
-  expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('не проверен')
+  // Without bank data there is nothing to judge, and nothing is shown.
+  expect(within(summary).queryByText(/Ключ счёта/)).not.toBeInTheDocument()
   await userEvent.click(summary)
   await userEvent.type(screen.getByLabelText('БИК'), '049805746')
   await userEvent.type(screen.getByLabelText('Расчётный счёт'), '40602810700000000025')
   expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('сошёлся')
-  expect(screen.getByText(/Ключ счёта кредитной организации/)).toHaveTextContent('сошёлся')
+  expect(screen.getByText(/^Ключ счёта: сошёлся/, { selector: 'p' })).toBeInTheDocument()
   await userEvent.clear(screen.getByLabelText('Расчётный счёт'))
   await userEvent.type(screen.getByLabelText('Расчётный счёт'), '40602810700000000026')
   expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('не сошёлся')
-  expect(screen.getByText(/Ключ счёта кредитной организации/)).toHaveTextContent('не подтверждает существование')
+  expect(screen.getByText(/^Ключ счёта: не сошёлся/, { selector: 'p' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить поля' }))
   await waitFor(() => expect(api.post).toHaveBeenCalled())
   expect(api.post.mock.calls[0][1].changes.client_fields).toEqual({ bik: '049805746', account: '40602810700000000026' })
@@ -79,7 +80,7 @@ test('discarding the card changes shows the bank summary of the saved card again
   expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('сошёлся')
   await userEvent.click(screen.getByRole('button', { name: 'Отменить несохранённые изменения карточки' }))
   expect(screen.getByLabelText('БИК')).toHaveValue('')
-  expect(within(summary).getByText(/Ключ счёта/)).toHaveTextContent('не проверен')
+  expect(within(summary).queryByText(/Ключ счёта/)).not.toBeInTheDocument()
 })
 test('invoice ID is separate from invoice number and missing ID remains unknown', () => {
   const { rerender } = render(

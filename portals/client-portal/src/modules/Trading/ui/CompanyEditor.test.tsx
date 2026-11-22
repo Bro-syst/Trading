@@ -68,8 +68,6 @@ beforeEach(() => {
 test('saves company changes and VAT atomically with other sections and all revisions', async () => {
   mount()
   await within(screen.getByLabelText('НДС компании')).findByRole('option', { name: 'Без НДС' })
-  expect(screen.getAllByText(/ко всем её предложениям/)).toHaveLength(2)
-  expect(screen.getByText(/проверенные документы станут неподтверждёнными/)).toBeInTheDocument()
   await userEvent.clear(screen.getByLabelText('Название компании'))
   await userEvent.type(screen.getByLabelText('Название компании'), ' Новое имя ')
   await userEvent.clear(screen.getByLabelText('ИНН компании'))

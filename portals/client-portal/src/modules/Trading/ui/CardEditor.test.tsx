@@ -331,7 +331,6 @@ test('saves rate, markup and VAT atomically without losing manual price override
   post.mockResolvedValue({ data: { item: current } })
   render(<CardEditor card={priced} onSaved={done} />)
   expect(await screen.findByRole('option', { name: /Текущее значение: НДС 10% · определено/ })).toBeInTheDocument()
-  expect(screen.getByText(/Цена для передачи задана вручную/)).toBeInTheDocument()
   await userEvent.clear(screen.getByLabelText('Исходная ставка, %'))
   await userEvent.type(screen.getByLabelText('Исходная ставка, %'), '12,5')
   await userEvent.clear(screen.getByLabelText('Наценка, п.п.'))
@@ -435,7 +434,6 @@ test('marks unspecified markup and allows explicit confirmation of inferred VAT'
   }
   post.mockResolvedValue({ data: { item: current } })
   render(<CardEditor card={inferred} onSaved={vi.fn()} />)
-  expect(screen.getByText('Наценка не согласована.')).toBeInTheDocument()
   await within(screen.getByLabelText('НДС предложения')).findByRole('option', { name: 'НДС 10%' })
   await userEvent.selectOptions(screen.getByLabelText('НДС предложения'), 'НДС 10%')
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить поля' }))

@@ -422,7 +422,9 @@ test('creation displays the saved card and refreshes the selected date list', as
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: ['не указан'] } })
     searches++
-    return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
+    // The server holds the created offer once it exists (its notice stays only while the list shows it).
+    const created = { ...card, offer_type: 'company', invoice: null }
+    return Promise.resolve({ data: { results: searches >= 2 ? [created] : [], coverage_warning: 'История неполная' } })
   })
   post.mockResolvedValue({
     data: {
@@ -440,7 +442,7 @@ test('creation displays the saved card and refreshes the selected date list', as
   await userEvent.selectOptions(screen.getByLabelText('Чат-источник'), '2')
   await userEvent.type(screen.getByLabelText('Название компании'), 'Пример')
   await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
-  expect(await screen.findByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
+  expect(await screen.findByText('Предложение создано: Пример')).toBeInTheDocument()
   await waitFor(() => expect(searches).toBe(2))
 })
 
@@ -479,7 +481,7 @@ test('shows confirmed result after leaving before response and returning', async
   await waitFor(() => expect(sessionStorage.getItem('trading-create-result-v2:account-a:user-a')).not.toBeNull())
   expect(sessionStorage.getItem('trading-create-pending-v2:account-a:user-a')).toBeNull()
   mount()
-  expect(screen.getByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
+  expect(screen.getByText('Предложение создано: Пример')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Закрыть результат' }))
   expect(sessionStorage.getItem('trading-create-result-v2:account-a:user-a')).toBeNull()
 })
@@ -492,7 +494,9 @@ test('completion after remount updates the open page and closes the pending form
     if (url.includes('/sources')) return Promise.resolve({ data: { sources: [] } })
     if (url.includes('/product-groups')) return Promise.resolve({ data: { groups: [] } })
     if (url.includes('/vat-options')) return Promise.resolve({ data: { values: ['не указан'] } })
-    return Promise.resolve({ data: { results: [], coverage_warning: 'История неполная' } })
+    return Promise.resolve({
+      data: { results: [{ ...card, offer_type: 'company', invoice: null }], coverage_warning: 'История неполная' },
+    })
   })
   post.mockImplementation(
     () =>
@@ -520,7 +524,7 @@ test('completion after remount updates the open page and closes the pending form
       duplicate: false,
     },
   })
-  expect(await screen.findByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
+  expect(await screen.findByText('Предложение создано: Пример')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Повторить создание' })).not.toBeInTheDocument()
 })
 
@@ -528,11 +532,11 @@ test('confirmed result is visible only to its owner', () => {
   sessionStorage.setItem('trading-create-result-v2:account-a:user-a', JSON.stringify(card))
   identity.userId = 'user-b'
   const view = mount()
-  expect(screen.queryByRole('heading', { name: 'Предложение создано: Пример' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Предложение создано: Пример')).not.toBeInTheDocument()
   view.unmount()
   identity.userId = 'user-a'
   mount()
-  expect(screen.getByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
+  expect(screen.getByText('Предложение создано: Пример')).toBeInTheDocument()
 })
 
 test('opens source from search result without disturbing an editor draft', async () => {

@@ -26,6 +26,7 @@ import { createStorageKeys } from '../model/storageKeys'
 import './trading.css'
 import { fetchSources, productGroupsQuery, searchOffers, vatOptionsQuery } from '../api/tradingApi'
 import { IconButton } from '../ui/IconButton'
+import { unknownLabels } from '../model/unknownLabels'
 
 type Card = z.infer<typeof cardSchema>
 type Filters = {
@@ -203,6 +204,14 @@ export function TradingPage() {
     queryFn: ({ signal }) => searchOffers(filters, signal),
     enabled: !!filters.date,
   })
+  // The confirmation of a created offer is a notice that goes by itself; only an offer with files to check keeps
+  // its block until the files are checked.
+  const createdTerm = created?.term_id
+  useEffect(() => {
+    if (createdTerm === undefined || hasAttachments || !resultKey) return
+    const timer = setTimeout(() => removePersisted(resultKey), 8000)
+    return () => clearTimeout(timer)
+  }, [createdTerm, hasAttachments, resultKey])
   // The offer cards get this and the handlers below through memoized props: they must not change on a keystroke.
   const handoffOwner = user ? storageOwner(user.clientAccountId, user.userId) : ''
   const invalidateHandoff = useCallback(() => {
@@ -519,54 +528,67 @@ export function TradingPage() {
             <IconButton icon="close" label="Закрыть уведомление" onClick={() => setSavedEdit(null)} />
           </div>
         )}
-        {created && (
+        {created && hasAttachments && (
           <section className="card created-offer">
             <header className="created-offer-head">
               <h2>Предложение создано: {created.company}</h2>
-              <IconButton
-                icon="close"
-                label="Закрыть результат"
-                disabled={hasAttachments}
-                onClick={() => {
-                  if (resultKey) removePersisted(resultKey)
-                }}
-              />
+              <IconButton icon="close" label="Закрыть результат" disabled />
             </header>
-            <ul className="trading-list">
-              <OfferCard card={created} readOnly onUpdated={() => {}} onSaved={() => {}} />
-            </ul>
-            <p className="helper">
-              Редактирование полей, текст для клиента и файлы доступны в карточке этого предложения в списке ниже.
-            </p>
-            {hasAttachments && (
-              <>
-                <p>
-                  При создании были выбраны файлы. Сверьте документы; после перезагрузки файлы нужно выбрать заново.
-                </p>
-                {attachmentFiles ? (
-                  <ul>
-                    {attachmentFiles.map((file, index) => (
-                      <li key={index}>
-                        {file.name} · {file.size} байт
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p role="alert">Сведения о выбранных файлах повреждены. Проверьте документы вручную.</p>
-                )}
-                <DocumentUpload card={created} onUpdated={() => {}} />
-                <button
-                  type="button"
-                  disabled={attachmentBusy}
-                  onClick={() => {
-                    if (attachmentKey) removePersisted(attachmentKey + created.term_id)
-                  }}
-                >
-                  Сверил выбранные файлы и продолжить
-                </button>
-              </>
-            )}
+            <>
+              <p>При создании были выбраны файлы. Сверьте документы; после перезагрузки файлы нужно выбрать заново.</p>
+              {attachmentFiles ? (
+                <ul>
+                  {attachmentFiles.map((file, index) => (
+                    <li key={index}>
+                      {file.name} · {file.size} байт
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p role="alert">Сведения о выбранных файлах повреждены. Проверьте документы вручную.</p>
+              )}
+              <DocumentUpload card={created} onUpdated={() => {}} />
+              <button
+                type="button"
+                disabled={attachmentBusy}
+                onClick={() => {
+                  if (attachmentKey) removePersisted(attachmentKey + created.term_id)
+                }}
+              >
+                Сверил выбранные файлы и продолжить
+              </button>
+            </>
           </section>
+        )}
+        {created && !hasAttachments && (
+          <div className="created-toast" role="status">
+            <div className="created-toast-text">
+              <strong>Предложение создано: {created.company}</strong>
+              {created.unknown.length > 0 && (
+                <span>
+                  Требует проверки:{' '}
+                  {created.unknown.map((x) => unknownLabels[x] ?? 'требуется дополнительная проверка').join(', ')}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                if (filters.date !== created.date) changeDate(created.date)
+                else document.getElementById(`offer-${created.term_id}`)?.scrollIntoView?.({ block: 'center' })
+              }}
+            >
+              {filters.date === created.date ? 'Показать' : `Показать за ${formatDate(created.date)}`}
+            </button>
+            <IconButton
+              icon="close"
+              label="Закрыть результат"
+              onClick={() => {
+                if (resultKey) removePersisted(resultKey)
+              }}
+            />
+          </div>
         )}
         <form className="card trading-filters" onSubmit={submit}>
           <label className="filter-search">
@@ -831,6 +853,7 @@ export function TradingPage() {
                                   key={card.term_id}
                                   card={card}
                                   cardStale={results.isError || searchHeld || deferredResults}
+                                  highlight={created?.term_id === card.term_id}
                                   selected={selection.checked(card.term_id)}
                                   selectionDisabled={selection.disabled(card.term_id)}
                                   onSelect={selection.toggle}

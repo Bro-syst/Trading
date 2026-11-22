@@ -52,7 +52,7 @@ test('shows compact facts and reveals all existing actions using keyboard', asyn
   expect(within(summary).getByText(/Источник · Telegram/)).toBeInTheDocument()
   expect(within(summary).getByText('Детали')).toBeInTheDocument()
   expect(within(summary).getByText('12 %')).toBeInTheDocument()
-  expect(within(summary).getByText(/ИНН указан; внешняя проверка не зафиксирована/)).toBeInTheDocument()
+  expect(within(summary).queryByText(/ИНН указан; внешняя проверка не зафиксирована/)).not.toBeInTheDocument()
   expect(within(summary).getByText(/ИНН или идентичность не подтверждены/)).toBeInTheDocument()
   expect(within(summary).getByText(/Текст для получателя/)).toBeInTheDocument()
   summary.focus()

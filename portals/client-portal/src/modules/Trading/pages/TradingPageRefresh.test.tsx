@@ -119,7 +119,7 @@ test('an equal list that arrives after a creation during file work is still repo
   await waitFor(() => expect(searches).toBe(2))
   finish(answer('Пример'))
   expect(await screen.findByText(/они могли измениться/)).toBeInTheDocument()
-  expect(await screen.findByRole('heading', { name: 'Предложение создано: Создаваемая' })).toBeInTheDocument()
+  expect(await screen.findByText('Предложение создано: Создаваемая')).toBeInTheDocument()
   expect(input.files?.[0]).toBeDefined()
 })
 
@@ -173,7 +173,7 @@ test.each([
   await userEvent.type(screen.getByLabelText('Название компании'), 'Пример')
   const before = urls.length
   await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
-  await screen.findByRole('heading', { name: 'Предложение создано: Пример' })
+  await screen.findByText('Предложение создано: Пример')
   await waitFor(() => expect(urls[urls.length - 1]).not.toContain('q='))
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50))

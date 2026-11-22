@@ -50,7 +50,6 @@ test('company to invoice saves invoice data and comment in one operation', async
   api.post.mockResolvedValue({ data: { item: invoice } })
   mount(company, done)
   await userEvent.selectOptions(screen.getByLabelText('Тип предложения'), 'invoice')
-  expect(screen.getByText(/может восстановиться ранее связанный счёт/)).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Номер счёта'), '42')
   await userEvent.type(screen.getByLabelText('Комментарий для клиента'), 'Комментарий')
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить поля' }))

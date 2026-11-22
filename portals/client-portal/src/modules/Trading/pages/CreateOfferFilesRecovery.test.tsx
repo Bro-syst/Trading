@@ -11,7 +11,7 @@ const card = {
   company: 'Результат',
   inn: null,
   source_chat: 'Источник',
-  date: '2026-11-20',
+  date: new Date().toLocaleDateString('sv'),
   offer_type: 'company',
   terms: {},
   client_fields: {},
@@ -61,6 +61,7 @@ test('after reload a created offer keeps attachment intent until explicit review
   expect(api.post).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Сверил выбранные файлы и продолжить' }))
   expect(sessionStorage.getItem(attachmentKey)).toBeNull()
+  // Nothing is left to check: the block turns into the short notice, which can be closed.
   expect(screen.getByRole('button', { name: 'Закрыть результат' })).toBeEnabled()
 })
 

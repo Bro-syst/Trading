@@ -338,8 +338,6 @@ function Upload({
         onUpdated={onUpdated}
         uploadPending={paused || !!pending || busy || inflight.has(storageKey) || lifecycleBusy}
       />
-      <h4>Загрузить файлы {card.offer_type === 'invoice' ? 'счёта' : 'компании'}</h4>
-      <p>До 10 файлов, каждый от 1 байта до 10 МиБ, всего до 20 МиБ. Новые файлы не считаются проверенными.</p>
       {lifecycleBusy && (
         <p role="status" id={lifecycleNoticeId}>
           Сначала завершите или сверьте незавершённую операцию снятия или восстановления предложения.
@@ -368,16 +366,18 @@ function Upload({
         </div>
       )}
       <form
+        className="upload-form"
         onSubmit={(event) => {
           void upload(event)
         }}
       >
-        <label>
-          Файлы {card.offer_type === 'invoice' ? 'счёта' : 'компании'}
+        <label className="upload-row">
+          Файлы
           <input
             key={inputKey}
             type="file"
             multiple
+            aria-label={`Файлы ${card.offer_type === 'invoice' ? 'счёта' : 'компании'}`}
             disabled={paused || busy || !!pending || !!sharePending || lifecycleBusy || inflight.has(storageKey)}
             onChange={(e) => {
               const chosen = Array.from(e.target.files ?? [])
@@ -608,7 +608,6 @@ function Sharing({
   return (
     <section>
       <h4>Файлы для отправки</h4>
-      <p>Отметка не подтверждает проверку файла; снятие отключает ссылку.</p>
       {eligible.map((file) => (
         <div key={Number(file.id)}>
           <label>

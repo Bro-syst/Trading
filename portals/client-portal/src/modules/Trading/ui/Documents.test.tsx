@@ -24,7 +24,6 @@ test('shows in-scope and other company files without duplicate or public URL', (
   render(<Documents documents={[doc]} companyDocuments={[doc, second]} />)
   expect(screen.getAllByText('Счёт № 1.pdf')).toHaveLength(1)
   expect(screen.getByText('Другие документы компании')).toBeInTheDocument()
-  expect(screen.getByText(/не подтверждена/)).toBeInTheDocument()
   expect(screen.getByText(/не подтверждён/)).toBeInTheDocument()
   expect(document.body).not.toHaveTextContent('secret-token')
 })
@@ -103,7 +102,7 @@ test('downloads independent files concurrently', async () => {
 
 test('empty lists and incomplete metadata stay explicit', () => {
   const view = render(<Documents documents={null} companyDocuments={undefined} />)
-  expect(screen.getByText('Документы не указаны.')).toBeInTheDocument()
+  expect(screen.queryByText('Документы не указаны.')).not.toBeInTheDocument()
   view.unmount()
   render(
     <Documents

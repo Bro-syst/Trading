@@ -1,4 +1,4 @@
-import { memo, useState, type MouseEvent } from 'react'
+import { memo, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
@@ -125,7 +125,7 @@ export const OfferCard = memo(function OfferCard({
   selected,
   selectionDisabled,
   onSelect,
-  readOnly,
+  highlight,
 }: {
   card: Card
   onUpdated: () => void
@@ -137,13 +137,16 @@ export const OfferCard = memo(function OfferCard({
   selected?: boolean
   selectionDisabled?: boolean
   onSelect?: (termId: number, checked: boolean) => void
-  // Only the facts of the card, no folding and no editing: used by the notice of a just created offer, whose full
-  // card (editing, files) is the one in the list below.
-  readOnly?: boolean
+  // The card of the offer that has just been created: marked and brought into view once.
+  highlight?: boolean
 }) {
   const { user } = useAuth()
   const inRouter = useInRouterContext()
   const [navigationBlocked, setNavigationBlocked] = useState(false)
+  const item = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (highlight) item.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [highlight])
   const guardNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
     if (user && hasAnyDocumentWork(storageOwner(user.clientAccountId, user.userId))) {
       event.preventDefault()
@@ -169,16 +172,11 @@ export const OfferCard = memo(function OfferCard({
   const companyVat = object(card.company_vat)
   const publicText = object(card.public_text)
   const comment = object(card.client_comment)
-  const identity = !card.inn
-    ? 'ИНН не указан'
-    : ((
-        {
-          verified: 'подтверждено',
-          unverified: 'ИНН указан; внешняя проверка не зафиксирована',
-          missing: 'ИНН не указан',
-          conflict: 'есть расхождение',
-        } as Record<string, string>
-      )[String(card.inn_status)] ?? 'статус не указан')
+  // The number itself says that the INN is given; only a confirmed or conflicting state adds information.
+  // «Указан, но не проверен» is the usual case and is covered by the list of questions below and by the card details.
+  const identityNote = card.inn
+    ? ({ verified: 'подтверждено', conflict: 'есть расхождение' } as Record<string, string>)[String(card.inn_status)]
+    : undefined
   const platform =
     card.source_platform === 'telegram'
       ? 'Telegram'
@@ -237,12 +235,14 @@ export const OfferCard = memo(function OfferCard({
     vat,
     comment.text,
   )
+  const bankKey = bankKeyStatus(bankValue('bik'), bankValue('account'))
   const brief = (
     <>
       <span className="offer-title">
         <strong>{card.company}</strong>
         <span>
-          ИНН {text(card.inn)} · {identity}
+          {card.inn ? `ИНН ${card.inn}` : 'ИНН не указан'}
+          {identityNote ? ` · ${identityNote}` : ''}
         </span>
       </span>
       <span className="offer-source">
@@ -278,9 +278,11 @@ export const OfferCard = memo(function OfferCard({
         <span>
           Выдача: <b>{text(delivery)}</b>
         </span>
-        <span>
-          Ключ счёта: <b>{bankKeyLabels[bankKeyStatus(bankValue('bik'), bankValue('account'))]}</b>
-        </span>
+        {bankKey !== 'unchecked' && (
+          <span>
+            Ключ счёта: <b>{bankKeyLabels[bankKey]}</b>
+          </span>
+        )}
       </span>
       {card.offer_type === 'invoice' && (
         <span className="offer-invoice">
@@ -315,14 +317,8 @@ export const OfferCard = memo(function OfferCard({
       )}
     </>
   )
-  if (readOnly)
-    return (
-      <li className="card offer-card offer-card-static">
-        <div className="offer-summary offer-summary-static">{brief}</div>
-      </li>
-    )
   return (
-    <li className="card offer-card">
+    <li ref={item} id={`offer-${card.term_id}`} className={`card offer-card${highlight ? ' offer-card-new' : ''}`}>
       {onSelect && (
         <label className="offer-selection">
           <input
@@ -347,22 +343,16 @@ export const OfferCard = memo(function OfferCard({
           }}
         >
           {brief}
-          <span className="offer-toggle-hint">Открыть или свернуть карточку</span>
+          <span className="offer-toggle-hint">Редактирование и файлы</span>
         </summary>
         <div className="offer-body">
           <fieldset disabled={lifecyclePending}>
-            {onWithdraw && (
-              <button type="button" disabled={cardStale} onClick={() => onWithdraw(card)}>
-                Снять предложение
-              </button>
-            )}
-            <p>
+            <div className="offer-actions">
               {inRouter ? (
                 <>
                   <Link to={`/deals/new?term_id=${card.term_id}`} onClick={guardNavigation}>
                     Создать сделку
-                  </Link>{' '}
-                  ·{' '}
+                  </Link>
                   <Link to={`/deals?term_id=${card.term_id}`} onClick={guardNavigation}>
                     Сделки по предложению
                   </Link>
@@ -371,23 +361,34 @@ export const OfferCard = memo(function OfferCard({
                 <>
                   <a href={`/deals/new?term_id=${card.term_id}`} onClick={guardNavigation}>
                     Создать сделку
-                  </a>{' '}
-                  ·{' '}
+                  </a>
                   <a href={`/deals?term_id=${card.term_id}`} onClick={guardNavigation}>
                     Сделки по предложению
                   </a>
                 </>
               )}
-            </p>
+              {onWithdraw && (
+                <button
+                  type="button"
+                  className="secondary withdraw"
+                  disabled={cardStale}
+                  onClick={() => onWithdraw(card)}
+                >
+                  Снять предложение
+                </button>
+              )}
+            </div>
             {navigationBlocked && <p role="alert">Завершите работу с выбранными файлами перед переходом к сделкам.</p>}
-            <CardDetails card={card} />
-            <SourceMessage id={card.message_id} />
+            <fieldset disabled={cardStale}>
+              <CardEditor card={card} onSaved={onSaved} />
+            </fieldset>
             <Documents documents={card.documents} companyDocuments={card.company_documents} />
             <DocumentUpload card={card} onUpdated={onUpdated} paused={cardStale} />
             <fieldset disabled={cardStale}>
-              <CardEditor card={card} onSaved={onSaved} />
               <PublicTextEditor card={card} onSaved={onSaved} />
             </fieldset>
+            <SourceMessage id={card.message_id} />
+            <CardDetails card={card} />
           </fieldset>
         </div>
       </details>

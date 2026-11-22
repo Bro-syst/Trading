@@ -206,7 +206,7 @@ describe('create offer', () => {
     ])
     view.unmount()
     withClient(<TradingPage />)
-    expect(screen.getByRole('heading', { name: 'Предложение создано: Пример' })).toBeInTheDocument()
+    expect(screen.getByText('Предложение создано: Пример')).toBeInTheDocument()
     expect(screen.getByText('Файл.txt · 3 байт')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Сверил выбранные файлы и продолжить' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Новое предложение' })).toBeDisabled()

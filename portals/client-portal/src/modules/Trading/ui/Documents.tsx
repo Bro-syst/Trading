@@ -159,7 +159,7 @@ export function Documents({ documents, companyDocuments }: { documents: unknown;
     ids.add(file.id)
     return true
   })
-  if (!primary.length && !additional.length) return <p>Документы не указаны.</p>
+  if (!primary.length && !additional.length) return null
   const list = (items: unknown[]) => (
     <ul>
       {items.map((value, index) => {
@@ -179,7 +179,6 @@ export function Documents({ documents, companyDocuments }: { documents: unknown;
       {additional.length > 0 && (
         <>
           <h4>Другие документы компании</h4>
-          <p>Связь этих документов с данным предложением отдельно не подтверждена.</p>
           {list(additional)}
         </>
       )}
