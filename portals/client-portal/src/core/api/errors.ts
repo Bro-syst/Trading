@@ -39,6 +39,17 @@ const backendCodes = [
   'csrf_failed',
   'password_policy_failed',
   'validation_error',
+  'deal_validation',
+  'deal_not_found',
+  'deal_stale',
+  'deal_transition_invalid',
+  'deal_inactive_confirmation',
+  'deal_operation_conflict',
+  'deal_executor_hidden',
+  'deal_file_unavailable',
+  'deal_file_too_large',
+  'deal_unavailable',
+  'deal_internal',
 ] as const
 
 const localCodes = ['api_response_contract_invalid'] as const
@@ -114,7 +125,7 @@ export function mapApiError(error: unknown): ApiError {
   if (status === 404) return { kind: 'not_found', ...safe }
   if (status === 409) return { kind: 'conflict', ...safe }
   if (status === 423) return { kind: 'locked', ...safe }
-  if (status === 400 || status === 422) return { kind: 'validation', ...safe }
+  if (status === 400 || status === 413 || status === 422) return { kind: 'validation', ...safe }
   if (status !== undefined && status >= 500) return { kind: 'server', ...safe }
   return { kind: 'unknown', ...safe }
 }
@@ -137,24 +148,26 @@ export function safeErrorMessage(
 ) {
   const safe = projectApiError(error)
   const key =
-    context === 'password' && safe.code === 'client_password_token_already_consumed'
-      ? 'error_password_used'
-      : context === 'password' &&
-          (safe.code === 'client_password_token_expired' || safe.code === 'client_password_token_invalid')
-        ? 'error_password_invalid'
-        : context === 'login' || safe.code === 'totp_code_invalid'
-          ? 'error_login'
-          : safe.kind === 'network' || safe.kind === 'timeout'
-            ? 'error_network'
-            : safe.kind === 'forbidden'
-              ? 'error_forbidden'
-              : safe.kind === 'not_found'
-                ? 'error_not_found'
-                : safe.kind === 'conflict'
-                  ? 'error_conflict'
-                  : safe.kind === 'locked'
-                    ? 'error_locked'
-                    : 'error_general'
+    safe.status === 413
+      ? 'error_too_large'
+      : context === 'password' && safe.code === 'client_password_token_already_consumed'
+        ? 'error_password_used'
+        : context === 'password' &&
+            (safe.code === 'client_password_token_expired' || safe.code === 'client_password_token_invalid')
+          ? 'error_password_invalid'
+          : context === 'login' || safe.code === 'totp_code_invalid'
+            ? 'error_login'
+            : safe.kind === 'network' || safe.kind === 'timeout'
+              ? 'error_network'
+              : safe.kind === 'forbidden'
+                ? 'error_forbidden'
+                : safe.kind === 'not_found'
+                  ? 'error_not_found'
+                  : safe.kind === 'conflict'
+                    ? 'error_conflict'
+                    : safe.kind === 'locked'
+                      ? 'error_locked'
+                      : 'error_general'
   const fallback: Record<typeof key, string> = {
     error_password_used: 'This password link was already used.',
     error_password_invalid: 'This password link is invalid or expired.',
@@ -165,6 +178,7 @@ export function safeErrorMessage(
     error_conflict: 'The request conflicts with the current state.',
     error_locked: 'Access is temporarily unavailable. Try again later.',
     error_general: 'The request could not be completed safely. Try again.',
+    error_too_large: 'The upload exceeds the size limit.',
   }
   return translate ? translate(key) : fallback[key]
 }

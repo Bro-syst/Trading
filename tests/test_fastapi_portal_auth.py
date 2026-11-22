@@ -127,3 +127,46 @@ class PortalComposition(unittest.IsolatedAsyncioTestCase):
                 response = await http.post('/api/client/v1/trading/chat', json={},
                                      headers={'Origin': 'https://outside.example', settings.csrf_header_name: 'test'})
                 self.assertEqual(response.status_code, 403)
+
+    async def test_deal_routes_require_client_session_and_derive_actor(self):
+        from httpx import ASGITransport, AsyncClient
+
+        from app.infrastructure.config.settings import get_settings
+        from app.modules.client_iam.api.dependencies import get_client_auth_service
+        from fastapi_search import create_app
+
+        settings = get_settings()
+        identity = SimpleNamespace(user_id='employee-id', email='employee@example.test')
+        database = SimpleNamespace(commit=AsyncMock())
+
+        class ActiveService:
+            async def current_principal(self, token):
+                return SimpleNamespace(identity=identity)
+
+        @asynccontextmanager
+        async def sessions():
+            yield database
+
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            application = create_app(root, 18814, pg_sessions=sessions, source_root=root, portal_auth=True)
+            application.dependency_overrides[get_client_auth_service] = ActiveService
+            transport = ASGITransport(app=application)
+            async with AsyncClient(transport=transport, base_url='http://127.0.0.1:18814') as http:
+                self.assertEqual((await http.post('/api/deals', json={})).status_code, 404)
+                self.assertEqual((await http.post('/api/admin/v1/trading/deals', json={})).status_code, 404)
+                endpoint = '/api/client/v1/trading/deals'
+                self.assertEqual((await http.post(endpoint, json={})).status_code, 403)
+                http.cookies.set(settings.client_csrf_cookie_name, 'test')
+                headers = {
+                    'Origin': settings.client_panel_frontend_origin,
+                    settings.csrf_header_name: 'test',
+                }
+                with patch('fastapi_pg_deals.check_schema', new_callable=AsyncMock), \
+                     patch('platform_pg_deals.create', new_callable=AsyncMock, return_value={'item': {}}) as create:
+                    response = await http.post(endpoint, json={'term_id': 1}, headers=headers)
+                self.assertEqual(response.status_code, 200)
+                create.assert_awaited_once_with(
+                    database, {'term_id': 1}, {'id': identity.user_id, 'name': identity.email},
+                )
+                database.commit.assert_awaited_once()

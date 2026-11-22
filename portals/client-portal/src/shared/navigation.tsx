@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { MessageKey } from '@/core/i18n/i18nContext'
-import { HOME_PATH, SETTINGS_PATH } from '@/core/router/paths'
+import { DEALS_PATH, HOME_PATH, SETTINGS_PATH } from '@/core/router/paths'
 
 /** Single source of truth for the authenticated menu (sidebar on desktop, floating bar on mobile). */
 export type NavRoute = { to: string; labelKey: MessageKey; icon: ReactNode }
@@ -18,6 +18,15 @@ export const navRoutes: NavRoute[] = [
     icon: icon(
       <>
         <path d="M4 7h16M4 12h16M4 17h10" />
+      </>,
+    ),
+  },
+  {
+    to: DEALS_PATH,
+    labelKey: 'nav_deals',
+    icon: icon(
+      <>
+        <path d="M4 7h16v12H4zM8 7V5h8v2M4 12h16" />
       </>,
     ),
   },

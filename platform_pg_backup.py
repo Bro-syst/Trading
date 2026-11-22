@@ -25,6 +25,7 @@ async def registered_file_rows(session):
             SELECT 2,id,source_copy_path,source_copy_sha256 FROM messages WHERE source_copy_path IS NOT NULL
             UNION ALL SELECT 3,id,data::jsonb->>'path',data::jsonb->>'sha256' FROM history
             WHERE entity='document_issue' AND action='open' AND data::jsonb->>'path'<>''
+            UNION ALL SELECT 4,id,path,sha256 FROM deal_documents
         ) records ORDER BY kind,id
     """))).all()
 
@@ -60,6 +61,27 @@ def _copy(source_root, destination_root, files):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         t.require(_hash(source) == digest and _hash(target) == digest, 'File changed during copy')
+
+
+def _check_file_set(root, expected):
+    """Reject unregistered files and symlinks, as well as missing files."""
+    actual = set()
+    if root.exists():
+        t.require(root.is_dir() and not root.is_symlink(), 'Invalid backup file directory')
+        for parent, dirs, names in os.walk(root, followlinks=False):
+            for name in dirs:
+                t.require(not (Path(parent) / name).is_symlink(), 'Unexpected backup symlink')
+            for name in names:
+                path = Path(parent) / name
+                t.require(path.is_file() and not path.is_symlink(), 'Unexpected backup file')
+                actual.add(path.relative_to(root).as_posix())
+    t.require(actual == set(expected), 'Backup file set differs from manifest')
+
+
+def _check_deal_orphans(root, files):
+    deal_root = root / 'deal-documents'
+    expected = {p.removeprefix('deal-documents/') for p in files if p.startswith('deal-documents/')}
+    _check_file_set(deal_root, expected)
 
 
 def _unique_keys(members):
@@ -107,6 +129,7 @@ async def backup(sessions, url, file_root, destination):
         """)), 'Auth schema is not migrated')
         await check_schema(session)
         files = await registered_files(session)
+    await asyncio.to_thread(_check_deal_orphans, file_root, files)
     with tempfile.TemporaryDirectory(prefix='.pg-backup-', dir=destination.parent) as temporary:
         staged = Path(temporary) / 'result'
         staged.mkdir(mode=0o700)
@@ -160,6 +183,7 @@ async def restore(sessions, url, source, destination):
     files = manifest['files']
     for path, digest in files.items():
         _validate_entry(path, digest)
+    await asyncio.to_thread(_check_file_set, source / 'files', files)
     dump = t.safe(source, 'registry.dump')
     t.require(_hash(dump) == manifest.get('database_sha256'), 'Backup database hash mismatch')
 

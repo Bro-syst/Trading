@@ -46,6 +46,59 @@ class PostgreSQLBackup(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(engine.dispose)
         return url, engine, session
 
+    async def test_deals_migration_preserves_existing_data(self):
+        _, engine, sessions = await self._database()
+        with patch.object(migrate, 'MIGRATIONS', migrate.MIGRATIONS[:14]), patch.object(migrate, 'VERSION', 14):
+            await migrate.migrate(engine)
+        async with sessions.begin() as db:
+            await db.execute(text("INSERT INTO chats(name) VALUES ('Existing source')"))
+            await db.execute(text("INSERT INTO operations(key,payload_hash,result) VALUES ('old','hash','{}')"))
+        await migrate.migrate(engine)
+        async with sessions() as db:
+            await migrate.check_schema(db)
+            self.assertEqual(await db.scalar(text('SELECT name FROM chats')), 'Existing source')
+            self.assertEqual(await db.scalar(text('SELECT key FROM operations')), 'old')
+            self.assertEqual(await db.scalar(text('SELECT count(*) FROM deals')), 0)
+
+    async def test_deal_document_is_backed_up_and_restored(self):
+        url, engine, sessions = await self._database()
+        await migrate.migrate(engine)
+        source = self.root / 'source-deal'
+        source.mkdir()
+        (source / 'message.txt').write_bytes(b'message')
+        (source / 'deal.bin').write_bytes(b'deal attachment')
+        async with sessions.begin() as db:
+            for sql, params in (
+                ("INSERT INTO chats(name) VALUES ('Source')", {}),
+                ("INSERT INTO companies(name,inn_status) VALUES ('Company','missing')", {}),
+                ("INSERT INTO messages(chat_id,date,version,text,path,sha256,registered_at) VALUES (1,'2026-11-20',1,'message','message.txt',:hash,'2026-11-20')", {'hash': t.sha(b'message')}),
+                ("INSERT INTO offers(company_id,message_id) VALUES (1,1)", {}),
+                ("INSERT INTO terms(offer_id,data) VALUES (1,'{}')", {}),
+                ("INSERT INTO deals(term_id,executor_chat_id,offer,state,status,created_at,updated_at) VALUES (1,1,'{}','{}','created',now(),now())", {}),
+                ("INSERT INTO deal_documents(deal_id,name,path,sha256,created_at,actor) VALUES (1,'deal.bin','deal.bin',:hash,now(),'{}')", {'hash': t.sha(b'deal attachment')}),
+            ):
+                await db.execute(text(sql), params)
+        archive = self.root / 'deal-backup'
+        orphan_dir = source / 'deal-documents'
+        orphan_dir.mkdir()
+        orphan = orphan_dir / 'orphan'
+        orphan.write_bytes(b'orphan')
+        with self.assertRaises(ValueError):
+            await backup.backup(sessions, url, source, archive)
+        orphan.unlink()
+        await backup.backup(sessions, url, source, archive)
+        dst_url, _, dst_sessions = await self._database()
+        restored = self.root / 'deal-restore'
+        extra = archive / 'files' / 'extra'
+        extra.write_bytes(b'extra')
+        with self.assertRaises(ValueError):
+            await backup.restore(dst_sessions, dst_url, archive, restored)
+        extra.unlink()
+        await backup.restore(dst_sessions, dst_url, archive, restored)
+        self.assertEqual((restored / 'deal.bin').read_bytes(), b'deal attachment')
+        async with dst_sessions() as db:
+            self.assertEqual(await db.scalar(text('SELECT count(*) FROM deal_documents')), 1)
+
     async def test_shared_database_backup_revokes_restored_auth_sessions(self):
         url, engine, sessions = await self._database()
         await migrate.migrate(engine)

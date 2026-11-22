@@ -33,6 +33,12 @@ vi.mock('@/modules/Trading', () => ({
   },
 }))
 
+vi.mock('@/modules/Deals', () => ({
+  DealsPage: () => <h1>Deals workspace</h1>,
+  DealPage: () => <h1>Deal detail</h1>,
+  CreateDealPage: () => <h1>Create deal</h1>,
+}))
+
 const authenticated = {
   kind: 'authenticated',
   user: { userId: 'u1', clientAccountId: 'a1', email: 'client@example.test', roleCode: 'client_admin' },
@@ -71,6 +77,26 @@ describe('frozen client route tree and shell', () => {
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
   })
 
+  test.each(['client_admin', 'client_user'])(
+    'protects a deal deep link and activates its navigation for %s',
+    async (roleCode) => {
+      api.current.mockResolvedValue({ ...authenticated, user: { ...authenticated.user, roleCode } })
+      route('/deals/123')
+      expect(await screen.findByRole('heading', { name: 'Deal detail' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Deals' })).toHaveClass('active')
+    },
+  )
+
+  test('returns to a deal deep link after login', async () => {
+    api.current.mockRejectedValue({ kind: 'unauthorized', status: 401 })
+    api.login.mockResolvedValue(authenticated)
+    route('/deals/123')
+    await userEvent.type(await screen.findByLabelText('Email'), 'client@example.test')
+    await userEvent.type(screen.getByLabelText('Password'), 'strong-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Deal detail' })).toBeInTheDocument()
+  })
+
   test('protected root replace-redirects to the Trading home page', async () => {
     api.current.mockResolvedValue(authenticated)
     route('/')
@@ -99,12 +125,13 @@ describe('frozen client route tree and shell', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveClass('active')
   })
 
-  test('authenticated shell menu contains Trading, Settings and Logout', async () => {
+  test('authenticated shell menu contains Trading, Deals, Settings and Logout', async () => {
     api.current.mockResolvedValue(authenticated)
     route('/settings')
     const navigation = await screen.findByRole('navigation', { name: 'Client navigation' })
-    expect(navigation.querySelectorAll('a,button')).toHaveLength(3)
+    expect(navigation.querySelectorAll('a,button')).toHaveLength(4)
     expect(screen.getByRole('link', { name: 'Offers' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Deals' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument()
     expect(navigation).not.toHaveTextContent(/dashboard|admins|clients|requests|files|finance/i)

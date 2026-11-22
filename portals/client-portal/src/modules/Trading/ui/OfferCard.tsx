@@ -1,4 +1,5 @@
-import { memo } from 'react'
+import { memo, useState, type MouseEvent } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
 import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { usePersistedValue } from '../model/persistedState'
@@ -8,7 +9,7 @@ import { cardSchema } from '../model/tradingSchema'
 import { CardDetails } from './CardDetails'
 import { CardEditor } from './CardEditor'
 import { PublicTextEditor } from './PublicTextEditor'
-import { DocumentUpload } from './DocumentUpload'
+import { DocumentUpload, hasAnyDocumentWork } from './DocumentUpload'
 import { Documents } from './Documents'
 import { SourceMessage } from './SourceMessage'
 import { unknownLabels } from '../model/unknownLabels'
@@ -136,6 +137,14 @@ export const OfferCard = memo(function OfferCard({
   onSelect?: (termId: number, checked: boolean) => void
 }) {
   const { user } = useAuth()
+  const inRouter = useInRouterContext()
+  const [navigationBlocked, setNavigationBlocked] = useState(false)
+  const guardNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (user && hasAnyDocumentWork(storageOwner(user.clientAccountId, user.userId))) {
+      event.preventDefault()
+      setNavigationBlocked(true)
+    }
+  }
   const key = user ? cardDraftKey(storageOwner(user.clientAccountId, user.userId), card.date, card.term_id) : ''
   const raw = usePersistedValue(key || null)
   let bankDraft: Record<string, unknown> = {}
@@ -331,6 +340,30 @@ export const OfferCard = memo(function OfferCard({
                 Снять предложение
               </button>
             )}
+            <p>
+              {inRouter ? (
+                <>
+                  <Link to={`/deals/new?term_id=${card.term_id}`} onClick={guardNavigation}>
+                    Создать сделку
+                  </Link>{' '}
+                  ·{' '}
+                  <Link to={`/deals?term_id=${card.term_id}`} onClick={guardNavigation}>
+                    Сделки по предложению
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <a href={`/deals/new?term_id=${card.term_id}`} onClick={guardNavigation}>
+                    Создать сделку
+                  </a>{' '}
+                  ·{' '}
+                  <a href={`/deals?term_id=${card.term_id}`} onClick={guardNavigation}>
+                    Сделки по предложению
+                  </a>
+                </>
+              )}
+            </p>
+            {navigationBlocked && <p role="alert">Завершите работу с выбранными файлами перед переходом к сделкам.</p>}
             <CardDetails card={card} />
             <SourceMessage id={card.message_id} />
             <Documents documents={card.documents} companyDocuments={card.company_documents} />

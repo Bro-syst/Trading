@@ -1,0 +1,11 @@
+.deal-overdue {
+  color: var(--danger-text);
+  font-weight: 700;
+}
+.deal-today {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+.deal-action-party {
+  font-weight: 700;
+}

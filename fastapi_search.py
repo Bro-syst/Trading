@@ -171,6 +171,10 @@ def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None,
                     port, pg_sessions, pg_source_root,
                     document_response=document_response, **common,
                 ))
+        if portal_auth and pg_source_root is not None:
+            from fastapi_pg_deals import pg_deals
+            app.include_router(pg_deals(port, pg_sessions, pg_source_root, session=session, response=response,
+                                        read_body=read_body, client_access=client_access))
         return app
 
     @app.post('/agent/{rest:path}')

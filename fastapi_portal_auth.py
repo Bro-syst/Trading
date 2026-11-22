@@ -79,5 +79,6 @@ def install_portal_auth(application, port):
         _principal: Annotated[object, Depends(require_current_client)],
     ):
         await require_client_csrf(request, settings)
+        request.state.trading_actor = {"id": str(_principal.identity.user_id), "name": _principal.identity.email}
 
     return client_trading_access

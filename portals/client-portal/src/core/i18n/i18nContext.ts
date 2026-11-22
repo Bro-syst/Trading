@@ -9,6 +9,7 @@ const enMessages = {
   brand_public: 'Members Only',
   settings: 'Settings',
   nav_trading: 'Offers',
+  nav_deals: 'Deals',
   settings_intro: 'Manage your profile preferences and account security.',
   general: 'General',
   logout: 'Logout',
@@ -114,6 +115,7 @@ const enMessages = {
   error_conflict: 'The request conflicts with the current state.',
   error_locked: 'Access is temporarily unavailable. Try again later.',
   error_general: 'The request could not be completed safely. Try again.',
+  error_too_large: 'The upload exceeds the size limit.',
 } as const
 
 export type MessageKey = keyof typeof enMessages
@@ -126,6 +128,7 @@ const ruMessages: Record<MessageKey, string> = {
   app_error_reload: 'Перезагрузить портал',
   settings: 'Настройки',
   nav_trading: 'Предложения',
+  nav_deals: 'Сделки',
   settings_intro: 'Управляйте настройками профиля и безопасностью аккаунта.',
   general: 'Основное',
   logout: 'Выход',
@@ -230,6 +233,7 @@ const ruMessages: Record<MessageKey, string> = {
   error_conflict: 'Запрос конфликтует с текущим состоянием.',
   error_locked: 'Доступ временно недоступен. Повторите позже.',
   error_general: 'Не удалось безопасно выполнить запрос. Повторите попытку.',
+  error_too_large: 'Превышен допустимый размер загрузки.',
 }
 
 export type I18nValue = {

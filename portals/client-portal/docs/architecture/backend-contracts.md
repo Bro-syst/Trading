@@ -122,7 +122,9 @@ Behaviour that the adapters and the matrix fix, in short:
 
 ## Contracts for future OTC modules
 
-Quotes/RFQ, orders, deals and balances do not exist in the backend yet. Each
+Trading deals use the existing client trading BFF and shared Trading workspace. See the [deals 0.2 contract](../../../../Проект-сделок/КОНТРАКТ-API.md) for session, DTO, mutation and error rules.
+
+Quotes/RFQ, orders and balances do not exist in the backend yet. Each
 new family needs, before frontend work: method/path under `/api/client/v1`,
 request/response DTOs, error codes with statuses, CSRF and idempotency rules
 for mutations, pagination/filter parameters, and backend tests proving

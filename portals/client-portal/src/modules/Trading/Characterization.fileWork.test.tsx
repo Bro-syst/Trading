@@ -4,13 +4,17 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { createPortalQueryClient } from '@/core/query/createPortalQueryClient'
 import { TradingPage } from './pages/TradingPage'
 import { RecipientQueue } from './ui/RecipientQueue'
 import { hasAnyDocumentWork } from './ui/DocumentUpload'
+import { TradingProtectedLayout } from '@/app/TradingProtectedLayout'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/core/api/apiClient', () => ({ apiClient: api }))
+vi.mock('@/core/i18n/useI18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/shared/ThemeSelect', () => ({ ThemeSelect: () => null }))
 vi.mock('@/core/auth/useAuth', () => ({ useAuth: () => ({ user: { clientAccountId: 'a', userId: 'u' } }) }))
 
 const date = '2026-11-20'
@@ -176,4 +180,52 @@ test('queue: selected files block chat, date, tab, type and queue switching and 
   await userEvent.click(screen.getByRole('button', { name: 'Обновить чаты' }))
   await waitFor(() => expect(count('/chats')).toBeGreaterThan(chats))
   expect(screen.queryByText(queueMessage)).not.toBeInTheDocument()
+})
+
+test('deal links preserve selected files and navigate within the router after reset', async () => {
+  render(
+    <QueryClientProvider client={createPortalQueryClient()}>
+      <MemoryRouter initialEntries={['/trading']}>
+        <Routes>
+          <Route path="/trading" element={<TradingPage />} />
+          <Route path="/deals/new" element={<p>Форма сделки</p>} />
+          <Route path="/deals" element={<p>Список сделок</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await userEvent.click((await screen.findByText('Компания', { selector: 'strong' })).closest('summary')!)
+  const input = screen.getByLabelText('Файлы компании') as HTMLInputElement
+  await userEvent.upload(input, file)
+  await userEvent.click(screen.getByRole('link', { name: 'Создать сделку' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Сделки по предложению' }))
+  expect(screen.getByText(/Завершите работу с выбранными файлами перед переходом к сделкам/)).toBeInTheDocument()
+  expect(input.files?.[0]).toBe(file)
+  await userEvent.click(screen.getByRole('button', { name: 'Сбросить выбранные файлы' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Создать сделку' }))
+  expect(screen.getByText('Форма сделки')).toBeInTheDocument()
+})
+
+test('deals menu preserves selected file until it is reset', async () => {
+  render(
+    <QueryClientProvider client={createPortalQueryClient()}>
+      <MemoryRouter initialEntries={['/trading']}>
+        <Routes>
+          <Route element={<TradingProtectedLayout />}>
+            <Route path="/trading" element={<TradingPage />} />
+            <Route path="/deals" element={<p>Список сделок</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await userEvent.click((await screen.findByText('Компания', { selector: 'strong' })).closest('summary')!)
+  const input = screen.getByLabelText('Файлы компании') as HTMLInputElement
+  await userEvent.upload(input, file)
+  await userEvent.click(screen.getByRole('link', { name: 'nav_deals' }))
+  expect(screen.getByText(/Завершите работу с выбранными файлами перед переходом к сделкам/)).toBeInTheDocument()
+  expect(input.files?.[0]).toBe(file)
+  await userEvent.click(screen.getByRole('button', { name: 'Сбросить выбранные файлы' }))
+  await userEvent.click(screen.getByRole('link', { name: 'nav_deals' }))
+  expect(screen.getByText('Список сделок')).toBeInTheDocument()
 })
