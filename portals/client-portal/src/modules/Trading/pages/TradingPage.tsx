@@ -23,6 +23,7 @@ import { TransferHistory } from '../ui/TransferHistory'
 import { useModalFocus } from '../ui/useModalFocus'
 import { DocumentUpload, hasAnyDocumentWork } from '../ui/DocumentUpload'
 import { createStorageKeys } from '../model/storageKeys'
+import '@/shared/workspace.css'
 import './trading.css'
 import { fetchSources, productGroupsQuery, searchOffers, vatOptionsQuery } from '../api/tradingApi'
 import { IconButton } from '../ui/IconButton'
@@ -379,7 +380,7 @@ export function TradingPage() {
     setValidation('')
   }
   return (
-    <section className="trading-page">
+    <section className="trading-page workspace-page">
       <div className="page-heading">
         <div>
           <div className="eyebrow">Рабочее пространство</div>
@@ -397,7 +398,7 @@ export function TradingPage() {
         <strong>История загружена не полностью.</strong> Наличие записей не подтверждает актуальность предложений.
         Готовность к передаче проверяется отдельно; текст и файлы отправляются вручную.
       </div>
-      <nav className="trading-workspace-nav" aria-label="Разделы торговли">
+      <nav className="workspace-nav" aria-label="Разделы торговли">
         {(
           [
             ['source', 'Предложения по источникам'],

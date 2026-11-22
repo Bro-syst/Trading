@@ -9,3 +9,215 @@
 .deal-action-party {
   font-weight: 700;
 }
+
+/* Сделки: страницы используют общее оформление рабочих страниц (src/shared/workspace.css) */
+.workspace-nav button[aria-pressed='true'] {
+  border: 0;
+  border-bottom: 2px solid var(--link);
+  color: var(--link);
+  font-weight: 700;
+}
+.deals-page .back-link {
+  width: fit-content;
+  color: var(--link);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.deals-page .back-link::before {
+  content: '← ';
+}
+.deals-page .back-link:hover {
+  text-decoration: underline;
+}
+.deal-filters details {
+  display: grid;
+  gap: 0.7rem;
+}
+.deal-filters details[open] > summary {
+  margin-bottom: 0.7rem;
+}
+.deal-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.6rem 0.9rem;
+}
+.deal-filter-grid > label {
+  display: grid;
+  align-content: start;
+}
+.deal-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.7rem;
+}
+.deal-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.deal-stats b {
+  color: CanvasText;
+}
+.deals-page .deal-list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deal-group h2 {
+  margin: 0.5rem 0 0;
+  font-size: 1.05rem;
+}
+.deal-card {
+  display: grid;
+  gap: 0.35rem;
+}
+.deal-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.deal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.8rem;
+}
+.deal-title {
+  color: var(--link);
+  font-size: 1.05rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.deal-title:hover {
+  text-decoration: underline;
+}
+.deal-status {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--link);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.deal-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.15rem 1.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.deal-facts b {
+  color: inherit;
+  font-weight: 650;
+}
+.deal-next {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.deal-dates {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.deal-empty {
+  padding: 1.2rem 0;
+  color: var(--muted);
+}
+.deal-pager {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Карточка сделки и создание: панели с абзацами */
+.deal-main,
+.deal-source,
+.deal-history,
+.deal-form {
+  display: grid;
+  gap: 0.5rem;
+}
+.deal-main p,
+.deal-source p {
+  font-size: 0.92rem;
+}
+.deal-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.deal-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.deals-page .deal-history ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.1rem;
+}
+.deal-history li {
+  font-size: 0.9rem;
+}
+.deal-form {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.6rem 1rem;
+}
+.deal-form > label {
+  display: grid;
+  align-content: start;
+}
+.deal-form > label:has(input[type='checkbox']),
+.deal-form > label:has(textarea),
+.deal-form > p,
+.deal-form > button {
+  grid-column: 1 / -1;
+}
+.deal-form > label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.deal-form > button {
+  justify-self: start;
+}
+.deal-actions form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem 1rem;
+  margin-top: 0.7rem;
+}
+.deal-actions form > button,
+.deal-actions form > p {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.deals-page .deal-actions ul {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.deal-actions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.deal-actions {
+  display: grid;
+  gap: 0.7rem;
+}
+.deal-actions > div:has(> button) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

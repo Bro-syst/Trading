@@ -11,6 +11,8 @@ import {
   fetchDealSource,
   type DealSource,
 } from '../api/dealsApi'
+import '@/shared/workspace.css'
+import './deals.css'
 
 const detailLabels: Record<string, string> = {
   subject: 'Назначение',
@@ -146,60 +148,69 @@ function CreateDealForm() {
   const offer = source.data
   const sourceChanged = staleNeedsReview || (!!draftSource && draftSource.version !== offer.version)
   return (
-    <section>
-      <Link to="/deals">К списку сделок</Link>
-      <h1>{readOnly ? 'Исходный вариант' : 'Создать сделку'}</h1>
-      <p>
-        {offer.snapshot.company_name} · Вариант {term} · Источник {offer.snapshot.source_chat.name} (ID{' '}
-        {offer.snapshot.source_chat.id})
-      </p>
-      <p>
-        Дата: {offer.snapshot.offer_date} · ИНН: {offer.snapshot.inn ?? 'Не указан'}
-      </p>
-      <p>
-        Ставка источника: {offer.snapshot.source_rate.value ?? 'Не указано'} {offer.snapshot.source_rate.unit ?? ''} ·
-        Происхождение: {offer.snapshot.source_rate.provenance ?? 'Не указано'} · Основание:{' '}
-        {offer.snapshot.source_rate.basis ?? 'Не указано'} · Формулировка:{' '}
-        {offer.snapshot.source_rate.text ?? 'Не указано'}
-      </p>
-      <p>
-        Ставка клиента: {offer.snapshot.client_rate.value ?? 'Не указано'} {offer.snapshot.client_rate.unit ?? ''} ·
-        Происхождение: {offer.snapshot.client_rate.provenance ?? 'Не указано'} · Основание:{' '}
-        {offer.snapshot.client_rate.basis ?? 'Не указано'} · Формулировка:{' '}
-        {offer.snapshot.client_rate.text ?? 'Не указано'}
-      </p>
-      {offer.snapshot.warnings.length > 0 && (
-        <p role="alert">Условия неполны или не подтверждены. Проверьте исходное сообщение.</p>
-      )}
-      {Object.entries(offer.snapshot.details).map(([key, value]) => (
-        <p key={key}>
-          {detailLabels[key]}:{' '}
-          {value ??
-            (offer.snapshot.raw_details[key as keyof typeof offer.snapshot.raw_details] !== null
-              ? 'Не представлено текстом'
-              : 'Не указано')}
-          {value === null && offer.snapshot.raw_details[key as keyof typeof offer.snapshot.raw_details] !== null && (
-            <span>
-              {' '}
-              · Исходное JSON-значение: {offer.snapshot.raw_details[key as keyof typeof offer.snapshot.raw_details]}
-            </span>
-          )}
+    <section className="workspace-page deals-page">
+      <Link className="back-link" to="/deals">
+        К списку сделок
+      </Link>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">Сделка</div>
+          <h1>{readOnly ? 'Исходный вариант' : 'Создать сделку'}</h1>
+        </div>
+      </div>
+      <div className="card deal-source">
+        <p>
+          {offer.snapshot.company_name} · Вариант {term} · Источник {offer.snapshot.source_chat.name} (ID{' '}
+          {offer.snapshot.source_chat.id})
         </p>
-      ))}
-      <details>
-        <summary>Исходное сообщение</summary>
-        {message.isLoading ? (
-          'Загрузка…'
-        ) : message.data ? (
-          <pre>{message.data.text}</pre>
-        ) : (
-          <p>
-            Сообщение недоступно. <button onClick={() => void message.refetch()}>Повторить</button>
-          </p>
+        <p>
+          Дата: {offer.snapshot.offer_date} · ИНН: {offer.snapshot.inn ?? 'Не указан'}
+        </p>
+        <p>
+          Ставка источника: {offer.snapshot.source_rate.value ?? 'Не указано'} {offer.snapshot.source_rate.unit ?? ''} ·
+          Происхождение: {offer.snapshot.source_rate.provenance ?? 'Не указано'} · Основание:{' '}
+          {offer.snapshot.source_rate.basis ?? 'Не указано'} · Формулировка:{' '}
+          {offer.snapshot.source_rate.text ?? 'Не указано'}
+        </p>
+        <p>
+          Ставка клиента: {offer.snapshot.client_rate.value ?? 'Не указано'} {offer.snapshot.client_rate.unit ?? ''} ·
+          Происхождение: {offer.snapshot.client_rate.provenance ?? 'Не указано'} · Основание:{' '}
+          {offer.snapshot.client_rate.basis ?? 'Не указано'} · Формулировка:{' '}
+          {offer.snapshot.client_rate.text ?? 'Не указано'}
+        </p>
+        {offer.snapshot.warnings.length > 0 && (
+          <p role="alert">Условия неполны или не подтверждены. Проверьте исходное сообщение.</p>
         )}
-      </details>
+        {Object.entries(offer.snapshot.details).map(([key, value]) => (
+          <p key={key}>
+            {detailLabels[key]}:{' '}
+            {value ??
+              (offer.snapshot.raw_details[key as keyof typeof offer.snapshot.raw_details] !== null
+                ? 'Не представлено текстом'
+                : 'Не указано')}
+            {value === null && offer.snapshot.raw_details[key as keyof typeof offer.snapshot.raw_details] !== null && (
+              <span>
+                {' '}
+                · Исходное JSON-значение: {offer.snapshot.raw_details[key as keyof typeof offer.snapshot.raw_details]}
+              </span>
+            )}
+          </p>
+        ))}
+        <details>
+          <summary>Исходное сообщение</summary>
+          {message.isLoading ? (
+            'Загрузка…'
+          ) : message.data ? (
+            <pre>{message.data.text}</pre>
+          ) : (
+            <p>
+              Сообщение недоступно. <button onClick={() => void message.refetch()}>Повторить</button>
+            </p>
+          )}
+        </details>
+      </div>
       {!readOnly && sourceChanged && (
-        <section>
+        <section className="card">
           <p role="alert">
             Исходное предложение изменилось. Сверьте показанные условия с черновиком; сохранение приостановлено.
           </p>
@@ -299,6 +310,7 @@ function CreateDealForm() {
       )}
       {!readOnly && (
         <form
+          className="card deal-form"
           onSubmit={(event) => {
             event.preventDefault()
             if (lock.current || uncertain || sourceChanged || !draftSource) return

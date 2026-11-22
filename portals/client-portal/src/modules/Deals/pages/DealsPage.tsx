@@ -1,7 +1,8 @@
 import { projectApiError } from '@/core/api/errors'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Fragment } from 'react'
+import '@/shared/workspace.css'
 import './deals.css'
 import { fetchDealChats, fetchDeals, type Deal } from '../api/dealsApi'
 
@@ -18,6 +19,11 @@ function localDate() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 const shown = (value: string | null) => (value === null ? 'Не указано' : value)
+// A short local date and time instead of the raw ISO stamp; an unreadable value is shown as it came.
+const stamp = (value: string) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+}
 export function DealsPage() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -74,10 +80,15 @@ export function DealsPage() {
     setParams(next)
   }
   return (
-    <section>
-      <h1>Сделки</h1>
+    <section className="workspace-page deals-page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">Рабочее пространство</div>
+          <h1>Сделки</h1>
+        </div>
+      </div>
       {pageNotice && <p role="status">{pageNotice}</p>}
-      <nav aria-label="Разделы сделок">
+      <nav className="workspace-nav" aria-label="Разделы сделок">
         {[
           ['work', 'В работе'],
           ['closed', 'Завершённые'],
@@ -89,6 +100,7 @@ export function DealsPage() {
         ))}
       </nav>
       <form
+        className="deal-filters"
         key={location.search}
         onSubmit={(event) => {
           event.preventDefault()
@@ -116,63 +128,67 @@ export function DealsPage() {
       >
         <details>
           <summary>Фильтры</summary>
-          {[
-            ['deal_id', 'Номер сделки', 'number'],
-            ['term_id', 'Номер варианта', 'number'],
-            ['company', 'Компания или ИНН', 'text'],
-            ['payer', 'Плательщик', 'text'],
-            ['opened_from', 'Открыта с', 'date'],
-            ['opened_to', 'Открыта по', 'date'],
-            ['closed_from', 'Закрыта с', 'date'],
-            ['closed_to', 'Закрыта по', 'date'],
-          ].map(([key, label, type]) => (
-            <label key={key}>
-              {label} <input name={key} type={type} defaultValue={params.get(key) ?? ''} />
-            </label>
-          ))}
-          {(
-            [
-              ['source_chat_id', 'Источник'],
-              ['executor_chat_id', 'Исполнитель'],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key}>
-              {label}{' '}
-              <select key={chats.dataUpdatedAt} name={key} defaultValue={params.get(key) ?? ''}>
+          <div className="deal-filter-grid">
+            {[
+              ['deal_id', 'Номер сделки', 'number'],
+              ['term_id', 'Номер варианта', 'number'],
+              ['company', 'Компания или ИНН', 'text'],
+              ['payer', 'Плательщик', 'text'],
+              ['opened_from', 'Открыта с', 'date'],
+              ['opened_to', 'Открыта по', 'date'],
+              ['closed_from', 'Закрыта с', 'date'],
+              ['closed_to', 'Закрыта по', 'date'],
+            ].map(([key, label, type]) => (
+              <label key={key}>
+                {label} <input name={key} type={type} defaultValue={params.get(key) ?? ''} />
+              </label>
+            ))}
+            {(
+              [
+                ['source_chat_id', 'Источник'],
+                ['executor_chat_id', 'Исполнитель'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}{' '}
+                <select key={chats.dataUpdatedAt} name={key} defaultValue={params.get(key) ?? ''}>
+                  <option value="">Все</option>
+                  {params.get(key) && !chats.data?.some((chat) => String(chat.id) === params.get(key)) && (
+                    <option value={params.get(key)!}>Чат ID {params.get(key)}</option>
+                  )}
+                  {chats.data?.map((chat) => (
+                    <option key={chat.id} value={chat.id}>
+                      {chat.name}
+                      {chat.hidden ? ' (скрыт)' : ''}
+                      {chat.platform ? ` · ${chat.platform}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {chats.isError && (
+              <p role="alert">
+                Каталог чатов недоступен.{' '}
+                <button type="button" onClick={() => void chats.refetch()}>
+                  Повторить
+                </button>
+              </p>
+            )}
+            <label>
+              Статус{' '}
+              <select name="status" defaultValue={params.get('status') ?? ''}>
                 <option value="">Все</option>
-                {params.get(key) && !chats.data?.some((chat) => String(chat.id) === params.get(key)) && (
-                  <option value={params.get(key)!}>Чат ID {params.get(key)}</option>
-                )}
-                {chats.data?.map((chat) => (
-                  <option key={chat.id} value={chat.id}>
-                    {chat.name}
-                    {chat.hidden ? ' (скрыт)' : ''}
-                    {chat.platform ? ` · ${chat.platform}` : ''}
+                {Object.entries(labels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
                   </option>
                 ))}
               </select>
             </label>
-          ))}
-          {chats.isError && (
-            <p role="alert">
-              Каталог чатов недоступен.{' '}
-              <button type="button" onClick={() => void chats.refetch()}>
-                Повторить
-              </button>
-            </p>
-          )}
-          <label>
-            Статус{' '}
-            <select name="status" defaultValue={params.get('status') ?? ''}>
-              <option value="">Все</option>
-              {Object.entries(labels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit">Применить</button>
+          </div>
+          <div className="deal-filter-actions">
+            <button type="submit">Применить</button>
+          </div>
         </details>
       </form>
       {query.isLoading && <p>Загрузка…</p>}
@@ -188,20 +204,22 @@ export function DealsPage() {
       )}
       {query.data && (
         <>
-          <p>
-            Найдено: {query.data.total}
-            {view === 'archive' && ` · Незавершённых: ${query.data.archived_unfinished}`}
-          </p>
-          {view === 'work' && (
+          <div className="deal-stats">
             <p>
-              Просрочено: {query.data.groups.overdue} · Сегодня: {query.data.groups.today} · Будущие:{' '}
-              {query.data.groups.future} · Без даты: {query.data.groups.undated}
+              Найдено: <b>{query.data.total}</b>
+              {view === 'archive' && ` · Незавершённых: ${query.data.archived_unfinished}`}
             </p>
-          )}
+            {view === 'work' && (
+              <p className="deal-groups">
+                Просрочено: {query.data.groups.overdue} · Сегодня: {query.data.groups.today} · Будущие:{' '}
+                {query.data.groups.future} · Без даты: {query.data.groups.undated}
+              </p>
+            )}
+          </div>
           {query.data.items.length === 0 ? (
-            <p>Сделок нет.</p>
+            <p className="deal-empty">Сделок нет.</p>
           ) : (
-            <ul>
+            <ul className="deal-list">
               {query.data.items.map((deal, index) => {
                 const due = deal.next_action.due_date
                 const urgency = !due ? 'Дата не указана' : due < today ? 'Просрочено' : due === today ? 'Сегодня' : due
@@ -221,43 +239,62 @@ export function DealsPage() {
                       ? 'Сегодня'
                       : 'Будущие даты'
                 return (
-                  <li className="card" key={deal.id}>
-                    {view === 'work' && (index === 0 || group !== previousGroup) && <h2>{group}</h2>}
-                    <Link to={`/deals/${deal.id}${location.search}`}>
-                      № {deal.id} · {deal.offer.company_name} · {labels[deal.status]}
-                    </Link>
-                    <p>
-                      Открыта: {deal.created_at} · Изменена: {deal.updated_at}
-                    </p>
-                    <p>
-                      Источник: {deal.offer.source_chat.name} (ID {deal.offer.source_chat.id}){' '}
-                      {deal.offer.source_chat.platform ?? ''} · Взял: {deal.executor.name}{' '}
-                      {deal.executor.platform ?? ''} · Плательщик: {shown(deal.payer)} · Сумма: {shown(deal.amount)}{' '}
-                      {deal.currency ?? ''}
-                    </p>
-                    <p>
-                      {shown(deal.next_action.text)} ·{' '}
-                      <span className={due && due < today ? 'deal-overdue' : due === today ? 'deal-today' : ''}>
-                        {urgency}
-                      </span>{' '}
-                      · Куда:{' '}
-                      {deal.next_action.party === 'source'
-                        ? deal.offer.source_chat.name
-                        : deal.next_action.party === 'executor'
-                          ? deal.executor.name
-                          : 'Не указано'}
-                    </p>
-                  </li>
+                  <Fragment key={deal.id}>
+                    {view === 'work' && (index === 0 || group !== previousGroup) && (
+                      <li className="deal-group">
+                        <h2>{group}</h2>
+                      </li>
+                    )}
+                    <li className="card deal-card">
+                      <div className="deal-head">
+                        <Link className="deal-title" to={`/deals/${deal.id}${location.search}`}>
+                          № {deal.id} · {deal.offer.company_name}
+                        </Link>
+                        <span className="deal-status">{labels[deal.status]}</span>
+                      </div>
+                      <div className="deal-facts">
+                        <span>
+                          Источник: <b>{deal.offer.source_chat.name}</b> {deal.offer.source_chat.platform ?? ''}
+                        </span>
+                        <span>
+                          Взял: <b>{deal.executor.name}</b> {deal.executor.platform ?? ''}
+                        </span>
+                        <span>
+                          Плательщик: <b>{shown(deal.payer)}</b>
+                        </span>
+                        <span>
+                          Сумма: {shown(deal.amount)} {deal.currency ?? ''}
+                        </span>
+                      </div>
+                      <p className="deal-next">
+                        {shown(deal.next_action.text)} ·{' '}
+                        <span className={due && due < today ? 'deal-overdue' : due === today ? 'deal-today' : ''}>
+                          {urgency}
+                        </span>{' '}
+                        · Куда:{' '}
+                        {deal.next_action.party === 'source'
+                          ? deal.offer.source_chat.name
+                          : deal.next_action.party === 'executor'
+                            ? deal.executor.name
+                            : 'Не указано'}
+                      </p>
+                      <p className="deal-dates">
+                        Открыта: {stamp(deal.created_at)} · Изменена: {stamp(deal.updated_at)}
+                      </p>
+                    </li>
+                  </Fragment>
                 )
               })}
             </ul>
           )}
-          <button disabled={offset === 0} onClick={() => change('offset', String(Math.max(0, offset - 50)))}>
-            Назад
-          </button>
-          <button disabled={offset + 50 >= query.data.total} onClick={() => change('offset', String(offset + 50))}>
-            Вперёд
-          </button>
+          <div className="deal-pager">
+            <button disabled={offset === 0} onClick={() => change('offset', String(Math.max(0, offset - 50)))}>
+              Назад
+            </button>
+            <button disabled={offset + 50 >= query.data.total} onClick={() => change('offset', String(offset + 50))}>
+              Вперёд
+            </button>
+          </div>
         </>
       )}
     </section>
