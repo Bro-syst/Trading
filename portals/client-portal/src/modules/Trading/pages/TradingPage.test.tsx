@@ -86,7 +86,7 @@ beforeEach(() => {
 })
 test('sends date and filters, shows uncertainty and opens the returned card', async () => {
   mount()
-  expect(await screen.findByText('История неполная')).toBeInTheDocument()
+  expect(await screen.findByText('Пример', { selector: 'strong' })).toBeInTheDocument()
   expect(screen.getByText('Требует проверки: назначение не указано')).toBeInTheDocument()
   await userEvent.click(screen.getByText('Пример', { selector: 'strong' }).closest('summary')!)
   const cardDetails = screen.getByText('Просмотреть карточку').parentElement!
@@ -132,7 +132,7 @@ test('sends date and filters, shows uncertainty and opens the returned card', as
     ).toBe(true),
   )
 })
-test('shows an empty result and retains coverage warning', async () => {
+test('shows an empty result', async () => {
   get.mockImplementation((url: string) =>
     Promise.resolve({
       data: url.includes('/sources') ? { sources: [] } : { results: [], coverage_warning: 'История неполная' },
@@ -140,7 +140,6 @@ test('shows an empty result and retains coverage warning', async () => {
   )
   mount()
   expect(await screen.findByText('Ничего не найдено за выбранную дату.')).toBeInTheDocument()
-  expect(screen.getByText('История неполная')).toBeInTheDocument()
 })
 test('shows a retryable search error', async () => {
   get.mockImplementation((url: string) =>

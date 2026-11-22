@@ -869,7 +869,6 @@ export function SourcePreview({
   return (
     <>
       <section className={`trading-selection-toolbar${cards.length || chosen.length ? '' : ' is-idle'}`}>
-        <p>Предпросмотр не проверяет историю передач и не означает отправку.</p>
         <button
           type="button"
           aria-label="Выбрать все предложения"

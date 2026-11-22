@@ -182,7 +182,7 @@ test('changing the date searches that date at once, without pressing «Найт�
       ),
     ).toBe(true),
   )
-  expect(await screen.findByText(/Показаны предложения за 21\.11\.2026/)).toBeInTheDocument()
+  expect((screen.getByLabelText('Дата') as HTMLInputElement).value).toBe('2026-11-21')
 })
 test('the created offer is marked in the list, where it keeps its checkbox, facts and editing', async () => {
   const today = new Date().toLocaleDateString('sv')

@@ -799,8 +799,6 @@ export function TradingPage() {
             }}
             renderCards={(selection) => (
               <>
-                <p className="results-date">Показаны предложения за {formatDate(filters.date)}.</p>
-                <p className="coverage-note">{shownResults.coverage_warning}</p>
                 <details className="trading-applied-filters">
                   <summary>Параметры поиска</summary>
                   <p>

@@ -147,10 +147,6 @@
   font-size: 0.82rem;
   font-weight: 500;
 }
-.coverage-note {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
 .trading-applied-filters {
   color: var(--muted);
   font-size: 0.85rem;
@@ -1213,12 +1209,6 @@
 .offer-card-new {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
-}
-.results-date {
-  margin: 0 0 0.4rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
 }
 
 /* Уведомление о создании предложения */
