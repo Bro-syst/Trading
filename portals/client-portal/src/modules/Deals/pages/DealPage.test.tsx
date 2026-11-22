@@ -56,13 +56,16 @@ test('shows the stored snapshot and returns to the same list state', async () =>
   mount()
   expect(await screen.findByText('Сделка № 1 · Снимок компании')).toBeInTheDocument()
   expect(screen.getByText(/Снимок назначения/)).toBeInTheDocument()
-  expect(screen.getByText('Сумма предложения: 125.50 · Валюта предложения: EUR')).toBeInTheDocument()
-  expect(screen.getByText('Плательщик: Не указано · Сумма: 0 RUB')).toBeInTheDocument()
+  expect(screen.getByText('Сумма предложения').nextElementSibling).toHaveTextContent('125.50 EUR')
+  expect(screen.getByText('Плательщик', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Не указано')
+  expect(screen.getByText('Сумма', { selector: 'dt' }).nextElementSibling).toHaveTextContent('0 RUB')
   expect(screen.getByText(/9007199254740993/)).toHaveTextContent('Исходное JSON-значение: {"amount":9007199254740993}')
   expect(screen.getByText(/не подтверждены/)).toBeInTheDocument()
-  const dates = screen.getByText(/Открыта:/)
-  expect(dates.querySelector('time')).toHaveAttribute('datetime', '2026-11-22T10:00:00Z')
-  expect(dates).toHaveTextContent('Закрыта: Не указано')
+  expect(screen.getByText('Открыта', { selector: 'dt' }).nextElementSibling?.querySelector('time')).toHaveAttribute(
+    'datetime',
+    '2026-11-22T10:00:00Z',
+  )
+  expect(screen.getByText('Закрыта', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Не указано')
   expect(screen.getByRole('link', { name: 'К списку сделок' })).toHaveAttribute('href', '/deals?view=archive&offset=50')
   expect(screen.getByRole('link', { name: 'Посмотреть исходный вариант' })).toHaveAttribute(
     'href',
@@ -160,8 +163,8 @@ test('handles malformed identifiers and forbidden reads safely', async () => {
   expect(api.fetchDeal).not.toHaveBeenCalledWith(NaN, expect.anything())
 })
 test.each([
-  ['source', /Источник: Источник/],
-  ['executor', /Исполнитель: Исполнитель/],
+  ['source', 'Источник'],
+  ['executor', 'Исполнитель'],
 ])('highlights the %s action party and permits copying chat names', async (party, label) => {
   api.fetchDeal.mockResolvedValue({
     item: {
@@ -195,14 +198,16 @@ test.each([
   })
   const user = (await import('@testing-library/user-event')).default.setup()
   mount('/deals/1')
-  expect(await screen.findByText(label)).toHaveClass('deal-action-party')
-  await user.click(await screen.findByRole('button', { name: 'Копировать источник' }))
+  expect((await screen.findByText(label, { selector: '.deal-label' })).closest('.deal-party')).toHaveClass(
+    'deal-action-party',
+  )
+  await user.click(await screen.findByRole('button', { name: 'Копировать название источника' }))
   expect(await screen.findByText('Название источника скопировано.')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Копировать исполнителя' }))
+  await user.click(screen.getByRole('button', { name: 'Копировать название исполнителя' }))
   expect(await screen.findByText('Название исполнителя скопировано.')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /telegram/ })).not.toBeInTheDocument()
   const denied = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('permission denied'))
-  await user.click(screen.getByRole('button', { name: 'Копировать исполнителя' }))
+  await user.click(screen.getByRole('button', { name: 'Копировать название исполнителя' }))
   expect(await screen.findByText('Не удалось скопировать название.')).toBeInTheDocument()
   denied.mockRestore()
 })

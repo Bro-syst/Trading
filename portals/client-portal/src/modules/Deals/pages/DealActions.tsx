@@ -242,6 +242,7 @@ function DealActionsForUser({ detail }: Props) {
         </div>
       )}
       <details
+        className="deal-edit"
         hidden={!editable}
         onToggle={(event) => {
           if (event.currentTarget.open && !draftStarted) {
@@ -341,7 +342,7 @@ function DealActionsForUser({ detail }: Props) {
           </form>
         )}
       </details>
-      <div>
+      <div className="deal-commands">
         {commands.map((value) => (
           <button
             key={value}
@@ -418,8 +419,10 @@ function DealActionsForUser({ detail }: Props) {
           </p>
         )}
       </ConfirmDialog>
+      {(!deal.archived || detail.documents.length > 0) && <h2 className="deal-files-title">Файлы</h2>}
       {!deal.archived && (
         <form
+          className="deal-upload"
           onSubmit={(event) => {
             event.preventDefault()
             const form = event.currentTarget
@@ -467,15 +470,17 @@ function DealActionsForUser({ detail }: Props) {
           <button disabled={pending || unknown}>Загрузить</button>
         </form>
       )}
-      <ul>
+      <ul className="deal-files">
         {detail.documents.map((file) => (
           <li key={file.id}>
-            {file.name} ·{' '}
-            {unavailable.includes(file.id) || ['missing', 'corrupt'].includes(file.availability)
-              ? 'Недоступен'
-              : file.availability === 'unchecked'
-                ? 'Доступность не проверена'
-                : 'Доступен'}{' '}
+            <span className="deal-file-name">{file.name}</span>
+            <span className="deal-file-state">
+              {unavailable.includes(file.id) || ['missing', 'corrupt'].includes(file.availability)
+                ? 'Недоступен'
+                : file.availability === 'unchecked'
+                  ? 'Доступность не проверена'
+                  : 'Доступен'}
+            </span>
             <button
               onClick={() => {
                 void downloadDealDocument(deal.id, file.id)

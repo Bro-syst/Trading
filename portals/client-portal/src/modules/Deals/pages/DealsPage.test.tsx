@@ -208,3 +208,45 @@ test('restores filter values on back and forward after the chat catalog loads', 
   expect(screen.getByLabelText('Компания или ИНН')).toHaveValue('Вторая')
   expect(screen.getByLabelText('Источник')).toHaveValue('6')
 })
+function mountAt(path: string) {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <DealsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+test('shows the applied filters as chips and removes one or all of them', async () => {
+  mountAt('/deals?term_id=4&status=paid&view=archive')
+  const group = await screen.findByRole('group', { name: 'Применённые фильтры' })
+  expect(group).toHaveTextContent('Вариант предложения №: 4')
+  expect(group).toHaveTextContent('Статус: Оплачена')
+  await userEvent.click(screen.getByRole('button', { name: 'Убрать фильтр: Вариант предложения №' }))
+  expect(api.fetchDeals).toHaveBeenLastCalledWith(
+    expect.objectContaining({ status: 'paid', view: 'archive' }),
+    expect.any(AbortSignal),
+  )
+  expect(api.fetchDeals).toHaveBeenLastCalledWith(
+    expect.not.objectContaining({ term_id: expect.anything() }),
+    expect.any(AbortSignal),
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Сбросить все фильтры' }))
+  expect(screen.queryByRole('group', { name: 'Применённые фильтры' })).not.toBeInTheDocument()
+  expect(api.fetchDeals).toHaveBeenLastCalledWith(
+    expect.not.objectContaining({ status: expect.anything() }),
+    expect.any(AbortSignal),
+  )
+  expect(api.fetchDeals).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'archive' }), expect.any(AbortSignal))
+})
+test('names the filters in the empty result and counts them in the panel title', async () => {
+  api.fetchDeals.mockResolvedValue({
+    items: [],
+    total: 0,
+    groups: { overdue: 0, today: 0, future: 0, undated: 0 },
+    archived_unfinished: 0,
+  })
+  mountAt('/deals?term_id=4')
+  expect(await screen.findByText('Сделок по выбранным фильтрам нет.')).toBeInTheDocument()
+  expect(screen.getByText('1', { selector: '.deal-filter-count' })).toBeInTheDocument()
+})

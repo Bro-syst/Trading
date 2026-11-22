@@ -146,7 +146,7 @@ test('does not claim an unchecked file is available and marks HTTP 410 unavailab
   })
   expect(screen.getByText(/Доступность не проверена/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Скачать' }))
-  expect(await screen.findByText(/file.pdf · Недоступен/)).toBeInTheDocument()
+  expect(await screen.findByText('Недоступен')).toBeInTheDocument()
 })
 
 test('does not advance the draft version after a background detail update', async () => {

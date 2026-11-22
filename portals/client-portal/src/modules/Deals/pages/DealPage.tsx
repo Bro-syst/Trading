@@ -4,17 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { DealActions } from './DealActions'
 import { fetchDeal, type DealDetail } from '../api/dealsApi'
+import { formatDay, formatStamp, platformLabel, statusLabels } from './format'
 import '@/shared/workspace.css'
 import './deals.css'
 
-const statusLabels: Record<string, string> = {
-  created: 'Создана',
-  under_review: 'На рассмотрении',
-  in_progress: 'На исполнении',
-  paid: 'Оплачена',
-  completed: 'Завершена',
-  cancelled: 'Отменена',
-}
 const detailLabels: Record<string, string> = {
   subject: 'Назначение',
   delivery: 'Срок',
@@ -26,7 +19,43 @@ const partyLabels = { source: 'Источник', executor: 'Исполните�
 const display = (value: string | null) => (value === null ? 'Не указано' : value)
 const actionParty = (party: keyof typeof partyLabels | null) => (party ? partyLabels[party] : 'Не указано')
 function DealTime({ value }: { value: string | null }) {
-  return value ? <time dateTime={value}>{new Date(value).toLocaleString('ru-RU')}</time> : <>Не указано</>
+  return value ? <time dateTime={value}>{formatStamp(value)}</time> : <>Не указано</>
+}
+const kindLabels: Record<string, string> = {
+  created: 'Сделка создана',
+  edited: 'Изменение',
+  transitioned: 'Смена статуса',
+  cancelled: 'Отмена',
+  restored: 'Возврат из отмены',
+  corrected: 'Исправление',
+  archived: 'В архив',
+  unarchived: 'Из архива',
+  document_uploaded: 'Загрузка файлов',
+}
+const provenanceLabels: Record<string, string> = { source: 'из сообщения источника' }
+const unitLabel = (unit: string | null | undefined) => (unit === 'percent' ? '%' : (unit ?? ''))
+// «3.6 %» and only the notes that are really present, instead of a row of «Не указано».
+function rateText(rate: {
+  value: string | null
+  unit?: string | null
+  provenance?: string | null
+  basis?: string | null
+  text?: string | null
+}) {
+  if (rate.value === null) return rate.text ? `Не указано · Формулировка: ${rate.text}` : 'Не указано'
+  const parts = [`${rate.value} ${unitLabel(rate.unit)}`.trim()]
+  if (rate.provenance) parts.push(provenanceLabels[rate.provenance] ?? rate.provenance)
+  if (rate.basis) parts.push(`Основание: ${rate.basis}`)
+  if (rate.text) parts.push(`Формулировка: ${rate.text}`)
+  return parts.join(' · ')
+}
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? 'deal-field deal-field-wide' : 'deal-field'}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
 }
 
 function HistoryState({ state }: { state: DealDetail['history'][number]['after'] | null }) {
@@ -91,6 +120,21 @@ export function DealPage() {
       </p>
     )
   const { item, history, documents } = query.data
+  const copy = (name: string, done: string) => {
+    void (navigator.clipboard ? navigator.clipboard.writeText(name) : Promise.reject())
+      .then(() => setCopyMessage(done))
+      .catch(() => setCopyMessage('Не удалось скопировать название.'))
+  }
+  const parties = [
+    { role: 'Источник', key: 'source', chat: item.offer.source_chat, done: 'Название источника скопировано.' },
+    { role: 'Исполнитель', key: 'executor', chat: item.executor, done: 'Название исполнителя скопировано.' },
+  ] as const
+  const target =
+    item.next_action.party === 'source'
+      ? item.offer.source_chat.name
+      : item.next_action.party === 'executor'
+        ? item.executor.name
+        : null
   return (
     <section className="workspace-page deals-page">
       <Link className="back-link" to={`/deals${location.search}`}>
@@ -103,97 +147,109 @@ export function DealPage() {
             Сделка № {item.id} · {item.offer.company_name}
           </h1>
         </div>
+        <div className="deal-status-line">
+          <span className={`deal-status deal-status-${item.status}`}>{statusLabels[item.status]}</span>
+          {item.archived && <span className="deal-status">Архив</span>}
+        </div>
       </div>
       <div className="card deal-main">
-        <p className="deal-status-line">
-          Статус: <span className="deal-status">{statusLabels[item.status]}</span> {item.archived && '· Архив'}
-        </p>
-        <p>
-          Открыта: <DealTime value={item.created_at} /> · Изменена: <DealTime value={item.updated_at} /> · Оплачена:{' '}
-          <DealTime value={item.paid_at} /> · Закрыта: <DealTime value={item.closed_at} />
-        </p>
-        <p>
-          <span className={item.next_action.party === 'source' ? 'deal-action-party' : undefined}>
-            Источник: {item.offer.source_chat.name} (ID {item.offer.source_chat.id}){' '}
-            {item.offer.source_chat.platform ?? ''}
-          </span>{' '}
-          ·{' '}
-          <span className={item.next_action.party === 'executor' ? 'deal-action-party' : undefined}>
-            Исполнитель: {item.executor.name} (ID {item.executor.id}) {item.executor.platform ?? ''}
-          </span>
-        </p>
-        <div className="deal-copy">
-          <button
-            type="button"
-            onClick={() => {
-              void (navigator.clipboard ? navigator.clipboard.writeText(item.offer.source_chat.name) : Promise.reject())
-                .then(() => setCopyMessage('Название источника скопировано.'))
-                .catch(() => setCopyMessage('Не удалось скопировать название.'))
-            }}
-          >
-            Копировать источник
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void (navigator.clipboard ? navigator.clipboard.writeText(item.executor.name) : Promise.reject())
-                .then(() => setCopyMessage('Название исполнителя скопировано.'))
-                .catch(() => setCopyMessage('Не удалось скопировать название.'))
-            }}
-          >
-            Копировать исполнителя
-          </button>
-        </div>
-        {copyMessage && <p role="status">{copyMessage}</p>}
-        <p>
-          Плательщик: {display(item.payer)} · Сумма: {display(item.amount)} {item.currency ?? ''}
-        </p>
-        <p>
-          Процент источника: {display(item.source_percent)} · Процент продажи: {display(item.sale_percent)}
-        </p>
-        <p>Комментарий: {display(item.comment)}</p>
-        <p>
-          Действие: {display(item.next_action.text)} · Дата: {display(item.next_action.due_date)} · Сторона:{' '}
-          {actionParty(item.next_action.party)}
-        </p>
-      </div>
-      <div className="card deal-source">
-        <h2>Исходное предложение на момент создания</h2>
-        <p>
-          Вариант № {item.term_id} · Сообщение № {item.offer.message_id} · Дата {item.offer.offer_date} · ИНН{' '}
-          {display(item.offer.inn)}
-        </p>
-        <p>
-          Сумма предложения: {display(item.offer.amount)} · Валюта предложения: {display(item.offer.currency)}
-        </p>
-        {item.offer.warnings.length > 0 && (
-          <p role="alert">Исходные условия неполны или не подтверждены. Проверьте сообщение источника.</p>
-        )}
-        {Object.entries(item.offer.details).map(([key, value]) => (
-          <p key={key}>
-            {detailLabels[key]}:{' '}
-            {value ??
-              (item.offer.raw_details[key as keyof typeof item.offer.raw_details] !== null
-                ? 'Не представлено текстом'
-                : 'Не указано')}
-            {value === null && item.offer.raw_details[key as keyof typeof item.offer.raw_details] !== null && (
-              <span>
-                {' '}
-                · Исходное JSON-значение: {item.offer.raw_details[key as keyof typeof item.offer.raw_details]}
-              </span>
+        <div className="deal-next-block">
+          <div className="deal-label">Следующее действие</div>
+          <p className="deal-next-line">
+            {item.next_action.text === null && !item.next_action.due_date ? (
+              <span>Не назначено</span>
+            ) : (
+              <>
+                <b>{display(item.next_action.text)}</b>
+                {item.next_action.due_date && <span>до {formatDay(item.next_action.due_date)}</span>}
+                {target && <span>Кому: {target}</span>}
+              </>
             )}
           </p>
-        ))}
-        <p>
-          Ставка источника: {display(item.offer.source_rate.value)} {item.offer.source_rate.unit ?? ''} ·{' '}
-          {display(item.offer.source_rate.provenance)} · Основание: {display(item.offer.source_rate.basis ?? null)} ·
-          Формулировка: {display(item.offer.source_rate.text ?? null)}
-        </p>
-        <p>
-          Ставка для клиента: {display(item.offer.client_rate.value)} {item.offer.client_rate.unit ?? ''} ·{' '}
-          {display(item.offer.client_rate.provenance)} · Основание: {display(item.offer.client_rate.basis ?? null)} ·
-          Формулировка: {display(item.offer.client_rate.text ?? null)}
-        </p>
+        </div>
+        <div className="deal-parties">
+          {parties.map(({ role, key, chat, done }) => (
+            <div key={key} className={item.next_action.party === key ? 'deal-party deal-action-party' : 'deal-party'}>
+              <div className="deal-label">{role}</div>
+              <div className="deal-party-name">
+                <b>{chat.name}</b>
+                <span>
+                  ID {chat.id}
+                  {chat.platform ? ` · ${platformLabel(chat.platform)}` : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="deal-copy-button"
+                aria-label={`Копировать название ${key === 'source' ? 'источника' : 'исполнителя'}`}
+                onClick={() => copy(chat.name, done)}
+              >
+                Копировать
+              </button>
+            </div>
+          ))}
+        </div>
+        {copyMessage && <p role="status">{copyMessage}</p>}
+        <dl className="deal-fields">
+          <Field label="Плательщик">{display(item.payer)}</Field>
+          <Field label="Сумма">
+            {display(item.amount)} {item.currency ?? ''}
+          </Field>
+          <Field label="Процент источника">{display(item.source_percent)}</Field>
+          <Field label="Процент продажи">{display(item.sale_percent)}</Field>
+          <Field label="Комментарий" wide>
+            {display(item.comment)}
+          </Field>
+        </dl>
+        <dl className="deal-fields deal-dates-grid">
+          <Field label="Открыта">
+            <DealTime value={item.created_at} />
+          </Field>
+          <Field label="Изменена">
+            <DealTime value={item.updated_at} />
+          </Field>
+          <Field label="Оплачена">
+            <DealTime value={item.paid_at} />
+          </Field>
+          <Field label="Закрыта">
+            <DealTime value={item.closed_at} />
+          </Field>
+        </dl>
+      </div>
+      <div className="card deal-source">
+        <div className="deal-card-title">
+          <h2>Исходное предложение</h2>
+          <span>на момент создания</span>
+        </div>
+        {item.offer.warnings.length > 0 && (
+          <p role="alert" className="deal-warning">
+            Исходные условия неполны или не подтверждены. Проверьте сообщение источника.
+          </p>
+        )}
+        <dl className="deal-fields">
+          <Field label="Вариант">№ {item.term_id}</Field>
+          <Field label="Сообщение">№ {item.offer.message_id}</Field>
+          <Field label="Дата">{formatDay(item.offer.offer_date)}</Field>
+          <Field label="ИНН">{display(item.offer.inn)}</Field>
+          <Field label="Сумма предложения">
+            {display(item.offer.amount)} {item.offer.currency ?? ''}
+          </Field>
+          {Object.entries(item.offer.details).map(([key, value]) => {
+            const raw = item.offer.raw_details[key as keyof typeof item.offer.raw_details]
+            return (
+              <Field key={key} label={detailLabels[key]} wide={key === 'conditions'}>
+                {value ?? (raw !== null ? 'Не представлено текстом' : 'Не указано')}
+                {value === null && raw !== null && <span> · Исходное JSON-значение: {raw}</span>}
+              </Field>
+            )
+          })}
+          <Field label="Ставка источника" wide>
+            {rateText(item.offer.source_rate)}
+          </Field>
+          <Field label="Ставка для клиента" wide>
+            {rateText(item.offer.client_rate)}
+          </Field>
+        </dl>
         <p>
           <Link to={`/deals/new?term_id=${item.term_id}&readonly=1`}>Посмотреть исходный вариант</Link>
         </p>
@@ -203,32 +259,42 @@ export function DealPage() {
       </div>
       <div className="card deal-history">
         <h2>История</h2>
-        <ul>
-          {history.map((event) => (
-            <li key={event.id}>
-              <DealTime value={event.at} /> · {event.kind} · {event.actor.name ?? event.actor.id}
-              {event.before && ` · ${statusLabels[event.before.status]} → ${statusLabels[event.after.status]}`}
-              {event.reason && ` · Причина: ${event.reason}`}
-              {event.corrected_event_id && ` · Исправлено событие № ${event.corrected_event_id}`}
-              {event.document_ids.length > 0 &&
-                ` · Документы: ${event.document_ids
+        <ol className="deal-timeline">
+          {history.map((event) => {
+            const notes = [
+              event.before && `${statusLabels[event.before.status]} → ${statusLabels[event.after.status]}`,
+              event.reason && `Причина: ${event.reason}`,
+              event.corrected_event_id && `Исправлено событие № ${event.corrected_event_id}`,
+              event.document_ids.length > 0 &&
+                `Документы: ${event.document_ids
                   .map((documentId) => {
                     const file = documents.find((document) => document.id === documentId)
                     return file ? `${file.name} (№ ${documentId})` : `№ ${documentId}`
                   })
-                  .join(', ')}`}
-              {event.before?.next_action.text &&
-                ` · Прежнее действие: ${event.before.next_action.text} (${event.before.next_action.due_date ?? 'дата не указана'})`}
-              <details>
-                <summary>Состояние до и после</summary>
-                <h3>До</h3>
-                <HistoryState state={event.before} />
-                <h3>После</h3>
-                <HistoryState state={event.after} />
-              </details>
-            </li>
-          ))}
-        </ul>
+                  .join(', ')}`,
+              event.before?.next_action.text &&
+                `Прежнее действие: ${event.before.next_action.text} (${event.before.next_action.due_date ?? 'дата не указана'})`,
+            ].filter(Boolean)
+            return (
+              <li key={event.id}>
+                <div className="deal-event-head">
+                  <b>{kindLabels[event.kind] ?? event.kind}</b>
+                  <span>
+                    <DealTime value={event.at} /> · {event.actor.name ?? event.actor.id}
+                  </span>
+                </div>
+                {notes.length > 0 && <p className="deal-event-text">{notes.join(' · ')}</p>}
+                <details>
+                  <summary>Состояние до и после</summary>
+                  <h3>До</h3>
+                  <HistoryState state={event.before} />
+                  <h3>После</h3>
+                  <HistoryState state={event.after} />
+                </details>
+              </li>
+            )
+          })}
+        </ol>
       </div>
     </section>
   )

@@ -4,26 +4,40 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useEffect, useState, Fragment } from 'react'
 import '@/shared/workspace.css'
 import './deals.css'
-import { fetchDealChats, fetchDeals, type Deal } from '../api/dealsApi'
+import { fetchDealChats, fetchDeals } from '../api/dealsApi'
+import { formatDay, formatStamp, platformLabel, statusLabels as labels } from './format'
 
-const labels: Record<Deal['status'], string> = {
-  created: 'Создана',
-  under_review: 'На рассмотрении',
-  in_progress: 'На исполнении',
-  paid: 'Оплачена',
-  completed: 'Завершена',
-  cancelled: 'Отменена',
+const filterKeys = [
+  'term_id',
+  'deal_id',
+  'status',
+  'source_chat_id',
+  'executor_chat_id',
+  'payer',
+  'company',
+  'opened_from',
+  'opened_to',
+  'closed_from',
+  'closed_to',
+]
+const filterLabels: Record<string, string> = {
+  deal_id: 'Сделка №',
+  term_id: 'Вариант предложения №',
+  company: 'Компания или ИНН',
+  payer: 'Плательщик',
+  status: 'Статус',
+  source_chat_id: 'Источник',
+  executor_chat_id: 'Исполнитель',
+  opened_from: 'Открыта с',
+  opened_to: 'Открыта по',
+  closed_from: 'Закрыта с',
+  closed_to: 'Закрыта по',
 }
 function localDate() {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 const shown = (value: string | null) => (value === null ? 'Не указано' : value)
-// A short local date and time instead of the raw ISO stamp; an unreadable value is shown as it came.
-const stamp = (value: string) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
-}
 export function DealsPage() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -46,23 +60,9 @@ export function DealsPage() {
   const view = ['work', 'closed', 'archive'].includes(params.get('view') ?? '') ? params.get('view')! : 'work'
   const offset = Math.max(0, Number(params.get('offset')) || 0)
   const filters = Object.fromEntries(
-    [...params.entries()].filter(
-      ([key, value]) =>
-        [
-          'term_id',
-          'deal_id',
-          'status',
-          'source_chat_id',
-          'executor_chat_id',
-          'payer',
-          'company',
-          'opened_from',
-          'opened_to',
-          'closed_from',
-          'closed_to',
-        ].includes(key) && value !== '',
-    ),
+    [...params.entries()].filter(([key, value]) => filterKeys.includes(key) && value !== ''),
   )
+  const filterCount = Object.keys(filters).length
   const queryParams = { ...filters, view, local_date: today, time_zone: zone, limit: 50, offset }
   const query = useQuery({ queryKey: ['deals', queryParams], queryFn: ({ signal }) => fetchDeals(queryParams, signal) })
   useEffect(() => {
@@ -79,6 +79,23 @@ export function DealsPage() {
     if (key !== 'offset') next.delete('offset')
     setParams(next)
   }
+  const removeFilters = (keys: string[]) => {
+    const next = new URLSearchParams(params)
+    for (const key of keys) next.delete(key)
+    next.delete('offset')
+    setParams(next)
+  }
+  const chatName = (id: string) => chats.data?.find((chat) => String(chat.id) === id)?.name ?? `Чат ID ${id}`
+  const filterValue = (key: string, value: string) =>
+    key === 'status'
+      ? (labels[value] ?? value)
+      : key === 'source_chat_id' || key === 'executor_chat_id'
+        ? chatName(value)
+        : /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? formatDay(value)
+          : value
+  const dueGroup = (due: string | null | undefined) =>
+    !due ? 'Без даты' : due < today ? 'Просрочено' : due === today ? 'Сегодня' : 'Будущие даты'
   return (
     <section className="workspace-page deals-page">
       <div className="page-heading">
@@ -106,19 +123,7 @@ export function DealsPage() {
           event.preventDefault()
           const data = new FormData(event.currentTarget)
           const next = new URLSearchParams(params)
-          for (const key of [
-            'term_id',
-            'deal_id',
-            'status',
-            'source_chat_id',
-            'executor_chat_id',
-            'payer',
-            'company',
-            'opened_from',
-            'opened_to',
-            'closed_from',
-            'closed_to',
-          ]) {
+          for (const key of filterKeys) {
             const value = String(data.get(key) ?? '').trim()
             value ? next.set(key, value) : next.delete(key)
           }
@@ -127,7 +132,10 @@ export function DealsPage() {
         }}
       >
         <details>
-          <summary>Фильтры</summary>
+          <summary>
+            <span>Фильтры</span>
+            {filterCount > 0 && <span className="deal-filter-count">{filterCount}</span>}
+          </summary>
           <div className="deal-filter-grid">
             {[
               ['deal_id', 'Номер сделки', 'number'],
@@ -160,7 +168,7 @@ export function DealsPage() {
                     <option key={chat.id} value={chat.id}>
                       {chat.name}
                       {chat.hidden ? ' (скрыт)' : ''}
-                      {chat.platform ? ` · ${chat.platform}` : ''}
+                      {chat.platform ? ` · ${platformLabel(chat.platform)}` : ''}
                     </option>
                   ))}
                 </select>
@@ -191,6 +199,25 @@ export function DealsPage() {
           </div>
         </details>
       </form>
+      {filterCount > 0 && (
+        <div className="deal-chips" role="group" aria-label="Применённые фильтры">
+          {Object.entries(filters).map(([key, value]) => (
+            <span className="deal-chip" key={key}>
+              {filterLabels[key]}: <b>{filterValue(key, value)}</b>
+              <button
+                type="button"
+                aria-label={`Убрать фильтр: ${filterLabels[key]}`}
+                onClick={() => removeFilters([key])}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          <button type="button" className="deal-reset" onClick={() => removeFilters(Object.keys(filters))}>
+            Сбросить все фильтры
+          </button>
+        </div>
+      )}
       {query.isLoading && <p>Загрузка…</p>}
       {query.isError && (
         <p role="alert">
@@ -205,39 +232,44 @@ export function DealsPage() {
       {query.data && (
         <>
           <div className="deal-stats">
-            <p>
+            <span>
               Найдено: <b>{query.data.total}</b>
-              {view === 'archive' && ` · Незавершённых: ${query.data.archived_unfinished}`}
-            </p>
+            </span>
+            {view === 'archive' && <span>Незавершённых: {query.data.archived_unfinished}</span>}
             {view === 'work' && (
-              <p className="deal-groups">
-                Просрочено: {query.data.groups.overdue} · Сегодня: {query.data.groups.today} · Будущие:{' '}
-                {query.data.groups.future} · Без даты: {query.data.groups.undated}
-              </p>
+              <>
+                <span className={query.data.groups.overdue ? 'deal-overdue' : undefined}>
+                  Просрочено: {query.data.groups.overdue}
+                </span>
+                <span className={query.data.groups.today ? 'deal-today' : undefined}>
+                  Сегодня: {query.data.groups.today}
+                </span>
+                <span>Будущие: {query.data.groups.future}</span>
+                <span>Без даты: {query.data.groups.undated}</span>
+              </>
             )}
           </div>
           {query.data.items.length === 0 ? (
-            <p className="deal-empty">Сделок нет.</p>
+            <p className="deal-empty">{filterCount > 0 ? 'Сделок по выбранным фильтрам нет.' : 'Сделок нет.'}</p>
           ) : (
             <ul className="deal-list">
               {query.data.items.map((deal, index) => {
                 const due = deal.next_action.due_date
-                const urgency = !due ? 'Дата не указана' : due < today ? 'Просрочено' : due === today ? 'Сегодня' : due
-                const group = !due
-                  ? 'Без даты'
+                const urgency = !due
+                  ? 'Дата не указана'
                   : due < today
                     ? 'Просрочено'
                     : due === today
                       ? 'Сегодня'
-                      : 'Будущие даты'
-                const previous = query.data.items[index - 1]?.next_action.due_date
-                const previousGroup = !previous
-                  ? 'Без даты'
-                  : previous < today
-                    ? 'Просрочено'
-                    : previous === today
-                      ? 'Сегодня'
-                      : 'Будущие даты'
+                      : formatDay(due)
+                const group = dueGroup(due)
+                const previousGroup = dueGroup(query.data.items[index - 1]?.next_action.due_date)
+                const target =
+                  deal.next_action.party === 'source'
+                    ? deal.offer.source_chat.name
+                    : deal.next_action.party === 'executor'
+                      ? deal.executor.name
+                      : null
                 return (
                   <Fragment key={deal.id}>
                     {view === 'work' && (index === 0 || group !== previousGroup) && (
@@ -250,14 +282,15 @@ export function DealsPage() {
                         <Link className="deal-title" to={`/deals/${deal.id}${location.search}`}>
                           № {deal.id} · {deal.offer.company_name}
                         </Link>
-                        <span className="deal-status">{labels[deal.status]}</span>
+                        <span className={`deal-status deal-status-${deal.status}`}>{labels[deal.status]}</span>
                       </div>
                       <div className="deal-facts">
                         <span>
-                          Источник: <b>{deal.offer.source_chat.name}</b> {deal.offer.source_chat.platform ?? ''}
+                          Источник: <b>{deal.offer.source_chat.name}</b>{' '}
+                          {platformLabel(deal.offer.source_chat.platform)}
                         </span>
                         <span>
-                          Взял: <b>{deal.executor.name}</b> {deal.executor.platform ?? ''}
+                          Исполнитель: <b>{deal.executor.name}</b> {platformLabel(deal.executor.platform)}
                         </span>
                         <span>
                           Плательщик: <b>{shown(deal.payer)}</b>
@@ -267,19 +300,20 @@ export function DealsPage() {
                         </span>
                       </div>
                       <p className="deal-next">
-                        {shown(deal.next_action.text)} ·{' '}
-                        <span className={due && due < today ? 'deal-overdue' : due === today ? 'deal-today' : ''}>
-                          {urgency}
-                        </span>{' '}
-                        · Куда:{' '}
-                        {deal.next_action.party === 'source'
-                          ? deal.offer.source_chat.name
-                          : deal.next_action.party === 'executor'
-                            ? deal.executor.name
-                            : 'Не указано'}
+                        {deal.next_action.text === null && !due ? (
+                          <span className="deal-next-target">Следующее действие не назначено</span>
+                        ) : (
+                          <>
+                            <span className="deal-next-text">{shown(deal.next_action.text)}</span>
+                            <span className={due && due < today ? 'deal-overdue' : due === today ? 'deal-today' : ''}>
+                              {urgency}
+                            </span>
+                            {target && <span className="deal-next-target">Кому: {target}</span>}
+                          </>
+                        )}
                       </p>
                       <p className="deal-dates">
-                        Открыта: {stamp(deal.created_at)} · Изменена: {stamp(deal.updated_at)}
+                        Открыта: {formatStamp(deal.created_at)} · Изменена: {formatStamp(deal.updated_at)}
                       </p>
                     </li>
                   </Fragment>
@@ -287,14 +321,16 @@ export function DealsPage() {
               })}
             </ul>
           )}
-          <div className="deal-pager">
-            <button disabled={offset === 0} onClick={() => change('offset', String(Math.max(0, offset - 50)))}>
-              Назад
-            </button>
-            <button disabled={offset + 50 >= query.data.total} onClick={() => change('offset', String(offset + 50))}>
-              Вперёд
-            </button>
-          </div>
+          {(query.data.total > 50 || offset > 0) && (
+            <div className="deal-pager">
+              <button disabled={offset === 0} onClick={() => change('offset', String(Math.max(0, offset - 50)))}>
+                Назад
+              </button>
+              <button disabled={offset + 50 >= query.data.total} onClick={() => change('offset', String(offset + 50))}>
+                Вперёд
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>
