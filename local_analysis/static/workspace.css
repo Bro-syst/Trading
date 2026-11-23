@@ -238,3 +238,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
 /* The whole feed reacts while files are dragged over it. */
 .feed-root { position: relative; }
 .feed-root.dropping::after { content: 'Отпустите, чтобы добавить файлы'; position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; color: var(--accent-strong); background: rgba(229, 245, 241, .88); border: 2px dashed var(--accent); border-radius: var(--radius); pointer-events: none; }
+
+/* Collector status light in the top bar: process reachable, nothing more. */
+.collector-status { font-style: normal; cursor: help; }
+.collector-status em { font-style: normal; }
+.collector-status[data-state=unavailable] { color: #ffd1cc; }
+.collector-status[data-state=unavailable] span { background: #ff6b5e; box-shadow: 0 0 0 3px rgba(255, 107, 94, .28); }
+.collector-status[data-state=unknown] span { background: #98a6ad; box-shadow: 0 0 0 3px rgba(152, 166, 173, .25); }
+@media (max-width: 540px) { .collector-status:not([hidden]) { display: flex; } }

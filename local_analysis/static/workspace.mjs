@@ -100,6 +100,7 @@ function showSignIn() {
   feed.stop?.();
   editor.stop?.();
   approval.stop?.();
+  stopCollectorLight();
   byId('password').focus();
 }
 
@@ -158,12 +159,49 @@ async function openRoute() {
   await onTask(detail.task);
 }
 
+// The collector status light: one cheap read every 30 seconds while the page is visible.
+const collectorLight = byId('collector-status');
+const collectorText = {
+  available: ['Сборщик работает', 'Порт сборщика отвечает. Туннель, webhook и полнота архива не подтверждены.'],
+  unavailable: ['Сборщик не отвечает', 'Порт сборщика закрыт: процесс остановлен или порт указан неверно (параметр --collector-port).'],
+  unknown: ['Сборщик: неизвестно', 'Не удалось проверить порт сборщика.'],
+};
+let collectorTimer = null;
+function showCollector(state, observedAt) {
+  const [label, hint] = collectorText[state] ?? collectorText.unknown;
+  collectorLight.dataset.state = collectorText[state] ? state : 'unknown';
+  collectorLight.querySelector('em').textContent = label;
+  const time = observedAt ? new Date(observedAt).toLocaleTimeString('ru-RU') : null;
+  collectorLight.title = time ? `${hint} Проверено в ${time}.` : hint;
+  collectorLight.hidden = false;
+}
+async function refreshCollector() {
+  if (!csrf) return;
+  const session = csrf;
+  try {
+    const signals = await api('/diagnostics');
+    if (session === csrf) showCollector(signals.collector?.state, signals.collector?.observed_at);
+  } catch {
+    if (session === csrf) showCollector('unknown', null);
+  }
+}
+function startCollectorLight() {
+  refreshCollector();
+  if (!collectorTimer) collectorTimer = setInterval(() => { if (document.visibilityState !== 'hidden') refreshCollector(); }, 30000);
+}
+function stopCollectorLight() {
+  if (collectorTimer) clearInterval(collectorTimer);
+  collectorTimer = null;
+  collectorLight.hidden = true;
+}
+
 async function enter(session) {
   csrf = session.csrf_token;
   notify('');
   loginPanel.hidden = true;
   logout.hidden = false;
   workspace.hidden = false;
+  startCollectorLight();
   await openRoute();
 }
 
@@ -267,7 +305,7 @@ byId('refresh-diagnostics').addEventListener('click', refreshDiagnostics);
 
 window.addEventListener('popstate', () => { if (csrf) openRoute().catch(notify); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && csrf) feed.refresh().catch(notify);
+  if (document.visibilityState === 'visible' && csrf) { feed.refresh().catch(notify); refreshCollector(); }
 });
 
 editor.element.hidden = true;

@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 import secrets
+import socket
+import threading
 from pathlib import Path
 import time
 import uuid
@@ -51,7 +53,7 @@ def validate_scope(db,task_id,scope,versions):
             if not db.execute('SELECT 1 FROM drafts WHERE task_id=? AND id=?',(task_id,position)).fetchone(): fault('invalid_input')
     else: fault('invalid_input')
 
-def create_app(archive_path, state_path, *, namespace, password, origin, analysis_hook=None, submission_hook=None, target_chats_hook=None, ledger_path=None, company_lookup_hook=None, company_search_hook=None, submission_target=None, prior_card_hook=None, company_dadata_hook=None, company_suggest_hook=None, company_details_hook=None, target_client=None, manual_path=None):
+def create_app(archive_path, state_path, *, namespace, password, origin, analysis_hook=None, submission_hook=None, target_chats_hook=None, ledger_path=None, company_lookup_hook=None, company_search_hook=None, submission_target=None, prior_card_hook=None, company_dadata_hook=None, company_suggest_hook=None, company_details_hook=None, target_client=None, manual_path=None, collector_port=None):
     parsed = urlsplit(origin)
     if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1','localhost','::1') or parsed.path or parsed.query or parsed.fragment or not password:
         raise ValueError('loopback origin and nonempty password required')
@@ -259,11 +261,31 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
         except ArchiveUnavailable: state='unavailable'; last=None
         return ok(archive={'state':state,'last_received_at':last},agent={'state':'unknown'},target={'label':None,'confirmed':False},markdown='manual')
 
+    collector_probe = {'at': 0.0, 'value': {'state': 'unknown', 'observed_at': None}}
+    collector_lock = threading.Lock()
+
+    def probe_collector():
+        """Does the collector's loopback port accept a connection? Nothing is sent, so nothing is written or logged there."""
+        if collector_port is None:
+            return {'state': 'unknown', 'observed_at': None}
+        with collector_lock:
+            if time.monotonic() - collector_probe['at'] < 5:
+                return collector_probe['value']
+            try:
+                socket.create_connection(('127.0.0.1', collector_port), timeout=1).close()
+                state = 'available'
+            except ConnectionRefusedError:
+                state = 'unavailable'
+            except OSError:
+                state = 'unknown'
+            collector_probe.update(at=time.monotonic(), value={'state': state, 'observed_at': now()})
+            return collector_probe['value']
+
     @app.get('/local/v1/diagnostics')
     def diagnostics():
-        # Past receipts do not observe the process, delivery, tunnel or webhook.
-        return ok(**{name: {'state': 'unknown', 'observed_at': None}
-                     for name in ('collector', 'delivery', 'tunnel', 'webhook')})
+        # An accepting port shows the collector process is up; it does not observe delivery, the tunnel or the webhook.
+        signals = {name: {'state': 'unknown', 'observed_at': None} for name in ('delivery', 'tunnel', 'webhook')}
+        return ok(collector=probe_collector(), **signals)
 
     def sources_changed(db, task, index):
         rows = db.execute('SELECT version_id,source_hash FROM membership WHERE task_id=?', (task['id'],))
