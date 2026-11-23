@@ -45,7 +45,7 @@ const api = async (path, options) => {
 };
 let task;
 const navigations = [];
-const view = createFeed({api, onTask: value => { task = value; }, notify: () => {}, onNavigate: id => navigations.push(id)});
+const view = createFeed({api, onTask: value => { task = value; }, notify: () => {}, onNavigate: id => navigations.push(id), initialDay: 'all'});
 await view.load('chat');
 assert.deepEqual(navigations, []);
 await find(view.element, node => node.tagName === 'button' && node.className.includes('chat-item')).fire('click');
@@ -103,7 +103,7 @@ const pagedApi = async path => {
   if (path === '/chats/chat/tasks') return {items:[]};
   throw Error(path);
 };
-const paged = createFeed({api:pagedApi, onTask:() => {}, notify:message => { throw Error(message); }});
+const paged = createFeed({api:pagedApi, onTask:() => {}, notify:message => { throw Error(message); }, initialDay:'all'});
 await paged.load('chat');
 let firstVisible = find(paged.element, node => node.dataset.sourceVersion === 'v1');
 let firstCheck = find(firstVisible, node => node.attributes['aria-label'] === 'Выбрать сообщение');
@@ -127,7 +127,7 @@ const versionApi = async path => {
   if (path === '/chats/chat/tasks') return {items:[]};
   throw Error(path);
 };
-const versions = createFeed({api:versionApi,onTask:() => {},notify:message => { throw Error(message); }});
+const versions = createFeed({api:versionApi,onTask:() => {},notify:message => { throw Error(message); },initialDay:'all'});
 await versions.load('chat');
 assert.equal(find(find(versions.element, node => node.dataset.sourceVersion === 'old'),
   node => node.attributes['aria-label'] === 'Выбрать сообщение').disabled, true);

@@ -46,6 +46,9 @@ async function main() {
     await page.locator('#password').fill(password);
     await operation(page.getByRole('button', {name:'Войти', exact:true}), 'POST', '/local/v1/login');
     await page.locator('.chat-item').first().waitFor({state:'visible'});
+    // Synthetic messages are old; the feed opens on the current day by default.
+    const allDays = page.getByRole('button', {name:'Все дни', exact:true});
+    await allDays.click();
     const otherChat = page.locator('.chat-item').filter({has:page.locator('.chat-name').getByText('Другой вымышленный чат', {exact:true})});
     const otherMessage = page.locator('.message-card').filter({hasText:'Чужой исходник'});
     const createTask = page.getByRole('button', {name:'Разобрать', exact:true});
@@ -54,6 +57,7 @@ async function main() {
     const originalTask = await operation(createTask, 'POST', '/local/v1/tasks');
     await page.getByRole('button', {name:'Отложить задачу', exact:true}).waitFor({state:'visible'});
     await page.goto(origin, {waitUntil:'domcontentloaded'});
+    await allDays.click();
     await otherChat.click();
     await otherMessage.getByLabel('Выбрать сообщение', {exact:true}).check();
     const overlap = page.waitForResponse(reply => reply.request().method() === 'POST' &&
