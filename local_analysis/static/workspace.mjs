@@ -114,7 +114,7 @@ function openChat(chatId) {
   writeRoute('/chats/' + chatId);
 }
 
-async function onTask(task, materials = []) {
+async function onTask(task, materials = [], options = {}) {
   clearRecords();
   recordsTask = task;
   byId('records').hidden = false;
@@ -124,6 +124,9 @@ async function onTask(task, materials = []) {
   editor.element.hidden = false;
   try {
     await editor.load(task, materials);
+    // On a narrow screen the work area is below the feed: bring it into view once it has its content.
+    editor.element.scrollIntoView?.({block: 'start'});
+    if (options.analyze) await editor.analyze();
   } catch (error) {
     notify(error);
   }

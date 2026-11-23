@@ -115,8 +115,13 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                 claim_query = re.fullmatch(r'/local/v1/tasks/[A-Za-z0-9_-]+/claim-composition', path) and all(
                     k in ('source_version_id', 'cursor', 'limit') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
+                # The chat list may count a day: a half-open UTC interval [from, to) chosen by the browser.
+                chats_query = request.url.path == '/local/v1/chats' and len({k for k, _ in pairs}) == len(pairs) and all(
+                    k in ('refresh', 'from', 'to') for k, _ in pairs
+                ) and all(v == 'force' for k, v in pairs if k == 'refresh')
                 valid = request.method == 'GET' and (
                     preview and len(pairs) == 1 and pairs[0][0] == 'version_id' and pairs[0][1]
+                    or chats_query
                     or freshness and pairs == [('refresh', 'force')]
                     or target_query or submissions_query or messages_query or cursor_query or task_query or claim_query
                 )
@@ -301,8 +306,18 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
         expected = json.loads(candidates[0]['claim'])
         return {row['id'] for row in candidates} if current['components'] == expected.get('components') else set()
 
+    def instant(value):
+        if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})', value): fault('invalid_input')
+        try: return dt.datetime.fromisoformat(value.replace('Z','+00:00')).timestamp()
+        except ValueError: fault('invalid_input')
+
     @app.get('/local/v1/chats')
-    def chats():
+    def chats(request: Request):
+        # Optional counting window: only the unseen and unprocessed counters follow it.
+        lower=upper=None
+        if 'from' in request.query_params or 'to' in request.query_params:
+            lower,upper=instant(request.query_params.get('from')),instant(request.query_params.get('to'))
+            if not lower<upper or upper-lower>3*86400: fault('invalid_input')
         index=archive.index(); groups={}; ambiguous_chats=set()
         for v in index.values():
             groups.setdefault(v['chat_id'], []).append(v)
@@ -312,7 +327,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
             for cid, versions in sorted(groups.items()):
                 current = [v for v in versions if v['current']]
                 first=(current or versions)[0]
-                msg=first['message']; states=[version_state(db,v) for v in current]
+                msg=first['message']; states=[version_state(db,v) for v in current if lower is None or lower<=v['message']['date']<upper]
                 ready = set()
                 ready_known = cid not in ambiguous_chats
                 if cid not in ambiguous_chats:

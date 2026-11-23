@@ -99,6 +99,8 @@ async function main() {
     assert.match(preview.headers()['content-disposition'], /^inline;/);
     assert.ok((await page.locator('.selection-count').textContent()).includes('3 сообщений'));
     assert.ok((await page.locator('.selection-count').textContent()).includes('1 файлов'));
+    // The optional parameters are a closed section of the selection bar.
+    await page.locator('details.selection-params > summary').click();
     await page.getByLabel('Входящая ставка, %').fill('3.5');
     await page.getByLabel('Наценка, п.п.').fill('1');
     assert.equal(await page.getByLabel('Исходящая ставка, %').inputValue(), '4.5');

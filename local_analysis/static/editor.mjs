@@ -508,6 +508,12 @@ export function createEditor({ api, onPrepare, notify }) {
     lastRun = { state: result.state };
     await poll(result.run_id);
   };
+  // The one place that asks for consent before the selected data leaves the computer.
+  const analyze = async () => {
+    if (!task || ['queued', 'analyzing', 'completed', 'deferred'].includes(task.state)) return;
+    const consent = window.confirm('Сообщения, извлечённый текст и изображения выбранных файлов будут переданы в OpenRouter для анализа. Продолжить?');
+    if (consent) await startAnalysis();
+  };
   const makeDraft = async sourceId => {
     if (!sourceId) throw new Error('Выберите сообщение для новой заявки.');
     const result = await submit(path() + '/drafts', { expected_revision: task.revision, source_version_id: sourceId, reason: null });
@@ -1273,10 +1279,7 @@ export function createEditor({ api, onPrepare, notify }) {
       sourceChoice.append(option);
     }
     controls.append(sourceChoice, button('Добавить пустую заявку', () => makeDraft(sourceChoice.value)));
-    controls.append(button('Разобрать выбранное', async () => {
-      const consent = window.confirm('Сообщения, извлечённый текст и изображения выбранных файлов будут переданы в OpenRouter для анализа. Продолжить?');
-      if (consent) await startAnalysis();
-    }, 'primary'));
+    controls.append(button(lastRun ? 'Запустить разбор заново' : 'Запустить разбор', () => analyze(), 'primary'));
     if (!['deferred','completed'].includes(task.state)) element.append(controls);
     showRun(element);
     renderOcr(element);
@@ -1308,5 +1311,5 @@ export function createEditor({ api, onPrepare, notify }) {
     element.append(action);
   };
   const hasUnsaved = () => Boolean(dialogueDraft.trim()) || Array.from(draftValues.values()).some(value => value.dirty);
-  return {element, load, refresh, stop, hasUnsaved};
+  return {element, load, refresh, stop, hasUnsaved, analyze};
 }

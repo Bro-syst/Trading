@@ -59,6 +59,37 @@ const statusTones = {
   'Состояние не подтверждено': 'warn',
 };
 
+const statusHints = {
+  'Обработано': 'Карточки по сообщению записаны в приложение.',
+  'Обработано вручную': 'Оператор отметил сообщение обработанным без разбора.',
+  'В работе': 'По сообщению есть задача: разбор или проверка ещё не завершены.',
+  'Не обработано': 'Сообщение ещё не разбирали и не отмечали.',
+  'Не относится к заявкам': 'Оператор скрыл сообщение: оно не нужно для заявок.',
+  'Нужна сверка': 'Результат записи неизвестен: откройте задачу и сверьте запись.',
+  'Состояние неизвестно': 'Архив или состояние сообщения не удалось прочитать.',
+  'Состояние не подтверждено': 'Данные ленты ещё не перечитаны.',
+};
+
+// One rule decides how a message counts for the filters and the counters.
+// hidden: operator said it is not an offer; work: a task is open or needs a check;
+// processed: cards are recorded or the operator marked it done; new: nothing happened yet.
+function messageCategory(message) {
+  const state = message.version_state || {};
+  if (state.archive_state !== 'available' || !['processed', 'unprocessed'].includes(state.disposition) ||
+      !['idle', 'in_progress', 'needs_reconciliation'].includes(state.work_state)) return 'unknown';
+  if (state.work_state !== 'idle') return 'work';
+  if (state.disposition_basis === 'not_offer') return 'hidden';
+  return state.disposition === 'processed' ? 'processed' : 'new';
+}
+
+// "All" never shows hidden messages; unknown ones stay visible there so nothing is lost silently.
+const feedFilters = [['all', 'Все'], ['new', 'Требуют обработки'], ['work', 'В работе'], ['processed', 'Обработанные'], ['hidden', 'Скрытые']];
+const inFeedFilter = (filter, category) => filter === 'all' ? category !== 'hidden' : category === filter;
+const emptyFilterText = {
+  new: 'Нет сообщений, которые требуют обработки.', work: 'Нет сообщений в работе.',
+  processed: 'Обработанных сообщений нет.', hidden: 'Скрытых сообщений нет.',
+};
+
 // Missing or unreadable times are shown rather than hidden: no information may be lost silently.
 function receiptDiffers(message) {
   if (!message.received_at) return false;
@@ -84,9 +115,29 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   const dayBar = element('div', 'day-bar');
   const layout = element('div', 'feed-layout');
   const sidebar = element('aside', 'chat-sidebar');
+  // Title, search and sort live outside the rebuilt list, so typing is never interrupted by a re-render.
+  const sidebarTitle = element('h2', 'section-title', 'Чаты');
+  const sidebarHint = element('p', 'chat-scope');
+  const chatSearch = element('input', 'chat-search');
+  chatSearch.type = 'search';
+  chatSearch.placeholder = 'Найти чат';
+  chatSearch.setAttribute('aria-label', 'Поиск по чатам');
+  const chatSort = element('select', 'chat-sort');
+  chatSort.setAttribute('aria-label', 'Порядок чатов');
+  for (const [value, label] of [['recent', 'Сначала недавние'], ['new', 'Больше необработанных'], ['name', 'По названию']]) {
+    const option = element('option', '', label);
+    option.value = value;
+    chatSort.append(option);
+  }
+  const chatTools = element('div', 'chat-tools');
+  chatTools.append(chatSearch, chatSort);
+  const chatList = element('div', 'chat-list');
+  sidebar.append(sidebarTitle, sidebarHint, chatTools, chatList);
   const panel = element('section', 'feed-panel');
+  const undoBar = element('div', 'toast');
+  undoBar.hidden = true;
   layout.append(sidebar, panel);
-  root.append(dayBar, layout);
+  root.append(dayBar, layout, undoBar);
   const state = {
     chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
@@ -94,7 +145,21 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '',
     // The shared day follows the current date until the operator picks another one.
     global: initialDay === 'all' ? {mode: 'all'} : {mode: 'today'}, overrides: new Map(),
-    settingsOpen: false, loadedKey: null, loadedFilter: null, updatedAt: null, mappingError: '',
+    settingsOpen: false, loadedKey: null, loadedFilter: null, updatedAt: null, mappingError: '', undo: null, chatQuery: '', chatSort: 'recent', paramsOpen: false, lastError: '', countsUnavailable: false,
+  };
+  let undoTimer = null;
+  let retryTimer = null;
+  // A short-lived "undo" for the quick hide, so a mis-click costs one tap.
+  const showUndo = (text, handler) => {
+    if (undoTimer) clearTimeout(undoTimer);
+    state.undo = {text, handler};
+    undoTimer = setTimeout(() => { state.undo = null; undoTimer = null; render(); }, 10000);
+    undoTimer.unref?.();
+    render();
+  };
+  const dismissUndo = () => {
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = null; state.undo = null;
   };
   // A background refresh rebuilds the panel; never do it under the operator's hands.
   const editing = () => {
@@ -118,17 +183,25 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const text = params.toString();
     return text ? '?' + text : '';
   };
+  // The chat counters follow the chosen day: the browser sends the exact local day as a UTC interval.
+  const chatsPath = filter => {
+    if (filter.mode !== 'day') return '/chats?refresh=force';
+    const [year, month, date] = filter.day.split('-').map(Number);
+    const from = new Date(year, month - 1, date).toISOString(), to = new Date(year, month - 1, date + 1).toISOString();
+    return `/chats?refresh=force&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  };
   let automaticFinal = false;
   const pending = new Map();
   const orderReasons = new Map();
   let generation = 0;
   let timer = null;
   const invalidate = () => { generation++; state.fresh = false; };
-  const stop = () => { invalidate(); if (timer) clearInterval(timer); timer = null; render(); };
+  const stop = () => { invalidate(); if (timer) clearInterval(timer); timer = null; if (retryTimer) clearTimeout(retryTimer); retryTimer = null; dismissUndo(); render(); };
   const start = () => {
     if (!timer) {
       timer = setInterval(() => {
-        if (document.visibilityState !== 'hidden' && !state.refreshing && !editing()) refresh({quiet: true}).catch(safeNotify);
+        // While the data is unconfirmed the operator cannot act on it, so refreshing wins over keeping the focus.
+        if (document.visibilityState !== 'hidden' && !state.refreshing && (!state.fresh || !editing())) refresh({quiet: true}).catch(safeNotify);
       }, 15000);
       timer.unref?.();
     }
@@ -206,9 +279,31 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     state.refreshing = true;
     if (!quiet) { state.fresh = false; render(); }
     try {
-    const chats = await api('/chats?refresh=force');
+    // One request per distinct day among the shared filter and the chats that chose their own.
+    const wanted = new Map([[filterKey(effective(null)), effective(null)]]);
+    for (const id of state.overrides.keys()) { const own = effective(id); wanted.set(filterKey(own), own); }
+    const keys = [...wanted.keys()];
+    // A server that does not know the day window rejects it; the list still loads, only the counters are unknown.
+    let windowRejected = false;
+    const replies = await Promise.all(keys.map(async key => {
+      const wantedFilter = wanted.get(key);
+      try { return await api(chatsPath(wantedFilter)); }
+      catch (error) {
+        if (wantedFilter.mode !== 'day' || ![400, 422].includes(error?.status)) throw error;
+        windowRejected = true;
+        return null;
+      }
+    }));
+    const plain = replies.includes(null) ? await api('/chats?refresh=force') : null;
     if (read !== generation || chatId !== state.active) return;
-    state.chats = chats.items || [];
+    state.countsUnavailable = windowRejected;
+    const byKey = new Map(keys.map((key, index) => [key, replies[index] ? replies[index].items || [] : null]));
+    const list = byKey.get(keys[0]) || plain.items || [];
+    state.chats = list.map(chat => {
+      const key = filterKey(effective(chat.id));
+      const counted = (byKey.get(key) || []).find(item => item.id === chat.id);   // null: counters unavailable
+      return counted ? {...chat, unanalysed: counted.unanalysed, unseen: counted.unseen, countsKey: key} : {...chat, countsKey: null};
+    });
     if (state.active && !state.chats.some(chat => chat.id === state.active)) {
       state.active = null;
       state.messages = [];
@@ -242,9 +337,20 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       state.tasksCursor = tasks.next_cursor || null;
     }
     state.fresh = true;
+    state.lastError = '';
     state.updatedAt = now();
     } catch (error) {
-      if (read === generation) state.fresh = false;
+      if (read === generation) {
+        state.fresh = false;
+        state.lastError = error?.message || 'Не удалось прочитать ленту.';
+        // A transient failure (an archive file being written, a restart) should not wait for the next tick.
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (!state.fresh && !state.refreshing && document.visibilityState !== 'hidden') refresh({quiet: true}).catch(safeNotify);
+        }, 4000);
+        retryTimer.unref?.();
+      }
       throw error;
     } finally {
       if (read === generation) { state.refreshing = false; render(); }
@@ -277,16 +383,41 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     if (type === 'reopen') return Boolean(version.manual_mark);
     return ['processed', 'unprocessed'].includes(version.disposition) && version.work_state === 'idle';
   });
-  const mark = (type) => run(async () => {
-    const rows = selected();
-    if (!canMark(rows, type)) return notify('Проверьте состояние выбранных сообщений и обновите ленту.');
+  // Records a manual mark for the given rows. Hiding offers a ten-second undo.
+  const markRows = async (rows, type) => {
     const items = rows.map(row => ({message_id: row.id, expected_source_version_id: row.source_version_id}));
     const op = await save(`/chats/${encodeURIComponent(state.active)}/messages/disposition`,
       {action: type, messages: items, reason: null});
     op.done();
-    state.selectedMessages.clear();
+    for (const row of rows) state.selectedMessages.delete(row.source_version_id);
     await refresh();
-    notify(type === 'reopen' ? 'Ручные отметки сняты.' : 'Отметки сохранены.');
+    if (type === 'not_offer') {
+      const ids = rows.map(row => row.source_version_id);
+      showUndo(ids.length === 1 ? 'Сообщение скрыто: не относится к заявкам.' : `Скрыто сообщений: ${ids.length}. Они не относятся к заявкам.`,
+        () => restore(ids));
+    }
+  };
+  // Looks the rows up again: the objects captured at hide time are stale after the refresh.
+  const restore = ids => run(async () => {
+    dismissUndo();
+    const rows = ids.map(id => state.messages.find(message => message.source_version_id === id));
+    if (rows.some(row => !row) || !canMark(rows, 'reopen')) {
+      render();
+      return notify('Не удалось вернуть сообщение. Обновите ленту и откройте «Скрытые».');
+    }
+    await markRows(rows, 'reopen');
+    notify(rows.length === 1 ? 'Сообщение возвращено в ленту.' : 'Сообщения возвращены в ленту.');
+  });
+  const mark = (type) => run(async () => {
+    const rows = selected();
+    if (!canMark(rows, type)) return notify('Проверьте состояние выбранных сообщений и обновите ленту.');
+    await markRows(rows, type);
+    if (type !== 'not_offer') notify(type === 'reopen' ? 'Ручные отметки сняты.' : 'Отметки сохранены.');
+  });
+  const markOne = (message, type) => run(async () => {
+    if (!canMark([message], type)) return notify('Проверьте состояние сообщения и обновите ленту.');
+    await markRows([message], type);
+    if (type === 'reopen') notify('Сообщение возвращено в обработку.');
   });
 
   const makeTask = () => run(async () => {
@@ -330,31 +461,59 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     }
     state.overlap = [];
     const materials = state.messages.filter(message => versions.includes(message.source_version_id));
-    await onTask(op.result.task, materials);
+    // Saving the selection and starting the analysis are one step for the operator.
+    await onTask(op.result.task, materials, {analyze: true});
     op.done();
     await refresh();
   });
 
+  const chatOrder = {
+    recent: (a, b) => String(b.last_received_at || '').localeCompare(String(a.last_received_at || '')),
+    new: (a, b) => (b.unanalysed ?? -1) - (a.unanalysed ?? -1) || String(b.last_received_at || '').localeCompare(String(a.last_received_at || '')),
+    name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ru'),
+  };
+  // One line per chat: the name and short counters; details are in the tooltip.
   function renderChats() {
-    sidebar.replaceChildren();
-    sidebar.append(element('h2', 'section-title', 'Чаты'));
+    const query = state.chatQuery.trim().toLowerCase();
+    const shownChats = state.chats
+      .filter(chat => !query || String(chat.name || '').toLowerCase().includes(query) || String(chat.telegram_chat_id || '').includes(query))
+      .sort((a, b) => chatOrder[state.chatSort](a, b) || String(a.name || '').localeCompare(String(b.name || ''), 'ru'));
+    sidebarTitle.textContent = query ? `Чаты · ${shownChats.length} из ${state.chats.length}` : `Чаты · ${state.chats.length}`;
+    chatList.replaceChildren();
     if (!state.chats.length) {
-      sidebar.append(element('p', 'empty', 'В архиве пока нет сообщений.'));
+      chatList.append(element('p', 'empty', 'В архиве пока нет сообщений.'));
       return;
     }
-    for (const chat of state.chats) {
+    if (!shownChats.length) chatList.append(element('p', 'empty', 'Чаты не найдены.'));
+    const shared = effective(null);
+    sidebarHint.textContent = `Счётчики: ${shared.mode === 'day' ? 'за ' + formatDay(shared.day) : 'за все дни'}` +
+      (state.overrides.size ? ` · свой день у чатов: ${state.overrides.size}` : '');
+    if (state.countsUnavailable) sidebarHint.textContent = 'Счётчики за день недоступны: перезапустите сервер локального разбора.';
+    for (const chat of shownChats) {
+      const scope = effective(chat.id);
+      // Counters belong to the day they were counted for; right after a change they are unknown, not wrong.
+      const counted = state.fresh && chat.countsKey === filterKey(scope);
+      const known = value => counted ? (value ?? '?') : '?';
+      const suffix = scope.mode === 'day' ? ` за ${formatDay(scope.day)}` : ' за все дни';
       const item = action('', () => run(async () => { onNavigate(chat.id); await navigate(chat.id); }), 'chat-item');
       if (state.active === chat.id) item.classList.add('active');
-      item.append(element('strong', 'chat-name', chat.name || 'Без названия'));
-      item.append(element('span', 'chat-id', chat.telegram_chat_id ? 'ID ' + chat.telegram_chat_id : ''));
       const own = state.overrides.get(chat.id);
-      if (own) item.append(element('span', 'chat-count', 'Свой день: ' + (own.mode === 'all' ? 'все дни' : formatDay(own.day))));
-      const count = element('span', 'chat-count');
-      count.textContent = `Необработано ${state.fresh ? (chat.unanalysed ?? 'неизвестно') : 'неизвестно'} · Вопросы ${chat.questions ?? 'неизвестно'}`;
-      item.append(count);
-      item.append(element('span', 'chat-count', `Непросмотрено ${state.fresh ? (chat.unseen ?? 'неизвестно') : 'неизвестно'} · Готово ${state.fresh ? (chat.ready_positions ?? 'неизвестно') : 'неизвестно'}`));
-      if (chat.last_received_at) item.append(element('time', 'chat-time', formatTime(chat.last_received_at)));
-      sidebar.append(item);
+      item.title = [`Необработано${suffix}: ${known(chat.unanalysed)}`, `Вопросы: ${chat.questions ?? '?'}`, `Непросмотрено${suffix}: ${known(chat.unseen)}`,
+        `Готово к записи: ${known(chat.ready_positions)}`, chat.last_received_at ? `Последнее: ${formatTime(chat.last_received_at)}` : null,
+        own ? `Свой день: ${own.mode === 'all' ? 'все дни' : formatDay(own.day)}` : null].filter(Boolean).join(' · ');
+      const unseen = counted && chat.unseen > 0;
+      const name = element('span', 'chat-name', chat.name || 'Без названия');
+      if (unseen) name.dataset.unseen = 'true';
+      item.append(name);
+      const pills = element('span', 'chat-pills');
+      const pill = (kind, text, hint) => { const node = element('span', 'pill', text); node.dataset.kind = kind; node.title = hint; pills.append(node); };
+      if (!counted || chat.unanalysed === null || chat.unanalysed === undefined) pill('unknown', '?', 'Необработано: неизвестно');
+      else if (chat.unanalysed > 0) pill('new', chat.unanalysed, `Необработано${suffix}: ${chat.unanalysed}`);
+      if (chat.questions > 0) pill('questions', chat.questions, `Открытых вопросов: ${chat.questions}`);
+      if (state.fresh && chat.ready_positions > 0) pill('ready', chat.ready_positions, `Готово к записи: ${chat.ready_positions}`);
+      if (own) { const node = element('span', 'chat-own-day', '◷'); node.title = `Свой день: ${own.mode === 'all' ? 'все дни' : formatDay(own.day)}`; pills.append(node); }
+      item.append(pills);
+      chatList.append(item);
     }
   }
 
@@ -387,6 +546,17 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const own = state.overrides.size;
     dayBar.append(element('span', 'muted', 'Для всех чатов · местное время' +
       (own ? ` · свой день в чатах: ${own}` : '')));
+    // The state of the data is shown where it cannot scroll away: the operator must see why actions are blocked.
+    if (!state.fresh && state.active) {
+      const status = element('span', 'sync-status');
+      if (state.refreshing) status.textContent = 'Обновление ленты…';
+      else {
+        status.dataset.tone = 'warn';
+        status.append(element('span', '', '⚠ Лента не обновлена' + (state.lastError ? ': ' + state.lastError : '.') + ' '),
+          action('Повторить', () => run(refresh), 'button-text'));
+      }
+      dayBar.append(status);
+    }
   }
 
   function renderChatSettings(chat) {
@@ -544,9 +714,32 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     return box;
   }
 
+  // A hidden message is a thin line with one way back, so a mis-click is easy to undo.
+  function renderHiddenMessage(message) {
+    const article = element('article', 'message-card message-hidden');
+    article.dataset.sourceVersion = message.source_version_id;
+    article.dataset.category = 'hidden';
+    const head = element('div', 'message-heading');
+    head.append(element('strong', '', message.author || 'Автор неизвестен'), element('time', 'message-time', formatTime(message.sent_at)));
+    const badge = element('span', 'status', 'Не относится к заявкам');
+    badge.dataset.tone = 'muted';
+    badge.title = statusHints['Не относится к заявкам'];
+    head.append(badge);
+    article.append(head);
+    const text = message.text ? String(message.text) : 'Сообщение без текста';
+    article.append(element('p', 'message-excerpt', text.length > 160 ? text.slice(0, 160) + '…' : text));
+    const back = action('Вернуть', () => markOne(message, 'reopen'), 'button-secondary');
+    back.disabled = !canMark([message], 'reopen');
+    article.append(back);
+    return article;
+  }
+
   function renderMessage(message) {
+    if (message.isCurrentVersion && messageCategory(message) === 'hidden') return renderHiddenMessage(message);
     const article = element('article', 'message-card');
     article.dataset.sourceVersion = message.source_version_id;
+    article.dataset.category = messageCategory(message);
+    if (state.selectedMessages.has(message.source_version_id)) article.dataset.selected = 'true';
     const head = element('div', 'message-heading');
     const selection = element('label', 'checkbox-label');
     const check = element('input');
@@ -560,6 +753,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const statusText = state.fresh ? messageStatus(message) : 'Состояние не подтверждено';
     const badge = element('span', 'status', statusText);
     badge.dataset.tone = statusTones[statusText] || 'warn';
+    badge.title = statusHints[statusText] || '';
     // Status badge and small notes share one row; the dots between notes come from CSS.
     const info = element('div', 'message-info');
     info.append(badge, element('small', 'message-meta',
@@ -627,15 +821,31 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       if (uses.length) fileRow.append(element('small', '', uses.map(use => use.human_review === 'reviewed' ? 'Просмотрен' : 'Не просмотрен').join(' · ')));
       article.append(fileRow);
     }
-    const markViewed = action('Отметить просмотренным', () => run(async () => {
-      const op = await save(`/chats/${encodeURIComponent(message.chat_id)}/messages/${encodeURIComponent(message.id)}/view`,
-        {expected_source_version_id: message.source_version_id});
-      op.done();
-      await refresh();
-    }), 'button-text');
-    markViewed.disabled = !state.fresh || !message.isCurrentVersion;
-    article.append(markViewed);
-    article.append(action(state.memberships.has(message.source_version_id) ? 'Скрыть задачи' : 'Задачи сообщения', () => run(async () => {
+    const actions = element('div', 'message-actions');
+    const category = messageCategory(message);
+    if (category === 'new') {
+      // The common case for chatter such as greetings: one tap, no dialog, undo for ten seconds.
+      const hide = action('Скрыть', () => markOne(message, 'not_offer'), 'button-quiet');
+      hide.title = 'Не относится к заявкам: скрыть из ленты. Вернуть можно в «Скрытые».';
+      hide.disabled = !canMark([message], 'not_offer');
+      actions.append(hide);
+    } else if (message.version_state?.manual_mark === 'manual') {
+      const back = action('Вернуть в обработку', () => markOne(message, 'reopen'), 'button-quiet');
+      back.disabled = !canMark([message], 'reopen');
+      actions.append(back);
+    }
+    if (message.version_state?.view !== 'viewed') {
+      const markViewed = action('Отметить просмотренным', () => run(async () => {
+        const op = await save(`/chats/${encodeURIComponent(message.chat_id)}/messages/${encodeURIComponent(message.id)}/view`,
+          {expected_source_version_id: message.source_version_id});
+        op.done();
+        await refresh();
+      }), 'button-text');
+      markViewed.disabled = !state.fresh || !message.isCurrentVersion;
+      actions.append(markViewed);
+    }
+    article.append(actions);
+    actions.append(action(state.memberships.has(message.source_version_id) ? 'Скрыть задачи' : 'Задачи сообщения', () => run(async () => {
       if (state.memberships.has(message.source_version_id)) { state.memberships.delete(message.source_version_id); render(); return; }
       const path = `/chats/${encodeURIComponent(message.chat_id)}/messages/${encodeURIComponent(message.id)}/versions/${encodeURIComponent(message.source_version_id)}/tasks`;
       const response = await api(path);
@@ -679,18 +889,28 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   }
 
   function renderParameters() {
+    const nothing = !(state.selectedMessages.size || state.selectedFiles.size);
     const box = element('div', 'selection-panel');
-    const summary = element('strong', 'selection-count',
-      `Выбрано: ${state.selectedFiles.size} файлов · ${state.selectedMessages.size} сообщений`);
-    box.append(summary);
-    const buttons = element('div', 'action-row');
-    const create = action('Разобрать', makeTask, 'button-primary');
-    create.disabled = !state.fresh || state.overlap.length > 0 || !(state.selectedMessages.size || state.selectedFiles.size);
-    if (!state.fresh) box.append(element('p', 'warning', 'Актуальность ленты не подтверждена. Обновите данные.'));
-    if (state.nextCursor) box.append(element('p', 'warning', 'Загружена не вся лента; общий объём неизвестен.'));
+    box.dataset.empty = nothing ? 'true' : 'false';
     const chosen = state.messages.filter(message => state.selectedMessages.has(message.source_version_id) ||
       (message.attachments || []).some(file => state.selectedFiles.has(file.version_id)));
-    if (chosen.length) box.append(element('p', 'muted', `Границы выбранного набора: ${formatTime(chosen[0].sent_at)} — ${formatTime(chosen[chosen.length - 1].sent_at)} · исходных сообщений ${chosen.length}`));
+    const summary = element('strong', 'selection-count',
+      `Выбрано: ${state.selectedFiles.size} файлов · ${state.selectedMessages.size} сообщений`);
+    if (chosen.length) summary.title = `Границы выбранного набора: ${formatTime(chosen[0].sent_at)} — ${formatTime(chosen[chosen.length - 1].sent_at)} · исходных сообщений ${chosen.length}`;
+    box.append(summary);
+    if (nothing) box.append(element('span', 'selection-hint', 'Отметьте сообщения в ленте, затем нажмите «Разобрать».'));
+    const buttons = element('div', 'action-row');
+    const create = action('Разобрать', makeTask, 'button-primary');
+    create.disabled = !state.fresh || state.overlap.length > 0 || nothing;
+    create.title = !state.fresh ? 'Сначала обновите ленту.' : state.overlap.length ? 'Сначала разрешите пересечение задач.' : nothing ? 'Отметьте сообщения или файлы.'
+      : 'Сохранить выбор, открыть задачу справа и после вашего согласия отправить выбранное в модель.';
+    if (!state.fresh) {
+      const stale = element('p', 'warning stale-note');
+      stale.append(element('span', '', state.refreshing ? 'Лента обновляется… ' : 'Лента не обновлена. '),
+        action('Обновить', () => run(refresh), 'button-text'));
+      box.append(stale);
+    }
+    if (state.nextCursor) box.append(element('p', 'warning', 'Загружена не вся лента; общий объём неизвестен.'));
     if (state.overlap.length) {
       box.append(element('p', 'warning', 'Выбранные сообщения уже входят в другие задачи. Откройте их и разрешите пересечение перед новой попыткой.'));
       box.append(action('Проверить разрешение пересечения', () => run(async () => {
@@ -718,9 +938,12 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     for (const [label, type] of [['Обработано', 'mark_processed'], ['Не относится к заявкам', 'not_offer'], ['Снять ручную отметку', 'reopen']]) {
       const button = action(label, () => mark(type), 'button-secondary');
       button.disabled = !canMark(selected(), type);
+      // "Remove manual mark" matters only when a selected message has one.
+      if (type === 'reopen' && button.disabled) continue;
       buttons.append(button);
     }
     box.append(buttons);
+    if (!nothing) box.append(element('small', 'selection-note', '«Разобрать» откроет задачу и запросит согласие на отправку в модель. Параметры не обязательны.'));
     const params = element('div', 'parameters');
     const kindLabel = element('label', 'field');
     kindLabel.append(element('span', '', 'Тип'));
@@ -757,8 +980,24 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     instruction.input.addEventListener('input', () => { state.instruction = instruction.input.value; });
     params.append(instruction.wrap);
     updateRates();
-    box.append(params, difference);
-    return box;
+    // Optional parameters live in a closed section so the bar stays one short row.
+    const parameters = element('details', 'selection-params');
+    parameters.open = state.paramsOpen;
+    parameters.addEventListener('toggle', () => { state.paramsOpen = parameters.open; });
+    const paramsSummary = element('summary');
+    const describeParams = () => {
+      const set = [state.kind && `тип: ${({company: 'компания', invoice: 'счёт'})[state.kind]}`, state.sourceRate.trim() && `входящая ${state.sourceRate.trim()}%`,
+        state.markup.trim() && `наценка ${state.markup.trim()} п.п.`, state.finalRate.trim() && `исходящая ${state.finalRate.trim()}%`, state.instruction.trim() && 'есть уточнение'].filter(Boolean);
+      paramsSummary.textContent = 'Параметры разбора · ' + (set.length ? set.join(', ') : 'не заданы, можно не заполнять');
+    };
+    describeParams();
+    // Changes bubble up from the fields; the summary follows them without rebuilding the bar.
+    params.addEventListener('input', describeParams);
+    params.addEventListener('change', describeParams);
+    parameters.append(paramsSummary);
+    parameters.append(params, difference);
+    box.append(parameters);
+    return [box];
   }
 
   function renderPanel() {
@@ -803,26 +1042,40 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       panel.append(section);
     }
 
-    const tabs = element('div', 'filter-row');
-    for (const [value, label] of [['all', 'Все'], ['unprocessed', 'Требуют обработки'], ['in_progress', 'В работе']]) {
-      const tab = action(label, () => { state.filter = value; render(); }, 'filter-button');
-      tab.classList.toggle('active', state.filter === value);
-      tabs.append(tab);
-    }
-    panel.append(tabs);
     const dayFilter = effective();
     const list = element('div', 'messages');
-    const matchesFilter = message => {
+    const dayMatches = message => {
       const day = messageDay(message);
-      if (dayFilter.mode === 'day' && day && day !== dayFilter.day) return false;
-      if (state.filter === 'unprocessed') return message.version_state?.disposition !== 'processed';
-      if (state.filter === 'in_progress') return ['in_progress', 'needs_reconciliation'].includes(message.version_state?.work_state);
-      return true;
+      return !(dayFilter.mode === 'day' && day && day !== dayFilter.day);
     };
+    const matchesFilter = message => dayMatches(message) && inFeedFilter(state.filter, messageCategory(message));
     const groups = new Map();
     for (const message of state.messages) {
       if (!groups.has(message.id)) groups.set(message.id, []);
       groups.get(message.id).push(message);
+    }
+    // Counters cover the loaded messages of the chosen day; "+" marks a feed that is not loaded completely.
+    const counts = {all: 0, new: 0, work: 0, processed: 0, hidden: 0};
+    for (const versions of groups.values()) {
+      const current = versions.find(message => message.isCurrentVersion);
+      if (!dayMatches(current || versions[0])) continue;
+      const category = current ? messageCategory(current) : 'unknown';
+      if (category !== 'hidden') counts.all += 1;
+      if (category in counts) counts[category] += 1;
+    }
+    const tabs = element('div', 'filter-row');
+    for (const [value, label] of feedFilters) {
+      const tab = action(label, () => { state.filter = value; render(); }, 'filter-button');
+      tab.classList.toggle('active', state.filter === value);
+      tab.append(element('span', 'chip-count', counts[value] + (state.nextCursor ? '+' : '')));
+      tabs.append(tab);
+    }
+    panel.append(tabs);
+    if (state.filter === 'all' && counts.hidden) {
+      const note = element('p', 'hidden-note');
+      note.append(element('span', '', `Скрыто как не относящиеся к заявкам: ${counts.hidden}. `),
+        action('Показать', () => { state.filter = 'hidden'; render(); }, 'button-text'));
+      panel.append(note);
     }
     let shown = 0;
     for (const versions of groups.values()) {
@@ -846,11 +1099,20 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     }
     if (!shown) list.append(element('p', 'empty', dayFilter.mode === 'day' && !state.messages.length
       ? `За ${formatDay(dayFilter.day)} сообщений нет. Выберите другой день или «Все дни».`
-      : 'Нет сообщений для выбранного фильтра.'));
+      : emptyFilterText[state.filter] || 'Нет сообщений для выбранного фильтра.'));
     if (state.nextCursor) list.append(action('Показать ещё сообщения', more, 'button-secondary'));
-    panel.append(list, renderParameters());
+    panel.append(list, ...renderParameters());
   }
-  function render() { renderDayBar(); renderChats(); renderPanel(); }
+  function renderUndo() {
+    undoBar.replaceChildren();
+    undoBar.hidden = !state.undo;
+    if (!state.undo) return;
+    const {text, handler} = state.undo;
+    undoBar.append(element('span', '', text), action('Вернуть', () => { dismissUndo(); render(); handler(); }, 'button-text'));
+  }
+  function render() { renderDayBar(); renderChats(); renderPanel(); renderUndo(); }
+  chatSearch.addEventListener('input', () => { state.chatQuery = chatSearch.value; renderChats(); });
+  chatSort.addEventListener('change', () => { state.chatSort = chatSort.value; renderChats(); });
   render();
   return {element: root, stop, load: async (chatId) => {
     start();
