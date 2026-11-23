@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {TaskDetailResponse} from '../../local_analysis/static/response-validators.mjs';
+const fixtures=JSON.parse(readFileSync(new URL('../../Проект-локального-разбора/схемы/локальный-api-v3.примеры.json',import.meta.url)));
+const detail=structuredClone(fixtures.find(x=>x.schema==='TaskDetailResponse' && x.valid).data);
+const id='123e4567-e89b-42d3-a456-426614174000';
+const hint={position_id:id,source_version_id:id,attachment_version_id:null,origin:'model',reason:null};
+detail.link_candidates=Array.from({length:10000},()=>hint); detail.link_candidates_truncated=true;
+assert(TaskDetailResponse(detail));
+detail.link_candidates.push(hint); assert(!TaskDetailResponse(detail));

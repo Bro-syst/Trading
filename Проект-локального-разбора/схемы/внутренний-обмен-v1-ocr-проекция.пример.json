@@ -1,0 +1,321 @@
+{
+  "failed_partial": {
+    "extraction": {
+      "task_id": "00000001-1111-4111-8111-000000000001",
+      "run_id": "00000017-1111-4111-8111-000000000017",
+      "task_revision": "r0",
+      "file_version_id": "00000004-1111-4111-8111-000000000004",
+      "outcome": "failed",
+      "document": {
+        "kind": "ocr_document",
+        "file_version_id": "00000004-1111-4111-8111-000000000004",
+        "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+        "mime_type": "application/pdf",
+        "total_pages": 2,
+        "status": "partial",
+        "pages": [
+          {
+            "page_number": 1,
+            "text_layer_state": "present",
+            "ocr_state": "complete",
+            "coverage": "unknown",
+            "text_layer": "BIC 123456789",
+            "ocr_text": "BIC 123456789",
+            "issues": [
+              "coverage_unknown"
+            ]
+          },
+          {
+            "page_number": 2,
+            "text_layer_state": "empty",
+            "ocr_state": "failed",
+            "coverage": "partial",
+            "text_layer": "",
+            "ocr_text": null,
+            "issues": [
+              "unreadable"
+            ]
+          }
+        ],
+        "issues": []
+      },
+      "prepared_pages": [
+        {
+          "file_version_id": "00000004-1111-4111-8111-000000000004",
+          "page_number": 1,
+          "mime_type": "image/png",
+          "size_bytes": 67,
+          "sha256": "2142f54f2bd88700b1fdf7eb233fb97568eaba7a4e1d5faa03a8993eaa320b5a",
+          "content": {
+            "protected_ref": "synthetic-page-1"
+          }
+        },
+        {
+          "file_version_id": "00000004-1111-4111-8111-000000000004",
+          "page_number": 2,
+          "mime_type": "image/png",
+          "size_bytes": 67,
+          "sha256": "2142f54f2bd88700b1fdf7eb233fb97568eaba7a4e1d5faa03a8993eaa320b5a",
+          "content": {
+            "protected_ref": "synthetic-page-2"
+          }
+        }
+      ],
+      "usage": {
+        "files_used": 1,
+        "pages_used": 2,
+        "elapsed_ms": 200
+      },
+      "error": {
+        "stage": "extraction",
+        "code": "ocr_failed",
+        "message": "OCR не завершён",
+        "retryable": true
+      },
+      "ocr_required_page_numbers": [],
+      "page_ocr_evidence": []
+    },
+    "state": "partial",
+    "error_code": "ocr_engine_error"
+  },
+  "unsupported": {
+    "extraction": {
+      "task_id": "00000001-1111-4111-8111-000000000001",
+      "run_id": "00000017-1111-4111-8111-000000000017",
+      "task_revision": "r0",
+      "file_version_id": "00000004-1111-4111-8111-000000000004",
+      "outcome": "completed",
+      "document": {
+        "kind": "ocr_document",
+        "file_version_id": "00000004-1111-4111-8111-000000000004",
+        "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+        "mime_type": "application/pdf",
+        "total_pages": 2,
+        "status": "not_attempted",
+        "pages": [],
+        "issues": [
+          "unsupported"
+        ]
+      },
+      "prepared_pages": [],
+      "usage": {
+        "files_used": 1,
+        "pages_used": 2,
+        "elapsed_ms": 200
+      },
+      "error": null,
+      "ocr_required_page_numbers": [],
+      "page_ocr_evidence": []
+    },
+    "state": "not_attempted",
+    "error_code": "unsupported_format"
+  },
+  "failed_partial_multiple_causes": {
+    "extraction": {
+      "task_id": "00000001-1111-4111-8111-000000000001",
+      "run_id": "00000017-1111-4111-8111-000000000017",
+      "task_revision": "r0",
+      "file_version_id": "00000004-1111-4111-8111-000000000004",
+      "outcome": "failed",
+      "document": {
+        "kind": "ocr_document",
+        "file_version_id": "00000004-1111-4111-8111-000000000004",
+        "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+        "mime_type": "application/pdf",
+        "total_pages": 2,
+        "status": "partial",
+        "pages": [
+          {
+            "page_number": 1,
+            "text_layer_state": "present",
+            "ocr_state": "complete",
+            "coverage": "unknown",
+            "text_layer": "BIC 123456789",
+            "ocr_text": "BIC 123456789",
+            "issues": [
+              "coverage_unknown"
+            ]
+          },
+          {
+            "page_number": 2,
+            "text_layer_state": "empty",
+            "ocr_state": "failed",
+            "coverage": "partial",
+            "text_layer": "",
+            "ocr_text": null,
+            "issues": [
+              "unreadable"
+            ]
+          }
+        ],
+        "issues": [
+          "page_limit"
+        ]
+      },
+      "prepared_pages": [
+        {
+          "file_version_id": "00000004-1111-4111-8111-000000000004",
+          "page_number": 1,
+          "mime_type": "image/png",
+          "size_bytes": 67,
+          "sha256": "2142f54f2bd88700b1fdf7eb233fb97568eaba7a4e1d5faa03a8993eaa320b5a",
+          "content": {
+            "protected_ref": "synthetic-page-1"
+          }
+        },
+        {
+          "file_version_id": "00000004-1111-4111-8111-000000000004",
+          "page_number": 2,
+          "mime_type": "image/png",
+          "size_bytes": 67,
+          "sha256": "2142f54f2bd88700b1fdf7eb233fb97568eaba7a4e1d5faa03a8993eaa320b5a",
+          "content": {
+            "protected_ref": "synthetic-page-2"
+          }
+        }
+      ],
+      "usage": {
+        "files_used": 1,
+        "pages_used": 2,
+        "elapsed_ms": 200
+      },
+      "error": {
+        "stage": "extraction",
+        "code": "ocr_failed",
+        "message": "OCR не завершён",
+        "retryable": true
+      },
+      "ocr_required_page_numbers": [],
+      "page_ocr_evidence": []
+    },
+    "state": "partial",
+    "error_code": "page_limit"
+  },
+  "failed_partial_unknown_total": {
+    "extraction": {
+      "task_id": "00000001-1111-4111-8111-000000000001",
+      "run_id": "00000017-1111-4111-8111-000000000017",
+      "task_revision": "r0",
+      "file_version_id": "00000004-1111-4111-8111-000000000004",
+      "outcome": "failed",
+      "document": {
+        "kind": "ocr_document",
+        "file_version_id": "00000004-1111-4111-8111-000000000004",
+        "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+        "mime_type": "application/pdf",
+        "total_pages": null,
+        "status": "partial",
+        "pages": [
+          {
+            "page_number": 1,
+            "text_layer_state": "present",
+            "ocr_state": "complete",
+            "coverage": "unknown",
+            "text_layer": "BIC 123456789",
+            "ocr_text": "BIC 123456789",
+            "issues": [
+              "coverage_unknown"
+            ]
+          },
+          {
+            "page_number": 2,
+            "text_layer_state": "empty",
+            "ocr_state": "failed",
+            "coverage": "partial",
+            "text_layer": "",
+            "ocr_text": null,
+            "issues": [
+              "unreadable"
+            ]
+          }
+        ],
+        "issues": []
+      },
+      "prepared_pages": [
+        {
+          "file_version_id": "00000004-1111-4111-8111-000000000004",
+          "page_number": 1,
+          "mime_type": "image/png",
+          "size_bytes": 67,
+          "sha256": "2142f54f2bd88700b1fdf7eb233fb97568eaba7a4e1d5faa03a8993eaa320b5a",
+          "content": {
+            "protected_ref": "synthetic-page-1"
+          }
+        },
+        {
+          "file_version_id": "00000004-1111-4111-8111-000000000004",
+          "page_number": 2,
+          "mime_type": "image/png",
+          "size_bytes": 67,
+          "sha256": "2142f54f2bd88700b1fdf7eb233fb97568eaba7a4e1d5faa03a8993eaa320b5a",
+          "content": {
+            "protected_ref": "synthetic-page-2"
+          }
+        }
+      ],
+      "usage": {
+        "files_used": 1,
+        "pages_used": 2,
+        "elapsed_ms": 200
+      },
+      "error": {
+        "stage": "extraction",
+        "code": "ocr_failed",
+        "message": "OCR не завершён",
+        "retryable": true
+      },
+      "ocr_required_page_numbers": [],
+      "page_ocr_evidence": []
+    },
+    "state": "partial",
+    "error_code": "ocr_engine_error"
+  },
+  "successful_ocr_render_failed": {
+    "extraction": {
+      "task_id": "00000001-1111-4111-8111-000000000001",
+      "run_id": "00000017-1111-4111-8111-000000000017",
+      "task_revision": "r0",
+      "file_version_id": "00000004-1111-4111-8111-000000000004",
+      "outcome": "failed",
+      "document": {
+        "kind": "ocr_document",
+        "file_version_id": "00000004-1111-4111-8111-000000000004",
+        "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+        "mime_type": "application/pdf",
+        "total_pages": 2,
+        "status": "partial",
+        "pages": [
+          {
+            "page_number": 1,
+            "text_layer_state": "present",
+            "ocr_state": "complete",
+            "coverage": "unknown",
+            "text_layer": "BIC 123456789",
+            "ocr_text": "BIC 123456789",
+            "issues": [
+              "coverage_unknown",
+              "render_failed"
+            ]
+          }
+        ],
+        "issues": []
+      },
+      "prepared_pages": [],
+      "usage": {
+        "files_used": 1,
+        "pages_used": 2,
+        "elapsed_ms": 200
+      },
+      "error": {
+        "stage": "extraction",
+        "code": "render_failed",
+        "message": "Не удалось подготовить изображение",
+        "retryable": true
+      },
+      "ocr_required_page_numbers": [],
+      "page_ocr_evidence": []
+    },
+    "state": "partial",
+    "error_code": "render_failed"
+  }
+}

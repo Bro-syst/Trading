@@ -6,6 +6,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+practice.env
 .venv/
 local-auth.json
 *.sqlite

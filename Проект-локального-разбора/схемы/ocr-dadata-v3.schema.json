@@ -88,6 +88,243 @@
         }
       }
     },
+    "DadataDetailsRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema_version",
+        "request_id",
+        "identifiers"
+      ],
+      "properties": {
+        "kind": {
+          "const": "dadata_details_request"
+        },
+        "schema_version": {
+          "const": 3
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identifiers": {
+          "$ref": "#/$defs/DadataDetailsIdentifiers"
+        }
+      }
+    },
+    "DadataDetailsIdentifiers": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CompanyIdentifiers"
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "inn": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "properties": {
+                "ogrn": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "DadataDetailsCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "inn",
+        "kpp",
+        "ogrn",
+        "data",
+        "provider_fields"
+      ],
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 512
+        },
+        "inn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{10}|[0-9]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kpp": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{9}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ogrn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9]{13}|[0-9]{15})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_fields": {
+          "type": "object"
+        },
+        "data": {
+          "type": "object"
+        }
+      }
+    },
+    "DadataDetailsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema_version",
+        "request_id",
+        "provider",
+        "state",
+        "checked_at",
+        "candidates",
+        "error_code",
+        "possibly_truncated"
+      ],
+      "properties": {
+        "kind": {
+          "const": "dadata_details_response"
+        },
+        "schema_version": {
+          "const": 3
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "provider": {
+          "const": "dadata"
+        },
+        "state": {
+          "enum": [
+            "ok",
+            "not_found",
+            "unavailable",
+            "error"
+          ]
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "possibly_truncated": {
+          "type": "boolean"
+        },
+        "candidates": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/DadataDetailsCandidate"
+          }
+        },
+        "error_code": {
+          "enum": [
+            "authentication",
+            "forbidden",
+            "rate_limited",
+            "timeout",
+            "network",
+            "upstream",
+            "invalid_response",
+            "result_too_large",
+            null
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "candidates": {
+                "minItems": 1
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_found"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unavailable",
+                  "error"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "candidates": {
+                "maxItems": 0
+              },
+              "error_code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
     "CompanyIdentifiers": {
       "type": "object",
       "additionalProperties": false,
@@ -210,7 +447,34 @@
             ]
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ocr_state": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "ocr_state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "issues": {
+                "items": {
+                  "enum": [
+                    "coverage_unknown",
+                    "unreadable",
+                    "render_failed"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "OcrDocument": {
       "type": "object",
@@ -343,17 +607,84 @@
               "sha256": {
                 "type": "string"
               },
-              "total_pages": {
-                "type": "integer"
-              },
               "pages": {
                 "minItems": 1
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_attempted"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pages": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "issues": {
+                "items": {
+                  "const": "coverage_unknown"
+                }
+              },
+              "pages": {
+                "items": {
+                  "properties": {
+                    "issues": {
+                      "items": {
+                        "enum": [
+                          "coverage_unknown",
+                          "unreadable"
+                        ]
+                      }
+                    },
+                    "text_layer_state": {
+                      "enum": [
+                        "present",
+                        "empty",
+                        "not_applicable"
+                      ]
+                    },
+                    "ocr_state": {
+                      "enum": [
+                        "complete",
+                        "not_attempted"
+                      ]
+                    }
+                  }
+                }
+              },
+              "total_pages": {
+                "type": "integer"
+              }
+            }
+          }
         }
       ],
-      "description": "При ожидании байтов sha256 и MIME могут быть null; тогда OCR не выполнялся, страниц нет и указан file_missing. После получения байтов sha256 обязателен для complete/partial. Coverage не свидетельствует о достоверности."
+      "description": "Ожидающий файл: sha256 и total_pages null, not_attempted, список страниц пуст, причина file_missing. Для complete/partial обязательны проверенный хэш и извлечённые страницы. При partial total_pages может быть null, когда общее число неизвестно; complete требует известного числа. Coverage не свидетельствует о достоверности. Для complete ни одна страница не имеет failed или partial операции; L1 отдельно проверяет выбранный набор страниц, формат и применимость OCR, которые схема не определяет."
     },
     "DadataLookupRequest": {
       "type": "object",
@@ -654,8 +985,7 @@
             "ambiguous",
             "not_found",
             "unavailable",
-            "error",
-            "stale"
+            "error"
           ]
         },
         "candidates": {
@@ -880,29 +1210,6 @@
         {
           "if": {
             "properties": {
-              "status": {
-                "enum": [
-                  "stale"
-                ]
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "lookup_request_id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "checked_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
               "selected_candidate_index": {
                 "type": "integer"
               }
@@ -927,7 +1234,7 @@
           }
         }
       ],
-      "description": "При stale история хранится без заявления об актуальности. Проверка выбранного индекса на границы массива и сверка идентификаторов, позиции, ревизии и сервера выполняется сервисом."
+      "description": "status сохраняет исход или стадию проверки; актуальность вычисляется отдельно и не заменяет status. Проверка индекса, идентификаторов, позиции, ревизии и target выполняется сервисом."
     },
     "Provenance": {
       "type": "object",

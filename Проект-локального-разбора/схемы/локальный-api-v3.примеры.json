@@ -1,5 +1,88 @@
 [
   {
+    "name": "Сохранение проверенного значения из кандидата",
+    "schema": "DraftPatch",
+    "valid": true,
+    "data": {
+      "bank": {"bik": "123456789"},
+      "provenance": [{
+        "name": "bank.bik",
+        "value": "123456789",
+        "source_type": "file",
+        "reference_id": "123e4567-e89b-42d3-a456-426614174000",
+        "excerpt": "БИК 123456789",
+        "page": 2,
+        "uncertain": false,
+        "dialogue_ids": []
+      }]
+    }
+  },
+  {
+    "name": "Локальный выбор спорной редакции",
+    "schema": "SourceOrderRequest",
+    "valid": true,
+    "data": {
+      "expected_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+      "reason": "Условия уточнены отправителем"
+    }
+  },
+  {
+    "name": "Сохранён выбранный источник",
+    "schema": "SourceOrderResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "source_version_id": "123e4567-e89b-42d3-a456-426614174000"
+    }
+  },
+  {
+    "name": "Каталог групп для редактора",
+    "schema": "ProductGroupsResponse",
+    "valid": true,
+    "data": { "schema_version": 3, "items": ["Тестовая группа"] }
+  },
+  {
+    "name": "Открытый вопрос позиции с действующей проверкой реквизитов",
+    "schema": "Question",
+    "valid": true,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174001",
+      "position_ids": ["123e4567-e89b-42d3-a456-426614174002"],
+      "text": "Уточните БИК и расчётный счёт.",
+      "state": "open",
+      "source_refs": [],
+      "file_refs": [],
+      "blocking": true,
+      "blocking_issue": {
+        "code": "bank_unverified",
+        "description": "Банковские реквизиты требуют проверки.",
+        "blocking": true,
+        "source_refs": []
+      }
+    }
+  },
+  {
+    "name": "Отвеченный вопрос не может показывать активную связь с блокировкой",
+    "schema": "Question",
+    "valid": false,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174001",
+      "position_ids": ["123e4567-e89b-42d3-a456-426614174002"],
+      "text": "Уточните БИК и расчётный счёт.",
+      "state": "answered",
+      "source_refs": [],
+      "file_refs": [],
+      "blocking": false,
+      "blocking_issue": {
+        "code": "bank_unverified",
+        "description": "Банковские реквизиты требуют проверки.",
+        "blocking": true,
+        "source_refs": []
+      }
+    }
+  },
+  {
     "name": "Шаг записи без step_id недопустим",
     "schema": "Submission",
     "valid": false,
@@ -1273,7 +1356,8 @@
       "links_next_cursor": null,
       "positions_next_cursor": null,
       "questions_next_cursor": null,
-      "ocr_documents": []
+      "ocr_documents": [],
+      "ocr_result_revision": null
     }
   },
   {
@@ -1358,7 +1442,8 @@
         "selected_candidate_index": 0,
         "selection_reason": "Выбор оператора",
         "error_code": null
-      }
+      },
+      "assessment_freshness": "current"
     }
   },
   {
@@ -1374,7 +1459,8 @@
       "source_refs": [],
       "file_refs": [
         "11111111-1111-4111-8111-111111111111"
-      ]
+      ],
+      "blocking": true
     },
     "case": "Вопрос к конкретному файлу"
   },
@@ -1388,7 +1474,8 @@
       "reference_id": "11111111-1111-4111-8111-111111111111",
       "excerpt": "ИНН 00123?678",
       "page": 1,
-      "uncertain": true
+      "uncertain": true,
+      "dialogue_ids": []
     },
     "case": "Неуверенное и неполное значение хранится отдельно от идентичности компании"
   },
@@ -1436,7 +1523,8 @@
       "created_at": "2026-11-22T10:00:00Z",
       "updated_at": "2026-11-22T10:01:00Z",
       "files": [],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1464,7 +1552,8 @@
           }
         }
       ],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1486,7 +1575,8 @@
       "error": {
         "stage": "openrouter",
         "code": "rate_limited"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1514,7 +1604,8 @@
       "error": {
         "stage": "orchestration",
         "code": "internal_error"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1533,7 +1624,8 @@
       "created_at": "2026-11-22T10:00:00Z",
       "updated_at": "2026-11-22T10:01:00Z",
       "files": [],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1552,7 +1644,8 @@
       "created_at": "2026-11-22T10:00:00Z",
       "updated_at": "2026-11-22T10:01:00Z",
       "files": [],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1571,7 +1664,8 @@
       "created_at": "2026-11-22T10:00:00Z",
       "updated_at": "2026-11-22T10:01:00Z",
       "files": [],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1594,7 +1688,8 @@
         "stage": "openrouter",
         "code": "timeout",
         "message": "секретное содержимое"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1613,7 +1708,8 @@
       "created_at": "2026-11-22T10:00:00Z",
       "updated_at": "2026-11-22T10:01:00Z",
       "files": [],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1638,7 +1734,8 @@
           "error": null
         }
       ],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1660,7 +1757,8 @@
       "error": {
         "stage": "openrouter",
         "code": "Bearer secret"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1679,7 +1777,8 @@
       "created_at": "2026-11-22T10:00:00Z",
       "updated_at": "2026-11-22T10:01:00Z",
       "files": [],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1707,7 +1806,8 @@
           }
         }
       ],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1735,7 +1835,8 @@
           }
         }
       ],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1757,7 +1858,8 @@
       "error": {
         "stage": "openrouter",
         "code": "authentication"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1779,7 +1881,8 @@
       "error": {
         "stage": "openrouter",
         "code": "forbidden"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1801,7 +1904,8 @@
       "error": {
         "stage": "openrouter",
         "code": "auth_denied"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -1830,7 +1934,8 @@
           }
         }
       ],
-      "error": null
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -2019,7 +2124,8 @@
       "error": {
         "stage": "openrouter",
         "code": "incomplete_response"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -2041,7 +2147,8 @@
       "error": {
         "stage": "openrouter",
         "code": "invalid_references"
-      }
+      },
+      "ocr_result_revision": "ocr-r1"
     }
   },
   {
@@ -2128,7 +2235,12 @@
           "ogrn": null
         },
         "dadata_assessment": null,
-        "raw_claims": []
+        "raw_claims": [],
+        "prior_card_decision": null,
+        "prior_card_review_required": false,
+        "prior_card_scope": null,
+        "prior_card_review_reason": null,
+        "dadata_assessment_freshness": "not_applicable"
       }
     }
   },
@@ -2196,7 +2308,12 @@
           "ogrn": null
         },
         "dadata_assessment": null,
-        "raw_claims": []
+        "raw_claims": [],
+        "prior_card_decision": null,
+        "prior_card_review_required": false,
+        "prior_card_scope": null,
+        "prior_card_review_reason": null,
+        "dadata_assessment_freshness": "not_applicable"
       }
     }
   },
@@ -2368,5 +2485,3610 @@
       "attachment_update_id": null,
       "attachment_state": null
     }
+  },
+  {
+    "name": "Исторический поиск в заданных датах",
+    "schema": "PriorCardsSearchRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "p3",
+      "filter": {
+        "kind": "by_text",
+        "from": "2026-11-01",
+        "to": "2026-11-22",
+        "q": "ООО Пример",
+        "cursor": null,
+        "limit": 20
+      }
+    }
+  },
+  {
+    "name": "Пустой результат исторического поиска",
+    "schema": "PriorCardsSearchResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "position_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "result": {
+        "schema_version": 3,
+        "items": [],
+        "next_cursor": null
+      }
+    }
+  },
+  {
+    "name": "Уже учтена: явно выбранный проверяемый вариант",
+    "schema": "PriorCardDecisionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "already_accounted",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": {
+        "ref": {
+          "term_id": 15,
+          "offer_id": 11,
+          "message_id": 9
+        },
+        "revision": "legacy-1"
+      }
+    }
+  },
+  {
+    "name": "Уже учтена без карточки недопустима",
+    "schema": "PriorCardDecisionRequest",
+    "valid": false,
+    "data": {
+      "expected_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "already_accounted",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": null
+    }
+  },
+  {
+    "name": "Причина только из пробелов недопустима",
+    "schema": "PriorCardDecisionRequest",
+    "valid": false,
+    "data": {
+      "expected_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "already_accounted",
+      "reason": "  ",
+      "candidate": {
+        "ref": {
+          "term_id": 15,
+          "offer_id": 11,
+          "message_id": 9
+        },
+        "revision": "legacy-1"
+      }
+    }
+  },
+  {
+    "name": "Отдельная позиция с причиной",
+    "schema": "PriorCardDecisionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "separate",
+      "reason": "Другой предмет и условия.",
+      "candidate": null
+    }
+  },
+  {
+    "name": "Отдельная позиция не содержит ссылки на старую карточку",
+    "schema": "PriorCardDecisionRequest",
+    "valid": false,
+    "data": {
+      "expected_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "separate",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": {
+        "ref": {
+          "term_id": 15,
+          "offer_id": 11,
+          "message_id": 9
+        },
+        "revision": "legacy-1"
+      }
+    }
+  },
+  {
+    "name": "История решения содержит проверенную версию и время",
+    "schema": "PriorCardDecisionEvent",
+    "valid": true,
+    "data": {
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "already_accounted",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": {
+        "ref": {
+          "term_id": 15,
+          "offer_id": 11,
+          "message_id": 9
+        },
+        "revision": "legacy-1",
+        "checked_at": "2026-11-22T10:00:00Z"
+      },
+      "decision_id": "33333333-3333-4333-8333-333333333333",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "input_revision": "p3",
+      "result_revision": "p4",
+      "actor_ref": "local-operator",
+      "decided_at": "2026-11-22T10:00:00Z",
+      "supersedes": null
+    }
+  },
+  {
+    "name": "Возврат к разбору не стирает историю",
+    "schema": "PriorCardDecisionEvent",
+    "valid": true,
+    "data": {
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "reopen",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": null,
+      "decision_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "input_revision": "p4",
+      "result_revision": "p5",
+      "actor_ref": "local-operator",
+      "decided_at": "2026-11-22T10:00:00Z",
+      "supersedes": "33333333-3333-4333-8333-333333333333"
+    }
+  },
+  {
+    "name": "Возврат без предыдущего решения недопустим",
+    "schema": "PriorCardDecisionEvent",
+    "valid": false,
+    "data": {
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "outcome": "reopen",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": null,
+      "decision_id": "33333333-3333-4333-8333-333333333333",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "input_revision": "p3",
+      "result_revision": "p4",
+      "actor_ref": "local-operator",
+      "decided_at": "2026-11-22T10:00:00Z",
+      "supersedes": null
+    }
+  },
+  {
+    "name": "Черновик закрыт только локальным решением",
+    "schema": "PriorCardDecisionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_revision": "t4",
+      "draft": {
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "revision": "p4",
+        "card": {
+          "kind": null,
+          "company": {
+            "existing_id": null,
+            "expected_version": null,
+            "name": null,
+            "inn": null,
+            "inn_status": "missing",
+            "confirmation_kind": null,
+            "confirmation_source": null,
+            "kpp": null,
+            "ogrn": null
+          },
+          "bank": {
+            "bik": null,
+            "account": null,
+            "check": "unchecked",
+            "decision": null
+          },
+          "terms": {
+            "source_rate": null,
+            "source_rate_original": null,
+            "markup_pp": null,
+            "final_rate": null,
+            "subject": null,
+            "payment_purpose": null,
+            "delivery_original": null,
+            "delivery_days_min": null,
+            "delivery_days_max": null,
+            "delivery_day_type": null,
+            "vat_condition": null,
+            "company_vat": null,
+            "restrictions": null,
+            "amount": null,
+            "minimum": null,
+            "currency": null,
+            "color": null,
+            "conditions": null,
+            "groups": []
+          },
+          "invoice": null,
+          "provenance": [],
+          "issues": [],
+          "group_items": []
+        },
+        "client_text": null,
+        "status": "already_accounted",
+        "company_identity": {
+          "kind": "company_identity",
+          "name": null,
+          "inn": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "dadata_assessment": null,
+        "raw_claims": [],
+        "prior_card_decision": {
+          "scope": {
+            "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+            "chat_id": 7,
+            "mapping_revision": "m1"
+          },
+          "outcome": "already_accounted",
+          "reason": "Условия и предмет совпали с выбранным вариантом.",
+          "candidate": {
+            "ref": {
+              "term_id": 15,
+              "offer_id": 11,
+              "message_id": 9
+            },
+            "revision": "legacy-1",
+            "checked_at": "2026-11-22T10:00:00Z"
+          },
+          "decision_id": "33333333-3333-4333-8333-333333333333",
+          "position_id": "22222222-2222-4222-8222-222222222222",
+          "input_revision": "p3",
+          "result_revision": "p4",
+          "actor_ref": "local-operator",
+          "decided_at": "2026-11-22T10:00:00Z",
+          "supersedes": null
+        },
+        "prior_card_review_required": false,
+        "prior_card_scope": {
+          "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+          "chat_id": 7,
+          "mapping_revision": "m1"
+        },
+        "prior_card_review_reason": null,
+        "dadata_assessment_freshness": "not_applicable"
+      },
+      "decision": {
+        "scope": {
+          "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+          "chat_id": 7,
+          "mapping_revision": "m1"
+        },
+        "outcome": "already_accounted",
+        "reason": "Условия и предмет совпали с выбранным вариантом.",
+        "candidate": {
+          "ref": {
+            "term_id": 15,
+            "offer_id": 11,
+            "message_id": 9
+          },
+          "revision": "legacy-1",
+          "checked_at": "2026-11-22T10:00:00Z"
+        },
+        "decision_id": "33333333-3333-4333-8333-333333333333",
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "input_revision": "p3",
+        "result_revision": "p4",
+        "actor_ref": "local-operator",
+        "decided_at": "2026-11-22T10:00:00Z",
+        "supersedes": null
+      }
+    }
+  },
+  {
+    "name": "Закрытие без решения недопустимо",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "revision": "p4",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "already_accounted",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": false,
+      "prior_card_scope": null,
+      "prior_card_review_reason": null,
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Нерешённый риск запрещает готовый статус",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "revision": "p4",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "ready",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": true,
+      "prior_card_review_reason": "reopened",
+      "prior_card_scope": null,
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Возврат к разбору без доступа к прежней привязке",
+    "schema": "PriorCardDecisionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "p4",
+      "scope": null,
+      "outcome": "reopen",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": null
+    }
+  },
+  {
+    "name": "Отдельная позиция без актуальной привязки недопустима",
+    "schema": "PriorCardDecisionRequest",
+    "valid": false,
+    "data": {
+      "expected_revision": "p3",
+      "scope": null,
+      "outcome": "separate",
+      "reason": "Условия и предмет совпали с выбранным вариантом.",
+      "candidate": null
+    }
+  },
+  {
+    "name": "Известная утрата ID показана с причиной",
+    "schema": "Draft",
+    "valid": true,
+    "data": {
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "revision": "p4",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "needs_review",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": true,
+      "prior_card_scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "prior_card_review_reason": "lost_position_id",
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Обязательная проверка без кода причины недопустима",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "revision": "p4",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "needs_review",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": true,
+      "prior_card_scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Локальная выдача с выбранным вариантом и контекстом",
+    "schema": "PriorCardsSearchResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "position_revision": "p3",
+      "scope": {
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "chat_id": 7,
+        "mapping_revision": "m1"
+      },
+      "result": {
+        "schema_version": 3,
+        "items": [
+          {
+            "ref": {
+              "term_id": 15,
+              "offer_id": 11,
+              "message_id": 9
+            },
+            "revision": "legacy-1",
+            "chat_id": 7,
+            "date": "2026-11-21",
+            "state": "inactive",
+            "card_type": "invoice",
+            "company_name": "Вымышленная компания",
+            "inn": "ошибочный ИНН",
+            "invoice_number": "42-У",
+            "subject": "Вымышленный счёт",
+            "source_rate": "2.5",
+            "inn_status": "invalid_format",
+            "source_rate_status": "valid"
+          }
+        ],
+        "next_cursor": null
+      }
+    }
+  },
+  {
+    "name": "Draft без обязательного prior_card_decision недопустим",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "00000005-1111-4111-8111-000000000005",
+      "revision": "r2",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "draft",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_review_required": false,
+      "prior_card_scope": null,
+      "prior_card_review_reason": null
+    }
+  },
+  {
+    "name": "Draft без обязательного prior_card_review_required недопустим",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "00000005-1111-4111-8111-000000000005",
+      "revision": "r2",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "draft",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_scope": null,
+      "prior_card_review_reason": null,
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Draft без обязательного prior_card_scope недопустим",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "00000005-1111-4111-8111-000000000005",
+      "revision": "r2",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "draft",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": false,
+      "prior_card_review_reason": null,
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Draft без обязательного prior_card_review_reason недопустим",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "00000005-1111-4111-8111-000000000005",
+      "revision": "r2",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "draft",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": false,
+      "prior_card_scope": null,
+      "dadata_assessment_freshness": "not_applicable"
+    }
+  },
+  {
+    "name": "Результат сохранён, постпроверка архива ещё не подтверждена",
+    "schema": "AnalysisRunResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "run_id": "22222222-2222-4222-8222-222222222222",
+      "task_revision": "r1",
+      "state": "completed",
+      "freshness": "unknown",
+      "application": "applied",
+      "provider_state": "response_received",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:01:00Z",
+      "files": [
+        {
+          "file_version_id": "33333333-3333-4333-8333-333333333333",
+          "state": "partial",
+          "error": {
+            "stage": "ocr",
+            "code": "time_limit"
+          }
+        }
+      ],
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
+    }
+  },
+  {
+    "name": "Результат сохранён, архив изменился после применения",
+    "schema": "AnalysisRunResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "run_id": "22222222-2222-4222-8222-222222222222",
+      "task_revision": "r1",
+      "state": "completed",
+      "freshness": "stale",
+      "application": "applied",
+      "provider_state": "response_received",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:01:00Z",
+      "files": [
+        {
+          "file_version_id": "33333333-3333-4333-8333-333333333333",
+          "state": "partial",
+          "error": {
+            "stage": "ocr",
+            "code": "time_limit"
+          }
+        }
+      ],
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
+    }
+  },
+  {
+    "name": "Ошибочный статус актуальности результата отклоняется",
+    "schema": "AnalysisRunResponse",
+    "valid": false,
+    "data": {
+      "schema_version": 3,
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "run_id": "22222222-2222-4222-8222-222222222222",
+      "task_revision": "r1",
+      "state": "completed",
+      "freshness": "verified",
+      "application": "applied",
+      "provider_state": "response_received",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:01:00Z",
+      "files": [
+        {
+          "file_version_id": "33333333-3333-4333-8333-333333333333",
+          "state": "partial",
+          "error": {
+            "stage": "ocr",
+            "code": "time_limit"
+          }
+        }
+      ],
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
+    }
+  },
+  {
+    "name": "Счётчик недоступен при неопределённой актуальности",
+    "schema": "Chat",
+    "valid": true,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "telegram_chat_id": "-100123",
+      "name": "Чат А",
+      "unseen": 3,
+      "unanalysed": 2,
+      "questions": 1,
+      "ready_positions": null,
+      "last_received_at": null,
+      "mapping": null
+    }
+  },
+  {
+    "name": "Ожидавшая проверка устарела без даты завершения",
+    "schema": "CompanyCheckResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "assessment": {
+        "kind": "dadata_assessment",
+        "assessment_id": "44444444-4444-4444-8444-444444444444",
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "position_revision": "7",
+        "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+        "identity_snapshot": {
+          "kind": "company_identity",
+          "name": "ООО Пример",
+          "inn": "0012345678",
+          "kpp": "001234567",
+          "ogrn": "0012345678901"
+        },
+        "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+        "checked_at": null,
+        "status": "pending",
+        "candidates": [],
+        "selected_candidate_index": null,
+        "selection_reason": null,
+        "error_code": null
+      },
+      "assessment_freshness": "stale"
+    }
+  },
+  {
+    "name": "Свежесть без оценки должна быть not_applicable",
+    "schema": "Draft",
+    "valid": false,
+    "data": {
+      "position_id": "00000005-1111-4111-8111-000000000005",
+      "revision": "r2",
+      "card": {
+        "kind": null,
+        "company": {
+          "existing_id": null,
+          "expected_version": null,
+          "name": null,
+          "inn": null,
+          "inn_status": "missing",
+          "confirmation_kind": null,
+          "confirmation_source": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "bank": {
+          "bik": null,
+          "account": null,
+          "check": "unchecked",
+          "decision": null
+        },
+        "terms": {
+          "source_rate": null,
+          "source_rate_original": null,
+          "markup_pp": null,
+          "final_rate": null,
+          "subject": null,
+          "payment_purpose": null,
+          "delivery_original": null,
+          "delivery_days_min": null,
+          "delivery_days_max": null,
+          "delivery_day_type": null,
+          "vat_condition": null,
+          "company_vat": null,
+          "restrictions": null,
+          "amount": null,
+          "minimum": null,
+          "currency": null,
+          "color": null,
+          "conditions": null,
+          "groups": []
+        },
+        "invoice": null,
+        "provenance": [],
+        "issues": [],
+        "group_items": []
+      },
+      "client_text": null,
+      "status": "draft",
+      "company_identity": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": null,
+        "kpp": null,
+        "ogrn": null
+      },
+      "dadata_assessment": null,
+      "raw_claims": [],
+      "prior_card_decision": null,
+      "prior_card_review_required": false,
+      "prior_card_scope": null,
+      "prior_card_review_reason": null,
+      "dadata_assessment_freshness": "stale"
+    }
+  },
+  {
+    "name": "Определённый конфликт: отдельно показана существующая позиция",
+    "schema": "Submission",
+    "valid": true,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "failed",
+      "positions": [
+        {
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "state": "position_conflict",
+          "server_ids": {
+            "offer_id": 1,
+            "term_ids": [],
+            "company_id": 1,
+            "invoice_id": null
+          },
+          "steps": [
+            {
+              "step_id": "123e4567-e89b-42d3-a456-426614174001",
+              "name": "position-confirm",
+              "state": "rejected"
+            }
+          ],
+          "reconciliation": null,
+          "markdown_state": "not_updated",
+          "readback": null,
+          "position_conflict": {
+            "state": "observed",
+            "current": {
+              "summary": {
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "offer_id": 1,
+                "term_ids": [
+                  1
+                ],
+                "revision": "r1",
+                "primary_source_version_id": "00000023-1111-4111-8111-000000000023"
+              },
+              "chat_id": 1,
+              "mapping_revision": "r1",
+              "kind": "company",
+              "card": {
+                "kind": "company",
+                "company": {
+                  "existing_id": null,
+                  "expected_version": null,
+                  "name": "ООО Пример",
+                  "inn": "0012345673",
+                  "inn_status": "unverified",
+                  "confirmation_kind": null,
+                  "confirmation_source": null
+                },
+                "bank": {
+                  "bik": "123456789",
+                  "account": "40700000000000000007",
+                  "check": "valid",
+                  "decision": null
+                },
+                "terms": {
+                  "source_rate": "3.5",
+                  "source_rate_original": null,
+                  "markup_pp": "1",
+                  "final_rate": "4.5",
+                  "subject": "пример",
+                  "payment_purpose": null,
+                  "delivery_original": null,
+                  "delivery_days_min": null,
+                  "delivery_days_max": null,
+                  "delivery_day_type": null,
+                  "vat_condition": null,
+                  "company_vat": null,
+                  "restrictions": null,
+                  "amount": null,
+                  "minimum": null,
+                  "currency": null,
+                  "color": null,
+                  "conditions": null,
+                  "groups": []
+                },
+                "invoice": null,
+                "provenance": [],
+                "issues": [],
+                "group_items": []
+              },
+              "source_links": [
+                {
+                  "link_id": "00000013-1111-4111-8111-000000000013",
+                  "revision": "r1",
+                  "link": {
+                    "source_version_id": "00000023-1111-4111-8111-000000000023",
+                    "role": "primary",
+                    "basis": "telegram",
+                    "decision_id": null,
+                    "expected_revision": "r1"
+                  }
+                }
+              ],
+              "documents": [
+                {
+                  "link_id": "00000014-1111-4111-8111-000000000014",
+                  "revision": "r1",
+                  "link": {
+                    "attachment_version_id": "00000024-1111-4111-8111-000000000024",
+                    "source_version_id": "00000023-1111-4111-8111-000000000023",
+                    "attachment_revision": "r1",
+                    "blob_id": "00000012-1111-4111-8111-000000000012",
+                    "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+                    "role": "company",
+                    "basis": "user",
+                    "decision_id": "00000015-1111-4111-8111-000000000015"
+                  },
+                  "document_id": 1,
+                  "status": "unverified",
+                  "availability": "available"
+                }
+              ],
+              "client_text": null,
+              "issues": [],
+              "current_decisions": [
+                {
+                  "decision_id": "00000009-1111-4111-8111-000000000009",
+                  "position_id": "00000005-1111-4111-8111-000000000005",
+                  "draft_revision": "r1",
+                  "actor_ref": "local-operator",
+                  "decided_at": "2026-11-21T10:02:00+01:00",
+                  "supersedes": null,
+                  "reason": "Сверено",
+                  "subject": {
+                    "field": "terms.subject",
+                    "value": "пример",
+                    "type": "field",
+                    "item_id": null,
+                    "outcome": "set"
+                  }
+                },
+                {
+                  "decision_id": "00000015-1111-4111-8111-000000000015",
+                  "position_id": "00000005-1111-4111-8111-000000000005",
+                  "draft_revision": "r1",
+                  "actor_ref": "local-operator",
+                  "decided_at": "2026-11-21T10:02:00+01:00",
+                  "supersedes": null,
+                  "reason": "Сверено",
+                  "subject": {
+                    "type": "document_link",
+                    "source_version_id": "00000023-1111-4111-8111-000000000023",
+                    "attachment_version_id": "00000024-1111-4111-8111-000000000024",
+                    "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+                    "role": "company",
+                    "outcome": "confirm"
+                  }
+                }
+              ],
+              "enrichment": {
+                "schema_version": 3,
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "company": {
+                  "kind": "company_identity",
+                  "name": "ООО Пример",
+                  "inn": "0012345673",
+                  "kpp": "001234567",
+                  "ogrn": "0012345678906"
+                },
+                "provenance": [],
+                "company_resolution": {
+                  "action": "create",
+                  "existing_company_id": null,
+                  "existing_company_revision": null,
+                  "reason": null
+                },
+                "dadata_assessment": {
+                  "kind": "dadata_assessment",
+                  "assessment_id": "00000011-1111-4111-8111-000000000011",
+                  "position_id": "00000005-1111-4111-8111-000000000005",
+                  "position_revision": "r2",
+                  "target_instance_ref": "00000007-1111-4111-8111-000000000007",
+                  "identity_snapshot": {
+                    "kind": "company_identity",
+                    "name": "ООО Пример",
+                    "inn": "0012345673",
+                    "kpp": "001234567",
+                    "ogrn": "0012345678906"
+                  },
+                  "lookup_request_id": "00000010-1111-4111-8111-000000000010",
+                  "checked_at": "2026-11-22T10:00:00Z",
+                  "status": "match",
+                  "candidates": [
+                    {
+                      "name": "ООО Пример",
+                      "inn": "0012345673",
+                      "kpp": "001234567",
+                      "ogrn": "0012345678906"
+                    }
+                  ],
+                  "selected_candidate_index": 0,
+                  "selection_reason": "Выбрано оператором",
+                  "error_code": null
+                },
+                "kind": "position_enrichment_readback",
+                "server_revision": "r1",
+                "recorded_at": "2026-11-22T10:05:00Z",
+                "verification_origin": "client_reported",
+                "position_revision": "r2",
+                "assessment_freshness": "current"
+              }
+            },
+            "revision": "r1",
+            "observed_at": "2026-11-22T12:01:00Z"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "Определённый конфликт: последующее чтение недоступно",
+    "schema": "Submission",
+    "valid": true,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "failed",
+      "positions": [
+        {
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "state": "position_conflict",
+          "server_ids": {
+            "offer_id": 1,
+            "term_ids": [],
+            "company_id": 1,
+            "invoice_id": null
+          },
+          "steps": [
+            {
+              "step_id": "123e4567-e89b-42d3-a456-426614174001",
+              "name": "position-confirm",
+              "state": "rejected"
+            }
+          ],
+          "reconciliation": null,
+          "markdown_state": "not_updated",
+          "readback": null,
+          "position_conflict": {
+            "state": "unavailable",
+            "current": null,
+            "reason": "not_found"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "Снимок конфликта нельзя выдавать за readback операции",
+    "schema": "Submission",
+    "valid": false,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "failed",
+      "positions": [
+        {
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "state": "position_conflict",
+          "server_ids": {
+            "offer_id": 1,
+            "term_ids": [],
+            "company_id": 1,
+            "invoice_id": null
+          },
+          "steps": [
+            {
+              "step_id": "123e4567-e89b-42d3-a456-426614174001",
+              "name": "position-confirm",
+              "state": "rejected"
+            }
+          ],
+          "reconciliation": null,
+          "markdown_state": "not_updated",
+          "readback": {
+            "summary": {
+              "position_id": "00000005-1111-4111-8111-000000000005",
+              "offer_id": 1,
+              "term_ids": [
+                1
+              ],
+              "revision": "r1",
+              "primary_source_version_id": "00000023-1111-4111-8111-000000000023"
+            },
+            "chat_id": 1,
+            "mapping_revision": "r1",
+            "kind": "company",
+            "card": {
+              "kind": "company",
+              "company": {
+                "existing_id": null,
+                "expected_version": null,
+                "name": "ООО Пример",
+                "inn": "0012345673",
+                "inn_status": "unverified",
+                "confirmation_kind": null,
+                "confirmation_source": null
+              },
+              "bank": {
+                "bik": "123456789",
+                "account": "40700000000000000007",
+                "check": "valid",
+                "decision": null
+              },
+              "terms": {
+                "source_rate": "3.5",
+                "source_rate_original": null,
+                "markup_pp": "1",
+                "final_rate": "4.5",
+                "subject": "пример",
+                "payment_purpose": null,
+                "delivery_original": null,
+                "delivery_days_min": null,
+                "delivery_days_max": null,
+                "delivery_day_type": null,
+                "vat_condition": null,
+                "company_vat": null,
+                "restrictions": null,
+                "amount": null,
+                "minimum": null,
+                "currency": null,
+                "color": null,
+                "conditions": null,
+                "groups": []
+              },
+              "invoice": null,
+              "provenance": [],
+              "issues": [],
+              "group_items": []
+            },
+            "source_links": [
+              {
+                "link_id": "00000013-1111-4111-8111-000000000013",
+                "revision": "r1",
+                "link": {
+                  "source_version_id": "00000023-1111-4111-8111-000000000023",
+                  "role": "primary",
+                  "basis": "telegram",
+                  "decision_id": null,
+                  "expected_revision": "r1"
+                }
+              }
+            ],
+            "documents": [
+              {
+                "link_id": "00000014-1111-4111-8111-000000000014",
+                "revision": "r1",
+                "link": {
+                  "attachment_version_id": "00000024-1111-4111-8111-000000000024",
+                  "source_version_id": "00000023-1111-4111-8111-000000000023",
+                  "attachment_revision": "r1",
+                  "blob_id": "00000012-1111-4111-8111-000000000012",
+                  "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+                  "role": "company",
+                  "basis": "user",
+                  "decision_id": "00000015-1111-4111-8111-000000000015"
+                },
+                "document_id": 1,
+                "status": "unverified",
+                "availability": "available"
+              }
+            ],
+            "client_text": null,
+            "issues": [],
+            "current_decisions": [
+              {
+                "decision_id": "00000009-1111-4111-8111-000000000009",
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "draft_revision": "r1",
+                "actor_ref": "local-operator",
+                "decided_at": "2026-11-21T10:02:00+01:00",
+                "supersedes": null,
+                "reason": "Сверено",
+                "subject": {
+                  "field": "terms.subject",
+                  "value": "пример",
+                  "type": "field",
+                  "item_id": null,
+                  "outcome": "set"
+                }
+              },
+              {
+                "decision_id": "00000015-1111-4111-8111-000000000015",
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "draft_revision": "r1",
+                "actor_ref": "local-operator",
+                "decided_at": "2026-11-21T10:02:00+01:00",
+                "supersedes": null,
+                "reason": "Сверено",
+                "subject": {
+                  "type": "document_link",
+                  "source_version_id": "00000023-1111-4111-8111-000000000023",
+                  "attachment_version_id": "00000024-1111-4111-8111-000000000024",
+                  "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+                  "role": "company",
+                  "outcome": "confirm"
+                }
+              }
+            ],
+            "enrichment": {
+              "schema_version": 3,
+              "position_id": "00000005-1111-4111-8111-000000000005",
+              "company": {
+                "kind": "company_identity",
+                "name": "ООО Пример",
+                "inn": "0012345673",
+                "kpp": "001234567",
+                "ogrn": "0012345678906"
+              },
+              "provenance": [],
+              "company_resolution": {
+                "action": "create",
+                "existing_company_id": null,
+                "existing_company_revision": null,
+                "reason": null
+              },
+              "dadata_assessment": {
+                "kind": "dadata_assessment",
+                "assessment_id": "00000011-1111-4111-8111-000000000011",
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "position_revision": "r2",
+                "target_instance_ref": "00000007-1111-4111-8111-000000000007",
+                "identity_snapshot": {
+                  "kind": "company_identity",
+                  "name": "ООО Пример",
+                  "inn": "0012345673",
+                  "kpp": "001234567",
+                  "ogrn": "0012345678906"
+                },
+                "lookup_request_id": "00000010-1111-4111-8111-000000000010",
+                "checked_at": "2026-11-22T10:00:00Z",
+                "status": "match",
+                "candidates": [
+                  {
+                    "name": "ООО Пример",
+                    "inn": "0012345673",
+                    "kpp": "001234567",
+                    "ogrn": "0012345678906"
+                  }
+                ],
+                "selected_candidate_index": 0,
+                "selection_reason": "Выбрано оператором",
+                "error_code": null
+              },
+              "kind": "position_enrichment_readback",
+              "server_revision": "r1",
+              "recorded_at": "2026-11-22T10:05:00Z",
+              "verification_origin": "client_reported",
+              "position_revision": "r2",
+              "assessment_freshness": "current"
+            }
+          },
+          "position_conflict": {
+            "state": "observed",
+            "current": {
+              "summary": {
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "offer_id": 1,
+                "term_ids": [
+                  1
+                ],
+                "revision": "r1",
+                "primary_source_version_id": "00000023-1111-4111-8111-000000000023"
+              },
+              "chat_id": 1,
+              "mapping_revision": "r1",
+              "kind": "company",
+              "card": {
+                "kind": "company",
+                "company": {
+                  "existing_id": null,
+                  "expected_version": null,
+                  "name": "ООО Пример",
+                  "inn": "0012345673",
+                  "inn_status": "unverified",
+                  "confirmation_kind": null,
+                  "confirmation_source": null
+                },
+                "bank": {
+                  "bik": "123456789",
+                  "account": "40700000000000000007",
+                  "check": "valid",
+                  "decision": null
+                },
+                "terms": {
+                  "source_rate": "3.5",
+                  "source_rate_original": null,
+                  "markup_pp": "1",
+                  "final_rate": "4.5",
+                  "subject": "пример",
+                  "payment_purpose": null,
+                  "delivery_original": null,
+                  "delivery_days_min": null,
+                  "delivery_days_max": null,
+                  "delivery_day_type": null,
+                  "vat_condition": null,
+                  "company_vat": null,
+                  "restrictions": null,
+                  "amount": null,
+                  "minimum": null,
+                  "currency": null,
+                  "color": null,
+                  "conditions": null,
+                  "groups": []
+                },
+                "invoice": null,
+                "provenance": [],
+                "issues": [],
+                "group_items": []
+              },
+              "source_links": [
+                {
+                  "link_id": "00000013-1111-4111-8111-000000000013",
+                  "revision": "r1",
+                  "link": {
+                    "source_version_id": "00000023-1111-4111-8111-000000000023",
+                    "role": "primary",
+                    "basis": "telegram",
+                    "decision_id": null,
+                    "expected_revision": "r1"
+                  }
+                }
+              ],
+              "documents": [
+                {
+                  "link_id": "00000014-1111-4111-8111-000000000014",
+                  "revision": "r1",
+                  "link": {
+                    "attachment_version_id": "00000024-1111-4111-8111-000000000024",
+                    "source_version_id": "00000023-1111-4111-8111-000000000023",
+                    "attachment_revision": "r1",
+                    "blob_id": "00000012-1111-4111-8111-000000000012",
+                    "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+                    "role": "company",
+                    "basis": "user",
+                    "decision_id": "00000015-1111-4111-8111-000000000015"
+                  },
+                  "document_id": 1,
+                  "status": "unverified",
+                  "availability": "available"
+                }
+              ],
+              "client_text": null,
+              "issues": [],
+              "current_decisions": [
+                {
+                  "decision_id": "00000009-1111-4111-8111-000000000009",
+                  "position_id": "00000005-1111-4111-8111-000000000005",
+                  "draft_revision": "r1",
+                  "actor_ref": "local-operator",
+                  "decided_at": "2026-11-21T10:02:00+01:00",
+                  "supersedes": null,
+                  "reason": "Сверено",
+                  "subject": {
+                    "field": "terms.subject",
+                    "value": "пример",
+                    "type": "field",
+                    "item_id": null,
+                    "outcome": "set"
+                  }
+                },
+                {
+                  "decision_id": "00000015-1111-4111-8111-000000000015",
+                  "position_id": "00000005-1111-4111-8111-000000000005",
+                  "draft_revision": "r1",
+                  "actor_ref": "local-operator",
+                  "decided_at": "2026-11-21T10:02:00+01:00",
+                  "supersedes": null,
+                  "reason": "Сверено",
+                  "subject": {
+                    "type": "document_link",
+                    "source_version_id": "00000023-1111-4111-8111-000000000023",
+                    "attachment_version_id": "00000024-1111-4111-8111-000000000024",
+                    "sha256": "f16bd579a71dedd71437a9376b5a1492ea5037a414b2873de5c97ec71bc6404b",
+                    "role": "company",
+                    "outcome": "confirm"
+                  }
+                }
+              ],
+              "enrichment": {
+                "schema_version": 3,
+                "position_id": "00000005-1111-4111-8111-000000000005",
+                "company": {
+                  "kind": "company_identity",
+                  "name": "ООО Пример",
+                  "inn": "0012345673",
+                  "kpp": "001234567",
+                  "ogrn": "0012345678906"
+                },
+                "provenance": [],
+                "company_resolution": {
+                  "action": "create",
+                  "existing_company_id": null,
+                  "existing_company_revision": null,
+                  "reason": null
+                },
+                "dadata_assessment": {
+                  "kind": "dadata_assessment",
+                  "assessment_id": "00000011-1111-4111-8111-000000000011",
+                  "position_id": "00000005-1111-4111-8111-000000000005",
+                  "position_revision": "r2",
+                  "target_instance_ref": "00000007-1111-4111-8111-000000000007",
+                  "identity_snapshot": {
+                    "kind": "company_identity",
+                    "name": "ООО Пример",
+                    "inn": "0012345673",
+                    "kpp": "001234567",
+                    "ogrn": "0012345678906"
+                  },
+                  "lookup_request_id": "00000010-1111-4111-8111-000000000010",
+                  "checked_at": "2026-11-22T10:00:00Z",
+                  "status": "match",
+                  "candidates": [
+                    {
+                      "name": "ООО Пример",
+                      "inn": "0012345673",
+                      "kpp": "001234567",
+                      "ogrn": "0012345678906"
+                    }
+                  ],
+                  "selected_candidate_index": 0,
+                  "selection_reason": "Выбрано оператором",
+                  "error_code": null
+                },
+                "kind": "position_enrichment_readback",
+                "server_revision": "r1",
+                "recorded_at": "2026-11-22T10:05:00Z",
+                "verification_origin": "client_reported",
+                "position_revision": "r2",
+                "assessment_freshness": "current"
+              }
+            },
+            "revision": "r1",
+            "observed_at": "2026-11-22T12:01:00Z"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "Анализ завершён, выбранный файл ещё недоступен",
+    "schema": "AnalysisRunResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "run_id": "22222222-2222-4222-8222-222222222222",
+      "task_revision": "r1",
+      "state": "completed",
+      "freshness": "current",
+      "application": "applied",
+      "provider_state": "response_received",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:01:00Z",
+      "files": [
+        {
+          "file_version_id": "11111111-1111-4111-8111-111111111111",
+          "state": "not_attempted",
+          "error": {
+            "stage": "extraction",
+            "code": "file_missing"
+          }
+        }
+      ],
+      "error": null,
+      "ocr_result_revision": "ocr-r1"
+    }
+  },
+  {
+    "name": "Безопасная причина OCR: encrypted_file",
+    "schema": "AnalysisFileStatus",
+    "valid": true,
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "failed",
+      "error": {
+        "stage": "extraction",
+        "code": "encrypted_file"
+      }
+    }
+  },
+  {
+    "name": "Безопасная причина OCR: file_too_large",
+    "schema": "AnalysisFileStatus",
+    "valid": true,
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "failed",
+      "error": {
+        "stage": "extraction",
+        "code": "file_too_large"
+      }
+    }
+  },
+  {
+    "name": "Безопасная причина OCR: time_limit",
+    "schema": "AnalysisFileStatus",
+    "valid": true,
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "failed",
+      "error": {
+        "stage": "extraction",
+        "code": "time_limit"
+      }
+    }
+  },
+  {
+    "name": "Безопасная причина OCR: memory_limit",
+    "schema": "AnalysisFileStatus",
+    "valid": true,
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "failed",
+      "error": {
+        "stage": "extraction",
+        "code": "memory_limit"
+      }
+    }
+  },
+  {
+    "name": "Безопасная причина OCR: budget_exceeded",
+    "schema": "AnalysisFileStatus",
+    "valid": true,
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "failed",
+      "error": {
+        "stage": "extraction",
+        "code": "budget_exceeded"
+      }
+    }
+  },
+  {
+    "name": "Определённый конфликт без проекции отклоняется",
+    "schema": "Submission",
+    "valid": false,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "failed",
+      "positions": [
+        {
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "state": "position_conflict",
+          "server_ids": {
+            "offer_id": 1,
+            "term_ids": [],
+            "company_id": 1,
+            "invoice_id": null
+          },
+          "steps": [
+            {
+              "step_id": "123e4567-e89b-42d3-a456-426614174001",
+              "name": "position-confirm",
+              "state": "rejected"
+            }
+          ],
+          "reconciliation": null,
+          "markdown_state": "not_updated",
+          "readback": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "При конфликте точное чтение ещё выполняется",
+    "schema": "Submission",
+    "valid": true,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "failed",
+      "positions": [
+        {
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "state": "position_conflict",
+          "server_ids": {
+            "offer_id": 1,
+            "term_ids": [],
+            "company_id": 1,
+            "invoice_id": null
+          },
+          "steps": [
+            {
+              "step_id": "123e4567-e89b-42d3-a456-426614174001",
+              "name": "position-confirm",
+              "state": "rejected"
+            }
+          ],
+          "reconciliation": null,
+          "markdown_state": "not_updated",
+          "readback": null,
+          "position_conflict": {
+            "state": "pending",
+            "current": null
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "Извлечение не начато из-за неподдерживаемого типа",
+    "valid": true,
+    "schema": "AnalysisFileStatus",
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "not_attempted",
+      "error": {
+        "stage": "extraction",
+        "code": "unsupported_format"
+      }
+    }
+  },
+  {
+    "name": "Противоречивый полный OCR отображён как ошибка",
+    "valid": true,
+    "schema": "AnalysisFileStatus",
+    "data": {
+      "file_version_id": "11111111-1111-4111-8111-111111111111",
+      "state": "failed",
+      "error": {
+        "stage": "extraction",
+        "code": "render_failed"
+      }
+    }
+  },
+  {
+    "name": "Недоступен архив одного чата, вопросы остаются локальными",
+    "schema": "ChatsResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "id": "123e4567-e89b-42d3-a456-426614174000",
+          "telegram_chat_id": "-100123",
+          "name": "Чат А",
+          "unseen": null,
+          "unanalysed": null,
+          "questions": 2,
+          "ready_positions": null,
+          "last_received_at": null,
+          "mapping": null
+        },
+        {
+          "id": "123e4567-e89b-42d3-a456-426614174001",
+          "telegram_chat_id": "-100124",
+          "name": "Чат Б",
+          "unseen": 0,
+          "unanalysed": 0,
+          "questions": 0,
+          "ready_positions": 0,
+          "last_received_at": null,
+          "mapping": null
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Принудительное обновление списка",
+    "schema": "ChatsQuery",
+    "valid": true,
+    "data": {
+      "refresh": "force",
+      "limit": 50
+    }
+  },
+  {
+    "name": "Недопустимый флаг обновления",
+    "schema": "ChatsQuery",
+    "valid": false,
+    "data": {
+      "refresh": "cached"
+    }
+  },
+  {
+    "name": "Принудительное обновление запуска",
+    "schema": "FreshnessQuery",
+    "valid": true,
+    "data": {
+      "refresh": "force"
+    }
+  },
+  {
+    "name": "Лишний параметр запуска",
+    "schema": "FreshnessQuery",
+    "valid": false,
+    "data": {
+      "refresh": "force",
+      "limit": 1
+    }
+  },
+  {
+    "name": "Вопросы не nullable",
+    "schema": "Chat",
+    "valid": false,
+    "data": {
+      "id": "123e4567-e89b-42d3-a456-426614174000",
+      "telegram_chat_id": "-100123",
+      "name": "Чат А",
+      "unseen": null,
+      "unanalysed": null,
+      "questions": null,
+      "ready_positions": null,
+      "last_received_at": null,
+      "mapping": null
+    }
+  },
+  {
+    "name": "Ответ связан с одним из выбранных вопросов",
+    "valid": true,
+    "schema": "DialogRequest",
+    "data": {
+      "expected_revision": "r0",
+      "text": "БИК указан в уточнении.",
+      "position_ids": [
+        "11111111-1111-4111-8111-111111111113"
+      ],
+      "question_ids": [
+        "11111111-1111-4111-8111-111111111114"
+      ]
+    }
+  },
+  {
+    "name": "Общая реплика без вопроса",
+    "valid": true,
+    "schema": "DialogRequest",
+    "data": {
+      "expected_revision": "r0",
+      "text": "БИК указан в уточнении.",
+      "position_ids": [
+        "11111111-1111-4111-8111-111111111113"
+      ],
+      "question_ids": []
+    }
+  },
+  {
+    "name": "Повтор ID одного вопроса отклоняется",
+    "valid": false,
+    "schema": "DialogRequest",
+    "data": {
+      "expected_revision": "r0",
+      "text": "БИК указан в уточнении.",
+      "position_ids": [
+        "11111111-1111-4111-8111-111111111113"
+      ],
+      "question_ids": [
+        "11111111-1111-4111-8111-111111111114",
+        "11111111-1111-4111-8111-111111111114"
+      ]
+    }
+  },
+  {
+    "name": "Отсутствующее поле вопроса отклоняется",
+    "valid": false,
+    "schema": "DialogRequest",
+    "data": {
+      "expected_revision": "r0",
+      "text": "БИК указан в уточнении.",
+      "position_ids": [
+        "11111111-1111-4111-8111-111111111113"
+      ]
+    }
+  },
+  {
+    "name": "История сохраняет ID вопроса из реплики",
+    "valid": true,
+    "schema": "DialogResponse",
+    "data": {
+      "schema_version": 3,
+      "next_cursor": null,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-000000000116",
+          "role": "user",
+          "text": "БИК указан в уточнении.",
+          "created_at": "2026-11-22T12:00:00Z",
+          "position_ids": [
+            "11111111-1111-4111-8111-111111111113"
+          ],
+          "question_ids": [
+            "11111111-1111-4111-8111-111111111114"
+          ]
+        },
+        {
+          "id": "11111111-1111-4111-8111-000000000117",
+          "role": "agent",
+          "text": "Учтено уточнение по БИК.",
+          "created_at": "2026-11-22T12:00:00Z",
+          "position_ids": [
+            "11111111-1111-4111-8111-111111111113"
+          ],
+          "question_ids": [
+            "11111111-1111-4111-8111-111111111114"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "existing_companies_legacy_raw_values",
+    "schema": "ExistingCompaniesResponse",
+    "valid": true,
+    "value": {
+      "schema_version": 3,
+      "items": [
+        {
+          "company_id": 81,
+          "company_revision": "r1",
+          "name": "Название яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
+          "inn": "ошибочный ИНН",
+          "inn_status": "conflict",
+          "kpp": "неизвестно",
+          "ogrn": ""
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "historical_record_exceeds_transport",
+    "valid": true,
+    "schema": "Error",
+    "data": {
+      "code": "result_too_large",
+      "request_id": "11111111-1111-4111-8111-111111111111",
+      "fields": null
+    }
+  },
+  {
+    "name": "Переход вопроса",
+    "schema": "QuestionTransitionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "r1",
+      "action": "answer",
+      "reason": null,
+      "position_ids": [
+        "123e4567-e89b-42d3-a456-426614174001"
+      ]
+    }
+  },
+  {
+    "name": "Результат перехода вопроса",
+    "schema": "QuestionTransitionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_revision": "r2",
+      "question": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "position_ids": [
+          "123e4567-e89b-42d3-a456-426614174001"
+        ],
+        "text": "Уточнить срок",
+        "state": "answered",
+        "source_refs": [],
+        "file_refs": [],
+        "blocking": false
+      }
+    }
+  },
+  {
+    "name": "История перехода вопроса",
+    "schema": "QuestionTransitionEvent",
+    "valid": true,
+    "data": {
+      "question_id": "123e4567-e89b-42d3-a456-426614174000",
+      "from_state": "open",
+      "to_state": "answered",
+      "reason": null,
+      "position_ids": [
+        "123e4567-e89b-42d3-a456-426614174001"
+      ]
+    }
+  },
+  {
+    "name": "Принадлежность версии задачам",
+    "schema": "MessageMembershipResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "task_id": "123e4567-e89b-42d3-a456-426614174000",
+          "task_revision": "r1",
+          "task_state": "draft"
+        }
+      ],
+      "next_cursor": null,
+      "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+      "message_id": "123e4567-e89b-42d3-a456-426614174001",
+      "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+      "archive_state": "available"
+    }
+  },
+  {
+    "name": "История привязок",
+    "schema": "MappingHistoryResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "id": "123e4567-e89b-42d3-a456-426614174000",
+          "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+          "revision": "r2",
+          "occurred_at": "2026-11-22T12:00:00Z",
+          "action": "created",
+          "previous": null,
+          "current": {
+            "mapping": {
+              "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+              "target_chat_id": 1,
+              "target_name": "Тест",
+              "revision": "r2"
+            },
+            "target_instance_ref": "123e4567-e89b-42d3-a456-426614174000",
+            "target_platform": "telegram"
+          },
+          "reason": "Сопоставление"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Версия при недоступности архива",
+    "schema": "MessageVersionState",
+    "valid": true,
+    "data": {
+      "view": "unknown",
+      "disposition": "unknown",
+      "archive_state": "unknown",
+      "disposition_basis": null,
+      "work_state": "unknown",
+      "manual_mark": null
+    }
+  },
+  {
+    "name": "Совместимый пример LoginRequest",
+    "schema": "LoginRequest",
+    "valid": true,
+    "data": {
+      "password": "example"
+    }
+  },
+  {
+    "name": "Совместимый пример PeriodQuery",
+    "schema": "PeriodQuery",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример PreviewQuery",
+    "schema": "PreviewQuery",
+    "valid": true,
+    "data": {
+      "version_id": "123e4567-e89b-42d3-a456-426614174000"
+    }
+  },
+  {
+    "name": "Совместимый пример TargetChatsQuery",
+    "schema": "TargetChatsQuery",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример MappingRequest",
+    "schema": "MappingRequest",
+    "valid": true,
+    "data": {
+      "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+      "target_chat_id": 0,
+      "expected_revision": null,
+      "reason": "example"
+    }
+  },
+  {
+    "name": "Совместимый пример TaskDetailQuery",
+    "schema": "TaskDetailQuery",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример PatchDraftRequest",
+    "schema": "PatchDraftRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "v1",
+      "changes": {
+        "client_text": "Пример текста"
+      },
+      "reason": null
+    }
+  },
+  {
+    "name": "Совместимый пример RevisionRequest",
+    "schema": "RevisionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "example"
+    }
+  },
+  {
+    "name": "Совместимый пример PrepareRequest",
+    "schema": "PrepareRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "example",
+      "position_ids": [
+        "123e4567-e89b-42d3-a456-426614174000"
+      ]
+    }
+  },
+  {
+    "name": "Совместимый пример SubmitRequest",
+    "schema": "SubmitRequest",
+    "valid": true,
+    "data": {
+      "submission_id": "123e4567-e89b-42d3-a456-426614174000",
+      "snapshot_id": "123e4567-e89b-42d3-a456-426614174000",
+      "snapshot_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "position_ids": [
+        "123e4567-e89b-42d3-a456-426614174000"
+      ]
+    }
+  },
+  {
+    "name": "Совместимый пример DispositionRequest",
+    "schema": "DispositionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "v1",
+      "position_ids": [],
+      "action": "not_offer",
+      "reason": "Не предложение",
+      "messages": [
+        {
+          "message_id": "123e4567-e89b-42d3-a456-426614174000",
+          "expected_source_version_id": "123e4567-e89b-42d3-a456-426614174000"
+        }
+      ]
+    }
+  },
+  {
+    "name": "Совместимый пример TaskListQuery",
+    "schema": "TaskListQuery",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример CursorQuery",
+    "schema": "CursorQuery",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример SubmissionsQuery",
+    "schema": "SubmissionsQuery",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример SelectionRequest",
+    "schema": "SelectionRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "example",
+      "message_versions": [],
+      "file_versions": [],
+      "instruction": null,
+      "title": null,
+      "instruction_scope": {
+        "kind": "selected_sources",
+        "source_version_ids": [
+          "123e4567-e89b-42d3-a456-426614174000"
+        ],
+        "position_ids": []
+      },
+      "kind": "company",
+      "source_rate": null,
+      "final_rate": null,
+      "markup_pp": null
+    }
+  },
+  {
+    "name": "Совместимый пример LinksPreviewRequest",
+    "schema": "LinksPreviewRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "example",
+      "changes": [
+        {
+          "link_id": null,
+          "expected_link_revision": null,
+          "position_id": "123e4567-e89b-42d3-a456-426614174000",
+          "source_version_id": "123e4567-e89b-42d3-a456-426614174000",
+          "attachment_version_id": null,
+          "action": "confirm",
+          "basis": "telegram",
+          "reason": null,
+          "role": "supporting"
+        }
+      ]
+    }
+  },
+  {
+    "name": "Совместимый пример LinksApplyRequest",
+    "schema": "LinksApplyRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "example",
+      "preview_id": "123e4567-e89b-42d3-a456-426614174000",
+      "preview_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "Совместимый пример FileReviewRequest",
+    "schema": "FileReviewRequest",
+    "valid": true,
+    "data": {
+      "position_id": "123e4567-e89b-42d3-a456-426614174000",
+      "expected_revision": "example",
+      "action": "reviewed"
+    }
+  },
+  {
+    "name": "Совместимый пример FileAttachmentRequest",
+    "schema": "FileAttachmentRequest",
+    "valid": true,
+    "data": {
+      "position_id": "123e4567-e89b-42d3-a456-426614174000",
+      "expected_revision": "example",
+      "action": "select"
+    }
+  },
+  {
+    "name": "Совместимый пример CheckRequest",
+    "schema": "CheckRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "example",
+      "action": "check"
+    }
+  },
+  {
+    "name": "Совместимый пример ViewRequest",
+    "schema": "ViewRequest",
+    "valid": true,
+    "data": {
+      "expected_source_version_id": "123e4567-e89b-42d3-a456-426614174000"
+    }
+  },
+  {
+    "name": "Совместимый пример EmptyRequest",
+    "schema": "EmptyRequest",
+    "valid": true,
+    "data": {}
+  },
+  {
+    "name": "Совместимый пример MarkdownStatusRequest",
+    "schema": "MarkdownStatusRequest",
+    "valid": true,
+    "data": {
+      "action": "confirm_updated",
+      "source_ref": "example",
+      "reason": "example"
+    }
+  },
+  {
+    "name": "Адаптированный пример SessionResponse",
+    "schema": "SessionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "authenticated": false,
+      "csrf_token": null
+    }
+  },
+  {
+    "name": "Адаптированный пример LoginResponse",
+    "schema": "LoginResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "authenticated": true,
+      "csrf_token": "example-token"
+    }
+  },
+  {
+    "name": "Адаптированный пример LogoutResponse",
+    "schema": "LogoutResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "authenticated": false,
+      "csrf_token": null
+    }
+  },
+  {
+    "name": "Адаптированный пример StatusResponse",
+    "schema": "StatusResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "archive": {
+        "state": "ready",
+        "last_received_at": null
+      },
+      "agent": {
+        "state": "ready"
+      },
+      "target": {
+        "label": null,
+        "confirmed": false
+      },
+      "markdown": "manual"
+    }
+  },
+  {
+    "name": "Адаптированный пример MessagesResponse",
+    "schema": "MessagesResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Адаптированный пример MappingsResponse",
+    "schema": "MappingsResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": []
+    }
+  },
+  {
+    "name": "Адаптированный пример TargetChatsResponse",
+    "schema": "TargetChatsResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Адаптированный пример MappingResponse",
+    "schema": "MappingResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "mapping": {
+        "archive_chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "target_chat_id": 0,
+        "target_name": "example",
+        "revision": "example"
+      }
+    }
+  },
+  {
+    "name": "Адаптированный пример TaskResponse",
+    "schema": "TaskResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "revision": "example",
+        "title": "example",
+        "created_at": "2026-11-21T12:00:00+01:00",
+        "kind": "company",
+        "source_rate": null,
+        "final_rate": null,
+        "markup_pp": null,
+        "instruction": null,
+        "instruction_scope": {
+          "kind": "selected_sources",
+          "source_version_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "position_ids": []
+        },
+        "state": "draft",
+        "message_versions": [],
+        "file_versions": [],
+        "run_id": null
+      }
+    }
+  },
+  {
+    "name": "Адаптированный пример RunResponse",
+    "schema": "RunResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "run_id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "queued"
+    }
+  },
+  {
+    "name": "Адаптированный пример DialogMessageResponse",
+    "schema": "DialogMessageResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "message_id": "123e4567-e89b-42d3-a456-426614174000",
+      "task_revision": "example",
+      "run_id": null
+    }
+  },
+  {
+    "name": "Адаптированный пример SubmitResponse",
+    "schema": "SubmitResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "submission_id": "123e4567-e89b-42d3-a456-426614174000",
+      "state": "queued"
+    }
+  },
+  {
+    "name": "Адаптированный пример SubmissionResponse",
+    "schema": "SubmissionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "submission": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "state": "queued",
+        "positions": []
+      }
+    }
+  },
+  {
+    "name": "Адаптированный пример RevisionResponse",
+    "schema": "RevisionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_revision": "example"
+    }
+  },
+  {
+    "name": "Адаптированный пример TasksResponse",
+    "schema": "TasksResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Адаптированный пример SubmissionsResponse",
+    "schema": "SubmissionsResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Адаптированный пример SelectionResponse",
+    "schema": "SelectionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "revision": "example",
+        "title": "example",
+        "created_at": "2026-11-21T12:00:00+01:00",
+        "kind": "company",
+        "source_rate": null,
+        "final_rate": null,
+        "markup_pp": null,
+        "instruction": null,
+        "instruction_scope": {
+          "kind": "selected_sources",
+          "source_version_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "position_ids": []
+        },
+        "state": "draft",
+        "message_versions": [],
+        "file_versions": [],
+        "run_id": null
+      },
+      "overlaps": []
+    }
+  },
+  {
+    "name": "Адаптированный пример LinksPreviewResponse",
+    "schema": "LinksPreviewResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "preview_id": "123e4567-e89b-42d3-a456-426614174000",
+      "preview_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "affected_positions": [],
+      "warnings": []
+    }
+  },
+  {
+    "name": "Адаптированный пример LinksApplyResponse",
+    "schema": "LinksApplyResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task_revision": "example",
+      "decisions": []
+    }
+  },
+  {
+    "name": "Адаптированный пример ActionResponse",
+    "schema": "ActionResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3
+    }
+  },
+  {
+    "name": "Адаптированный пример TaskHistoryResponse",
+    "schema": "TaskHistoryResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "id": "123e4567-e89b-42d3-a456-426614174000",
+          "task_revision": "r1",
+          "occurred_at": "2026-11-21T12:00:00+01:00",
+          "action": "selection_changed",
+          "position_ids": [],
+          "message_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "reason": null,
+          "decisions": []
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Адаптированный пример LinkHistoryResponse",
+    "schema": "LinkHistoryResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "Чтение карточки позиции",
+    "schema": "DraftResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "draft": {
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "revision": "p4",
+        "card": {
+          "kind": null,
+          "company": {
+            "existing_id": null,
+            "expected_version": null,
+            "name": null,
+            "inn": null,
+            "inn_status": "missing",
+            "confirmation_kind": null,
+            "confirmation_source": null,
+            "kpp": null,
+            "ogrn": null
+          },
+          "bank": {
+            "bik": null,
+            "account": null,
+            "check": "unchecked",
+            "decision": null
+          },
+          "terms": {
+            "source_rate": null,
+            "source_rate_original": null,
+            "markup_pp": null,
+            "final_rate": null,
+            "subject": null,
+            "payment_purpose": null,
+            "delivery_original": null,
+            "delivery_days_min": null,
+            "delivery_days_max": null,
+            "delivery_day_type": null,
+            "vat_condition": null,
+            "company_vat": null,
+            "restrictions": null,
+            "amount": null,
+            "minimum": null,
+            "currency": null,
+            "color": null,
+            "conditions": null,
+            "groups": []
+          },
+          "invoice": null,
+          "provenance": [],
+          "issues": [],
+          "group_items": []
+        },
+        "client_text": null,
+        "status": "needs_review",
+        "company_identity": {
+          "kind": "company_identity",
+          "name": null,
+          "inn": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "dadata_assessment": null,
+        "raw_claims": [],
+        "prior_card_decision": null,
+        "prior_card_review_required": true,
+        "prior_card_scope": {
+          "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+          "chat_id": 7,
+          "mapping_revision": "m1"
+        },
+        "prior_card_review_reason": "lost_position_id",
+        "dadata_assessment_freshness": "not_applicable"
+      }
+    }
+  },
+  {
+    "name": "Результат исправления позиции",
+    "schema": "PatchDraftResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "draft": {
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "revision": "p4",
+        "card": {
+          "kind": null,
+          "company": {
+            "existing_id": null,
+            "expected_version": null,
+            "name": null,
+            "inn": null,
+            "inn_status": "missing",
+            "confirmation_kind": null,
+            "confirmation_source": null,
+            "kpp": null,
+            "ogrn": null
+          },
+          "bank": {
+            "bik": null,
+            "account": null,
+            "check": "unchecked",
+            "decision": null
+          },
+          "terms": {
+            "source_rate": null,
+            "source_rate_original": null,
+            "markup_pp": null,
+            "final_rate": null,
+            "subject": null,
+            "payment_purpose": null,
+            "delivery_original": null,
+            "delivery_days_min": null,
+            "delivery_days_max": null,
+            "delivery_day_type": null,
+            "vat_condition": null,
+            "company_vat": null,
+            "restrictions": null,
+            "amount": null,
+            "minimum": null,
+            "currency": null,
+            "color": null,
+            "conditions": null,
+            "groups": []
+          },
+          "invoice": null,
+          "provenance": [],
+          "issues": [],
+          "group_items": []
+        },
+        "client_text": null,
+        "status": "needs_review",
+        "company_identity": {
+          "kind": "company_identity",
+          "name": null,
+          "inn": null,
+          "kpp": null,
+          "ogrn": null
+        },
+        "dadata_assessment": null,
+        "raw_claims": [],
+        "prior_card_decision": null,
+        "prior_card_review_required": true,
+        "prior_card_scope": {
+          "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+          "chat_id": 7,
+          "mapping_revision": "m1"
+        },
+        "prior_card_review_reason": "lost_position_id",
+        "dadata_assessment_freshness": "not_applicable"
+      },
+      "decisions": []
+    }
+  },
+  {
+    "name": "Задача с запуском и ревизией OCR",
+    "schema": "TaskDetailResponse",
+    "valid": true,
+    "data": {
+      "schema_version": 3,
+      "task": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "revision": "example",
+        "title": "example",
+        "created_at": "2026-11-21T12:00:00+01:00",
+        "kind": "company",
+        "source_rate": null,
+        "final_rate": null,
+        "markup_pp": null,
+        "instruction": null,
+        "instruction_scope": {
+          "kind": "selected_sources",
+          "source_version_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "position_ids": []
+        },
+        "state": "draft",
+        "message_versions": [],
+        "file_versions": [],
+        "run_id": "123e4567-e89b-42d3-a456-426614174000"
+      },
+      "links": [],
+      "positions": [],
+      "questions": [],
+      "source_changed": false,
+      "links_next_cursor": null,
+      "positions_next_cursor": null,
+      "questions_next_cursor": null,
+      "ocr_documents": [],
+      "ocr_result_revision": "ocr-r1"
+    }
+  },
+  {
+    "name": "У запуска задачи должна быть ревизия OCR",
+    "schema": "TaskDetailResponse",
+    "valid": false,
+    "data": {
+      "schema_version": 3,
+      "task": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "revision": "example",
+        "title": "example",
+        "created_at": "2026-11-21T12:00:00+01:00",
+        "kind": "company",
+        "source_rate": null,
+        "final_rate": null,
+        "markup_pp": null,
+        "instruction": null,
+        "instruction_scope": {
+          "kind": "selected_sources",
+          "source_version_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "position_ids": []
+        },
+        "state": "draft",
+        "message_versions": [],
+        "file_versions": [],
+        "run_id": "123e4567-e89b-42d3-a456-426614174000"
+      },
+      "links": [],
+      "positions": [],
+      "questions": [],
+      "source_changed": false,
+      "links_next_cursor": null,
+      "positions_next_cursor": null,
+      "questions_next_cursor": null,
+      "ocr_documents": [],
+      "ocr_result_revision": null
+    }
+  },
+  {
+    "name": "Без запуска ревизия OCR равна null",
+    "schema": "TaskDetailResponse",
+    "valid": false,
+    "data": {
+      "schema_version": 3,
+      "task": {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "chat_id": "123e4567-e89b-42d3-a456-426614174000",
+        "revision": "example",
+        "title": "example",
+        "created_at": "2026-11-21T12:00:00+01:00",
+        "kind": "company",
+        "source_rate": null,
+        "final_rate": null,
+        "markup_pp": null,
+        "instruction": null,
+        "instruction_scope": {
+          "kind": "selected_sources",
+          "source_version_ids": [
+            "123e4567-e89b-42d3-a456-426614174000"
+          ],
+          "position_ids": []
+        },
+        "state": "draft",
+        "message_versions": [],
+        "file_versions": [],
+        "run_id": null
+      },
+      "links": [],
+      "positions": [],
+      "questions": [],
+      "source_changed": false,
+      "links_next_cursor": null,
+      "positions_next_cursor": null,
+      "questions_next_cursor": null,
+      "ocr_documents": [],
+      "ocr_result_revision": "ocr-r1"
+    }
+  },
+  {
+    "name": "Ревизия OCR запуска не null",
+    "schema": "AnalysisRunResponse",
+    "valid": false,
+    "data": {
+      "schema_version": 3,
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "run_id": "22222222-2222-4222-8222-222222222222",
+      "task_revision": "r1",
+      "state": "running",
+      "freshness": "current",
+      "application": "pending",
+      "provider_state": "not_sent",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:01:00Z",
+      "files": [],
+      "error": null,
+      "ocr_result_revision": null
+    }
+  },
+  {
+    "name": "Ревизия OCR запуска обязательна",
+    "schema": "AnalysisRunResponse",
+    "valid": false,
+    "data": {
+      "schema_version": 3,
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "run_id": "22222222-2222-4222-8222-222222222222",
+      "task_revision": "r1",
+      "state": "running",
+      "freshness": "current",
+      "application": "pending",
+      "provider_state": "not_sent",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:01:00Z",
+      "files": [],
+      "error": null
+    }
+  },
+  {
+    "name": "Область вопроса не содержит дубли",
+    "schema": "QuestionTransitionRequest",
+    "valid": false,
+    "data": {
+      "expected_revision": "r1",
+      "action": "answer",
+      "reason": null,
+      "position_ids": [
+        "123e4567-e89b-42d3-a456-426614174001",
+        "123e4567-e89b-42d3-a456-426614174001"
+      ]
+    }
+  },
+  {
+    "name": "Обработано вручную",
+    "schema": "MessageBatchDispositionRequest",
+    "data": {
+      "action": "mark_processed",
+      "messages": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "expected_source_version_id": "22222222-2222-4222-8222-222222222222"
+        },
+        {
+          "message_id": "33333333-3333-4333-8333-333333333333",
+          "expected_source_version_id": "44444444-4444-4444-8444-444444444444"
+        }
+      ],
+      "reason": null
+    },
+    "valid": true
+  },
+  {
+    "name": "Обработано вручную — результат двух сообщений",
+    "schema": "MessageBatchDispositionResponse",
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "source_version_id": "22222222-2222-4222-8222-222222222222",
+          "version_state": {
+            "view": "unviewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "manual",
+            "work_state": "idle",
+            "manual_mark": "manual"
+          }
+        },
+        {
+          "message_id": "33333333-3333-4333-8333-333333333333",
+          "source_version_id": "44444444-4444-4444-8444-444444444444",
+          "version_state": {
+            "view": "unviewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "manual",
+            "work_state": "idle",
+            "manual_mark": "manual"
+          }
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "Не относится к заявкам",
+    "schema": "MessageBatchDispositionRequest",
+    "data": {
+      "action": "not_offer",
+      "messages": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "expected_source_version_id": "22222222-2222-4222-8222-222222222222"
+        },
+        {
+          "message_id": "33333333-3333-4333-8333-333333333333",
+          "expected_source_version_id": "44444444-4444-4444-8444-444444444444"
+        }
+      ],
+      "reason": null
+    },
+    "valid": true
+  },
+  {
+    "name": "Не относится к заявкам — результат двух сообщений",
+    "schema": "MessageBatchDispositionResponse",
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "source_version_id": "22222222-2222-4222-8222-222222222222",
+          "version_state": {
+            "view": "unviewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "not_offer",
+            "work_state": "idle",
+            "manual_mark": "not_offer"
+          }
+        },
+        {
+          "message_id": "33333333-3333-4333-8333-333333333333",
+          "source_version_id": "44444444-4444-4444-8444-444444444444",
+          "version_state": {
+            "view": "unviewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "not_offer",
+            "work_state": "idle",
+            "manual_mark": "not_offer"
+          }
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "Вернуть в необработанные",
+    "schema": "MessageBatchDispositionRequest",
+    "data": {
+      "action": "reopen",
+      "messages": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "expected_source_version_id": "22222222-2222-4222-8222-222222222222"
+        },
+        {
+          "message_id": "33333333-3333-4333-8333-333333333333",
+          "expected_source_version_id": "44444444-4444-4444-8444-444444444444"
+        }
+      ],
+      "reason": null
+    },
+    "valid": true
+  },
+  {
+    "name": "Вернуть в необработанные — результат двух сообщений",
+    "schema": "MessageBatchDispositionResponse",
+    "data": {
+      "schema_version": 3,
+      "items": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "source_version_id": "22222222-2222-4222-8222-222222222222",
+          "version_state": {
+            "view": "unviewed",
+            "disposition": "unprocessed",
+            "archive_state": "available",
+            "disposition_basis": null,
+            "work_state": "idle",
+            "manual_mark": null
+          }
+        },
+        {
+          "message_id": "33333333-3333-4333-8333-333333333333",
+          "source_version_id": "44444444-4444-4444-8444-444444444444",
+          "version_state": {
+            "view": "unviewed",
+            "disposition": "unprocessed",
+            "archive_state": "available",
+            "disposition_basis": null,
+            "work_state": "idle",
+            "manual_mark": null
+          }
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "Пустой массовый выбор отклоняется",
+    "schema": "MessageBatchDispositionRequest",
+    "data": {
+      "action": "mark_processed",
+      "messages": [],
+      "reason": null
+    },
+    "valid": false
+  },
+  {
+    "name": "Дублированная версия отклоняется",
+    "schema": "MessageBatchDispositionRequest",
+    "data": {
+      "action": "not_offer",
+      "messages": [
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "expected_source_version_id": "22222222-2222-4222-8222-222222222222"
+        },
+        {
+          "message_id": "11111111-1111-4111-8111-111111111111",
+          "expected_source_version_id": "22222222-2222-4222-8222-222222222222"
+        }
+      ],
+      "reason": null
+    },
+    "valid": false
+  },
+  {
+    "name": "Автоматическое завершение относится к записанным позициям",
+    "schema": "MessageVersionState",
+    "data": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": null
+    },
+    "valid": true
+  },
+  {
+    "name": "Неизвестная свежесть не выдаётся за ручное завершение",
+    "schema": "MessageVersionState",
+    "data": {
+      "view": "unknown",
+      "disposition": "unknown",
+      "archive_state": "unknown",
+      "disposition_basis": "manual",
+      "work_state": "unknown",
+      "manual_mark": "manual"
+    },
+    "valid": false
+  },
+  {
+    "name": "Незавершённые позиции точной версии",
+    "schema": "MessageVersionState",
+    "valid": true,
+    "data": {
+      "view": "viewed",
+      "archive_state": "available",
+      "disposition": "unprocessed",
+      "disposition_basis": null,
+      "work_state": "in_progress",
+      "manual_mark": null
+    }
+  },
+  {
+    "name": "Неизвестный результат блокирует отметку",
+    "schema": "MessageVersionState",
+    "valid": true,
+    "data": {
+      "view": "viewed",
+      "archive_state": "available",
+      "disposition": "unprocessed",
+      "disposition_basis": null,
+      "work_state": "needs_reconciliation",
+      "manual_mark": null
+    }
+  },
+  {
+    "name": "Завершённая отметка не скрывает ожидающую сверку",
+    "schema": "MessageVersionState",
+    "valid": false,
+    "data": {
+      "view": "viewed",
+      "archive_state": "available",
+      "disposition": "processed",
+      "disposition_basis": "manual",
+      "work_state": "needs_reconciliation",
+      "manual_mark": "manual"
+    }
+  },
+  {
+    "name": "Блокирующий вопрос открыт",
+    "data": {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "position_ids": [
+        "22222222-2222-4222-8222-222222222222"
+      ],
+      "text": "В счёте не видно последние цифры ИНН",
+      "state": "open",
+      "source_refs": [],
+      "file_refs": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "blocking": true
+    },
+    "valid": true,
+    "schema": "Question"
+  },
+  {
+    "name": "Закрытый вопрос не выдаётся блокирующим",
+    "data": {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "position_ids": [
+        "22222222-2222-4222-8222-222222222222"
+      ],
+      "text": "В счёте не видно последние цифры ИНН",
+      "state": "answered",
+      "source_refs": [],
+      "file_refs": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "blocking": true
+    },
+    "valid": false,
+    "schema": "Question"
+  },
+  {
+    "name": "Две позиции требуют два вопроса",
+    "data": {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "position_ids": [
+        "22222222-2222-4222-8222-222222222222",
+        "99999999-9999-4999-8999-999999999999"
+      ],
+      "text": "В счёте не видно последние цифры ИНН",
+      "state": "open",
+      "source_refs": [],
+      "file_refs": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "blocking": true
+    },
+    "valid": false,
+    "schema": "Question"
+  },
+  {
+    "name": "Карточка сверена и ручная отметка ещё сохранена",
+    "data": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": "manual"
+    },
+    "valid": true,
+    "schema": "MessageVersionState"
+  },
+  {
+    "name": "Ручная отметка снята, запись карточки остаётся",
+    "data": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": null
+    },
+    "valid": true,
+    "schema": "MessageVersionState"
+  },
+  {
+    "name": "Поиск DaData по названию",
+    "schema": "CompanySuggestRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "r1",
+      "query": "ООО Пример"
+    }
+  },
+  {
+    "name": "Кандидат поиска DaData",
+    "schema": "CompanySuggestResponse",
+    "valid": true,
+    "data": {
+      "kind": "dadata_lookup_response",
+      "schema_version": 3,
+      "request_id": "33333333-3333-4333-8333-333333333333",
+      "provider": "dadata",
+      "state": "ok",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": null,
+          "ogrn": null
+        }
+      ],
+      "error_code": null
+    }
+  },
+  {
+    "name": "Подробности компании DaData запрос",
+    "schema": "CompanyDetailsRequest",
+    "valid": true,
+    "data": {
+      "expected_revision": "r1",
+      "identifiers": {
+        "inn": "7707083893",
+        "kpp": null,
+        "ogrn": null
+      }
+    }
+  },
+  {
+    "name": "Подробности компании DaData ответ",
+    "schema": "CompanyDetailsResponse",
+    "valid": true,
+    "data": {
+      "kind": "dadata_details_response",
+      "possibly_truncated": false,
+      "schema_version": 3,
+      "request_id": "33333333-3333-4333-8333-333333333333",
+      "provider": "dadata",
+      "state": "ok",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": null,
+          "ogrn": null,
+          "provider_fields": {"value":"ООО Пример"},
+          "data": {
+            "inn": "7707083893",
+            "state": {
+              "status": "ACTIVE"
+            }
+          }
+        }
+      ],
+      "error_code": null
+    }
+  },
+  {
+    "name": "Сохранённые сведения DaData с датой",
+    "schema": "CompanyDetailsSavedResponse",
+    "valid": true,
+    "data": {
+      "items": [{
+        "stored_at": "2026-11-23T10:00:00Z",
+        "snapshot": {
+          "kind": "dadata_details_response",
+          "schema_version": 3,
+          "request_id": "33333333-3333-4333-8333-333333333333",
+          "provider": "dadata",
+          "state": "ok",
+          "checked_at": "2026-11-23T10:00:00Z",
+          "candidates": [{
+            "name": "ООО Пример",
+            "inn": "7707083893",
+            "kpp": null,
+            "ogrn": null,
+            "provider_fields": {"value": "ООО Пример"},
+            "data": {"inn": "7707083893", "state": {"status": "ACTIVE"}}
+          }],
+          "error_code": null,
+          "possibly_truncated": false
+        }
+      }]
+    }
+  },
+  {
+    "name": "Сохранённые сведения DaData ещё отсутствуют",
+    "schema": "CompanyDetailsSavedResponse",
+    "valid": true,
+    "data": {"items": []}
+  },
+  {
+    "name": "Сохранённые сведения DaData без даты отклонены",
+    "schema": "CompanyDetailsSavedResponse",
+    "valid": false,
+    "data": {"items": [{"snapshot": null}]}
   }
 ]

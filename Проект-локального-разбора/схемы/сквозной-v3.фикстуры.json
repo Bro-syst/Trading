@@ -250,7 +250,12 @@
               "selection_reason": "Выбрано оператором",
               "error_code": null
             },
-            "raw_claims": []
+            "raw_claims": [],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "current"
           },
           {
             "position_id": "00000006-1111-4111-8111-000000000006",
@@ -310,7 +315,12 @@
               "ogrn": null
             },
             "dadata_assessment": null,
-            "raw_claims": []
+            "raw_claims": [],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "not_applicable"
           }
         ],
         "questions": [
@@ -326,7 +336,8 @@
             ],
             "file_refs": [
               "00000004-1111-4111-8111-000000000004"
-            ]
+            ],
+            "blocking": true
           }
         ],
         "source_changed": false,
@@ -367,7 +378,8 @@
             ],
             "issues": []
           }
-        ]
+        ],
+        "ocr_result_revision": null
       }
     },
     {
@@ -970,7 +982,7 @@
               "error_code": null
             },
             "kind": "position_enrichment_readback",
-          "assessment_freshness": "current",
+            "assessment_freshness": "current",
             "server_revision": "r1",
             "recorded_at": "2026-11-22T10:05:00Z",
             "verification_origin": "client_reported",
@@ -1102,7 +1114,12 @@
               "selection_reason": "Выбрано оператором",
               "error_code": null
             },
-            "raw_claims": []
+            "raw_claims": [],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "current"
           },
           {
             "position_id": "00000006-1111-4111-8111-000000000006",
@@ -1170,9 +1187,15 @@
                 "reference_id": "00000004-1111-4111-8111-000000000004",
                 "excerpt": "БИК 0445?0000",
                 "page": 1,
-                "uncertain": true
+                "uncertain": true,
+                "dialogue_ids": []
               }
-            ]
+            ],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "not_applicable"
           }
         ],
         "questions": [
@@ -1188,7 +1211,8 @@
             ],
             "file_refs": [
               "00000004-1111-4111-8111-000000000004"
-            ]
+            ],
+            "blocking": true
           }
         ],
         "source_changed": false,
@@ -1229,7 +1253,8 @@
             ],
             "issues": []
           }
-        ]
+        ],
+        "ocr_result_revision": null
       }
     },
     {
@@ -1346,7 +1371,12 @@
               "selection_reason": null,
               "error_code": "network"
             },
-            "raw_claims": []
+            "raw_claims": [],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "current"
           },
           {
             "position_id": "00000006-1111-4111-8111-000000000006",
@@ -1414,9 +1444,15 @@
                 "reference_id": "00000004-1111-4111-8111-000000000004",
                 "excerpt": "БИК 0445?0000",
                 "page": 1,
-                "uncertain": true
+                "uncertain": true,
+                "dialogue_ids": []
               }
-            ]
+            ],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "not_applicable"
           }
         ],
         "questions": [
@@ -1432,7 +1468,8 @@
             ],
             "file_refs": [
               "00000004-1111-4111-8111-000000000004"
-            ]
+            ],
+            "blocking": true
           }
         ],
         "source_changed": false,
@@ -1473,7 +1510,8 @@
             ],
             "issues": []
           }
-        ]
+        ],
+        "ocr_result_revision": null
       }
     },
     {
@@ -1597,7 +1635,12 @@
               "selection_reason": "Выбрано оператором",
               "error_code": null
             },
-            "raw_claims": []
+            "raw_claims": [],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "current"
           },
           {
             "position_id": "00000006-1111-4111-8111-000000000006",
@@ -1665,9 +1708,15 @@
                 "reference_id": "00000004-1111-4111-8111-000000000004",
                 "excerpt": "БИК 0445?0000",
                 "page": 1,
-                "uncertain": true
+                "uncertain": true,
+                "dialogue_ids": []
               }
-            ]
+            ],
+            "prior_card_decision": null,
+            "prior_card_review_required": false,
+            "prior_card_scope": null,
+            "prior_card_review_reason": null,
+            "dadata_assessment_freshness": "not_applicable"
           }
         ],
         "questions": [
@@ -1683,7 +1732,8 @@
             ],
             "file_refs": [
               "not-a-uuid"
-            ]
+            ],
+            "blocking": true
           }
         ],
         "source_changed": false,
@@ -1724,7 +1774,8 @@
             ],
             "issues": []
           }
-        ]
+        ],
+        "ocr_result_revision": null
       }
     }
   ],

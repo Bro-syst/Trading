@@ -11,7 +11,10 @@ async def price_info(session, term_id, term):
         SELECT price.id, price.markup, price.reason, event.data AS event_data, fields.data AS fields_data
         FROM (SELECT CAST(:term_id AS BIGINT) AS term_id) target
         LEFT JOIN LATERAL (
-            SELECT id, markup, reason FROM pricing WHERE term_id=target.term_id ORDER BY id DESC LIMIT 1
+            SELECT id, markup, reason FROM pricing WHERE term_id=target.term_id
+              AND NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.term_id=target.term_id
+                              AND p.snapshot::jsonb -> 'card' -> 'terms' -> 'markup_pp' = 'null'::jsonb)
+            ORDER BY id DESC LIMIT 1
         ) price ON true
         LEFT JOIN LATERAL (
             SELECT data FROM history

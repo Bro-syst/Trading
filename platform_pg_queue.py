@@ -115,7 +115,7 @@ async def _project_task(session, root, row, day, recipient, risks):
     invoice_id = invoice['id'] if invoice else None
     vat = await platform_pg_offer_fields.company_vat(session, company_id)
     price = await platform_pg_offer_fields.price_info(session, term_id, term)
-    docs = await platform_pg_documents.documents(session, root, company_id, invoice_id, False)
+    docs = await platform_pg_documents.documents(session, root, company_id, invoice_id, False, term_id=term_id)
     _, reviewed, invoice_flags = await platform_pg_card_search._invoice_flags(session, root, invoice_id, docs)
     edits = await platform_pg_card_search._revisions(session, term_id)
     fields = json.loads(edits['fields_data'])['after'] if edits['fields_data'] is not None else {}
@@ -151,7 +151,7 @@ async def _project_task(session, root, row, day, recipient, risks):
         'company_vat': vat, 'identity_confirmation': core.confirmation_metadata(identity), **price,
         'offer_type': 'invoice' if invoice else 'company', 'invoice': invoice,
         'possible_invoice_matches': await platform_pg_invoices.invoice_matches(session, invoice_id) if invoice else [],
-        'documents': docs, 'company_documents': await platform_pg_documents.documents(session, root, company_id),
+        'documents': docs, 'company_documents': await platform_pg_documents.documents(session, root, company_id, term_id=term_id),
     }, fields, (edits['classification_revision'], edits['edit_revision'])
 
 

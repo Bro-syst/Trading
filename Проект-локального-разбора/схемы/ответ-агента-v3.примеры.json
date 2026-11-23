@@ -18,7 +18,8 @@
               "reference_id": "22222222-2222-4222-8222-222222222222",
               "excerpt": "ТЕСТ Компания",
               "page": null,
-              "uncertain": false
+              "uncertain": false,
+              "dialogue_ids": []
             }
           ],
           "source_ids": [
@@ -156,7 +157,8 @@
               "reference_id": "22222222-2222-4222-8222-222222222222",
               "excerpt": "ТЕСТ Компания",
               "page": null,
-              "uncertain": false
+              "uncertain": false,
+              "dialogue_ids": []
             }
           ],
           "source_ids": [
@@ -200,7 +202,8 @@
               "reference_id": "22222222-2222-4222-8222-222222222222",
               "excerpt": "ТЕСТ Компания",
               "page": null,
-              "uncertain": false
+              "uncertain": false,
+              "dialogue_ids": []
             }
           ],
           "source_ids": [
@@ -244,7 +247,8 @@
               "reference_id": "22222222-2222-4222-8222-222222222222",
               "excerpt": "ТЕСТ Компания",
               "page": null,
-              "uncertain": false
+              "uncertain": false,
+              "dialogue_ids": []
             },
             {
               "name": "company.ogrn",
@@ -253,7 +257,8 @@
               "reference_id": "22222222-2222-4222-8222-222222222222",
               "excerpt": "ТЕСТ Компания",
               "page": null,
-              "uncertain": false
+              "uncertain": false,
+              "dialogue_ids": []
             }
           ],
           "source_ids": [

@@ -48,5 +48,7 @@
     "code": "cancelled",
     "message": "Операция отменена",
     "retryable": true
-  }
+  },
+  "ocr_required_page_numbers": [],
+  "page_ocr_evidence": []
 }

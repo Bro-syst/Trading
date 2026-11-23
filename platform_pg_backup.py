@@ -26,6 +26,7 @@ async def registered_file_rows(session):
             UNION ALL SELECT 3,id,data::jsonb->>'path',data::jsonb->>'sha256' FROM history
             WHERE entity='document_issue' AND action='open' AND data::jsonb->>'path'<>''
             UNION ALL SELECT 4,id,path,sha256 FROM deal_documents
+            UNION ALL SELECT 5,row_number() OVER (ORDER BY blob_id),path,sha256 FROM s1_source_blob
         ) records ORDER BY kind,id
     """))).all()
 

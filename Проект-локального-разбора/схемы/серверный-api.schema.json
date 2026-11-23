@@ -3851,6 +3851,14 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "update_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "raw_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
                   "current": {
                     "enum": [
                       "yes",

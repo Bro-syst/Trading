@@ -1,0 +1,433 @@
+{
+  "description": "Синтетические проектные векторы L1; результаты не подтверждают выполнение реализации. Номера условные и не предназначены для платежей.",
+  "vectors": [
+    {
+      "id": "exact",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "exact"
+      ],
+      "expected_status": "match",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "missing_kpp",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": null,
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "partial"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "missing_ogrn",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": null
+        }
+      ],
+      "candidate_classes": [
+        "partial"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "missing_inn",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": null,
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "partial"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "different_name",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Другой",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "conflict"
+      ],
+      "expected_status": "mismatch",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "different_kpp_and_missing_ogrn",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770702001",
+          "ogrn": null
+        }
+      ],
+      "candidate_classes": [
+        "conflict"
+      ],
+      "expected_status": "mismatch",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "different_ogrn",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132196"
+        }
+      ],
+      "candidate_classes": [
+        "conflict"
+      ],
+      "expected_status": "mismatch",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "different_inn",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083894",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "conflict"
+      ],
+      "expected_status": "mismatch",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "exact_and_partial",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        },
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": null,
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "exact",
+        "partial"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "exact_and_conflict",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        },
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770702001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "exact",
+        "conflict"
+      ],
+      "expected_status": "match",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "two_exact",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        },
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "exact",
+        "exact"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "partial_and_conflict",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": null
+        },
+        {
+          "name": "ООО Другой",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "partial",
+        "conflict"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "operator_only_inn",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": null,
+        "inn": "7707083893",
+        "kpp": null,
+        "ogrn": null
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": null,
+          "inn": "7707083893",
+          "kpp": null,
+          "ogrn": null
+        }
+      ],
+      "candidate_classes": [
+        "exact"
+      ],
+      "expected_status": "match",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "missing_name",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "   ",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "partial"
+      ],
+      "expected_status": "ambiguous",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "unicode_nfc",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "Й",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "Й",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "exact"
+      ],
+      "expected_status": "match",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    },
+    {
+      "id": "case_sensitive_name",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "7707083893",
+        "kpp": "770701001",
+        "ogrn": "1027700132195"
+      },
+      "transport_state": "ok",
+      "candidates": [
+        {
+          "name": "ооо пример",
+          "inn": "7707083893",
+          "kpp": "770701001",
+          "ogrn": "1027700132195"
+        }
+      ],
+      "candidate_classes": [
+        "conflict"
+      ],
+      "expected_status": "mismatch",
+      "expected_selected_candidate_index": null,
+      "expected_selection_reason": null
+    }
+  ]
+}

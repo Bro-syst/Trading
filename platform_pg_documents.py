@@ -11,7 +11,7 @@ import trading
 import web_core
 
 
-async def documents(session, root, company_id, invoice_id=None, all_company=True):
+async def documents(session, root, company_id, invoice_id=None, all_company=True, *, term_id=None):
     rows = (await session.execute(text("""
         SELECT d.id, d.name, d.path, d.sha256, d.status,
                COALESCE(dc.classification,'legacy') AS classification, dc.invoice_id,
@@ -30,8 +30,14 @@ async def documents(session, root, company_id, invoice_id=None, all_company=True
             WHERE h.entity='document' AND h.entity_id=d.id AND h.action='upload'
             ORDER BY h.id LIMIT 1
         ) upload ON true
-        WHERE d.company_id=:company_id ORDER BY d.id
-    """), {'company_id': company_id})).mappings().all()
+        WHERE d.company_id=:company_id
+          AND (CAST(:term_id AS bigint) IS NULL
+               OR NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.term_id=:term_id)
+               OR EXISTS (SELECT 1 FROM s1_position p JOIN s1_position_document pd
+                    ON pd.installation_namespace=p.installation_namespace AND pd.position_id=p.position_id
+                    WHERE p.term_id=:term_id AND pd.document_id=d.id AND pd.active))
+        ORDER BY d.id
+    """), {'company_id': company_id, 'term_id': term_id})).mappings().all()
     return await run_in_threadpool(_project, root, rows, invoice_id, all_company)
 
 

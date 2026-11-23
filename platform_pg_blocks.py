@@ -107,6 +107,7 @@ async def block(session, root, block_id):
     for item in items:
         docs = await platform_pg_documents.documents(
             session, root, item['company_id'], (item.get('invoice') or {}).get('id'), False,
+            term_id=item['term_id'],
         )
         candidates.update({doc['id']: doc for doc in docs})
     chat = await platform_pg_chats._chat(session, row['chat_id'])

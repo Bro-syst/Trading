@@ -4,6 +4,11 @@
   "description": "Проект v3; дополнения OCR/DaData и решения оператора. Не действующий API.",
   "x-prefix": "/local/v1",
   "x-routes": {
+    "GET /product-groups": {
+      "request": null,
+      "response": "#/$defs/ProductGroupsResponse",
+      "session_required": true
+    },
     "GET /session": {
       "request": null,
       "response": "#/$defs/SessionResponse",
@@ -33,7 +38,7 @@
     "GET /chats": {
       "request": null,
       "response": "#/$defs/ChatsResponse",
-      "query": "#/$defs/PeriodQuery",
+      "query": "#/$defs/ChatsQuery",
       "session_required": true
     },
     "GET /chats/{chat_id}/messages": {
@@ -47,6 +52,14 @@
       "response": null,
       "query": "#/$defs/PreviewQuery",
       "session_required": true
+    },
+    "POST /chats/{chat_id}/messages/{message_id}/source-order": {
+      "request": "#/$defs/SourceOrderRequest",
+      "response": "#/$defs/SourceOrderResponse",
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true,
+      "idempotency_key_required": true
     },
     "GET /mappings": {
       "request": null,
@@ -257,6 +270,30 @@
       "origin_required": true,
       "csrf_required": true
     },
+    "POST /tasks/{task_id}/drafts/{position_id}/company-details": {
+      "request": "#/$defs/CompanyDetailsRequest",
+      "response": "#/$defs/CompanyDetailsResponse",
+      "idempotency_key_required": false,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/drafts/{position_id}/company-details/saved": {
+      "request": "#/$defs/CompanyDetailsRequest",
+      "response": "#/$defs/CompanyDetailsSavedResponse",
+      "idempotency_key_required": false,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/drafts/{position_id}/company-suggest": {
+      "request": "#/$defs/CompanySuggestRequest",
+      "response": "#/$defs/CompanySuggestResponse",
+      "idempotency_key_required": false,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
     "POST /tasks/{task_id}/drafts/{position_id}/existing-companies": {
       "request": "#/$defs/ExistingCompaniesRequest",
       "response": "#/$defs/ExistingCompaniesResponse",
@@ -268,7 +305,8 @@
     "GET /tasks/{task_id}/analysis/{run_id}": {
       "request": null,
       "response": "#/$defs/AnalysisRunResponse",
-      "session_required": true
+      "session_required": true,
+      "query": "#/$defs/FreshnessQuery"
     },
     "POST /tasks/{task_id}/drafts": {
       "request": "#/$defs/CreateManualDraftRequest",
@@ -290,6 +328,50 @@
     "GET /diagnostics": {
       "response": "#/$defs/DiagnosticsResponse",
       "session_required": true
+    },
+    "POST /tasks/{task_id}/drafts/{position_id}/prior-cards/search": {
+      "request": "#/$defs/PriorCardsSearchRequest",
+      "response": "#/$defs/PriorCardsSearchResponse",
+      "idempotency_key_required": false,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /tasks/{task_id}/drafts/{position_id}/prior-cards/decision": {
+      "request": "#/$defs/PriorCardDecisionRequest",
+      "response": "#/$defs/PriorCardDecisionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "GET /mappings/history": {
+      "request": null,
+      "session_required": true,
+      "query": "#/$defs/CursorQuery",
+      "response": "#/$defs/MappingHistoryResponse"
+    },
+    "GET /chats/{chat_id}/messages/{message_id}/versions/{source_version_id}/tasks": {
+      "request": null,
+      "session_required": true,
+      "query": "#/$defs/CursorQuery",
+      "response": "#/$defs/MessageMembershipResponse"
+    },
+    "POST /tasks/{task_id}/questions/{question_id}/transition": {
+      "request": "#/$defs/QuestionTransitionRequest",
+      "response": "#/$defs/QuestionTransitionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
+    },
+    "POST /chats/{chat_id}/messages/disposition": {
+      "request": "#/$defs/MessageBatchDispositionRequest",
+      "response": "#/$defs/MessageBatchDispositionResponse",
+      "idempotency_key_required": true,
+      "session_required": true,
+      "origin_required": true,
+      "csrf_required": true
     }
   },
   "x-error-statuses": {
@@ -301,7 +383,8 @@
       "stale_revision",
       "overlap",
       "snapshot_changed",
-      "idempotency_conflict"
+      "idempotency_conflict",
+      "prior_card_changed"
     ],
     "413": [
       "file_too_large"
@@ -310,7 +393,9 @@
       "invalid_input",
       "missing_bank",
       "unconfirmed_link",
-      "blocked"
+      "blocked",
+      "prior_card_review_required",
+      "result_too_large"
     ],
     "423": [
       "busy"
@@ -325,6 +410,27 @@
     ]
   },
   "$defs": {
+    "ProductGroupsResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ],
+      "additionalProperties": false
+    },
     "UUID": {
       "type": "string",
       "format": "uuid",
@@ -809,21 +915,45 @@
           "type": "string"
         },
         "unseen": {
-          "type": "integer",
-          "minimum": 0
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null — актуальные версии архива чата не удалось проверить; 0 — проверенное отсутствие. Не подставлять ранее сохранённое число."
         },
         "unanalysed": {
-          "type": "integer",
-          "minimum": 0
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null — актуальные версии архива чата не удалось проверить; 0 — проверенное отсутствие. Не подставлять ранее сохранённое число."
         },
         "questions": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "Число локально сохранённых открытых вопросов, независимо от доступности архива."
         },
         "ready_positions": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Число уникальных position_id с текущим статусом Draft.status=ready, присутствующих хотя бы в одной задаче исходного чата, которая не deferred и не completed. От фильтра периода не зависит; позиция лишь в отложенных задачах не считается, после возобновления считается при ready."
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Число уникальных position_id с текущим статусом Draft.status=ready, присутствующих хотя бы в одной задаче исходного чата, которая не deferred и не completed. От фильтра периода не зависит; позиция лишь в отложенных задачах не считается, после возобновления считается при ready. null — недоступна проверка актуальности счётчика; 0 — проверенное отсутствие готовых позиций."
         },
         "last_received_at": {
           "anyOf": [
@@ -1097,6 +1227,35 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "version_state": {
+          "$ref": "#/$defs/MessageVersionState"
+        },
+        "is_edited": {
+          "type": "boolean"
+        },
+        "edited_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "is_current": {
+          "type": "boolean"
+        },
+        "order_fingerprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order_candidate": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1110,7 +1269,8 @@
         "relations",
         "problems",
         "local_relations",
-        "received_at"
+        "received_at",
+        "version_state"
       ],
       "additionalProperties": false
     },
@@ -1141,37 +1301,13 @@
           ]
         },
         "source_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
         },
         "final_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
         },
         "markup_pp": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
         },
         "instruction": {
           "anyOf": [
@@ -1414,15 +1550,7 @@
           "type": "object",
           "properties": {
             "source_rate": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
             },
             "source_rate_original": {
               "anyOf": [
@@ -1435,26 +1563,10 @@
               ]
             },
             "markup_pp": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
             },
             "final_rate": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
             },
             "subject": {
               "anyOf": [
@@ -1699,7 +1811,8 @@
             "saved",
             "partial",
             "unknown",
-            "error"
+            "error",
+            "already_accounted"
           ]
         },
         "company_identity": {
@@ -1720,6 +1833,45 @@
           "items": {
             "$ref": "#/$defs/RawClaim"
           }
+        },
+        "prior_card_decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorCardDecisionEvent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prior_card_review_required": {
+          "type": "boolean"
+        },
+        "prior_card_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorCardScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prior_card_review_reason": {
+          "enum": [
+            "lost_position_id",
+            "reopened",
+            "context_changed",
+            null
+          ]
+        },
+        "dadata_assessment_freshness": {
+          "enum": [
+            "current",
+            "stale",
+            "unknown",
+            "not_applicable"
+          ]
         }
       },
       "required": [
@@ -1730,9 +1882,139 @@
         "status",
         "company_identity",
         "dadata_assessment",
-        "raw_claims"
+        "raw_claims",
+        "prior_card_decision",
+        "prior_card_review_required",
+        "prior_card_scope",
+        "prior_card_review_reason",
+        "dadata_assessment_freshness"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "already_accounted"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "prior_card_decision"
+            ],
+            "properties": {
+              "prior_card_decision": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "already_accounted"
+                  }
+                }
+              },
+              "prior_card_review_required": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "prior_card_decision": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "const": "separate"
+                      }
+                    },
+                    "required": [
+                      "outcome"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "prior_card_review_required": {
+                "const": true
+              }
+            },
+            "required": [
+              "prior_card_review_required"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "not": {
+                  "enum": [
+                    "ready",
+                    "checked",
+                    "already_accounted"
+                  ]
+                }
+              },
+              "prior_card_decision": {
+                "type": "null"
+              },
+              "prior_card_review_reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prior_card_review_reason"
+            ]
+          },
+          "else": {
+            "properties": {
+              "prior_card_review_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dadata_assessment": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "dadata_assessment"
+            ]
+          },
+          "then": {
+            "properties": {
+              "dadata_assessment_freshness": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "dadata_assessment_freshness": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "unknown"
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "LinkRecord": {
       "type": "object",
@@ -1881,7 +2163,8 @@
           "items": {
             "$ref": "#/$defs/UUID"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "maxItems": 1
         },
         "text": {
           "type": "string"
@@ -1905,6 +2188,25 @@
             "$ref": "#/$defs/UUID"
           },
           "uniqueItems": true
+        },
+        "blocking": {
+          "type": "boolean",
+          "description": "Есть действующая блокирующая проверка L1, привязанная к этому открытому вопросу и его позиции."
+        },
+        "blocking_issue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Issue",
+              "properties": {
+                "blocking": {
+                  "const": true
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1913,10 +2215,81 @@
         "text",
         "state",
         "source_refs",
-        "file_refs"
+        "file_refs",
+        "blocking"
       ],
       "additionalProperties": false,
-      "description": "source_refs — версии сообщений, file_refs — версии файлов. draft_refs модели преобразуются в position_ids через сохранённое сопоставление; неизвестные ссылки отклоняются."
+      "description": "source_refs — версии сообщений, file_refs — версии файлов. draft_refs модели преобразуются в position_ids через сохранённое сопоставление; неизвестные ссылки отклоняются. L1 разворачивает общий вопрос модели на одну локальную запись на позицию; вопрос без позиции остаётся общим контекстом.",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "blocking_issue"
+            ]
+          },
+          "then": {
+            "if": {
+              "properties": {
+                "blocking": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "blocking_issue": {
+                  "type": "object"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "blocking_issue": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "answered"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blocking": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "position_ids": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "position_ids"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blocking": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
     },
     "ConfirmationSnapshot": {
       "type": "object",
@@ -2538,6 +2911,22 @@
                   "updated",
                   "unavailable"
                 ]
+              },
+              "position_conflict": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PositionConflictObservation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source_edits": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/SourceEdit"
+                }
               }
             },
             "required": [
@@ -2549,7 +2938,56 @@
               "reconciliation",
               "markdown_state"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "position_conflict": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "position_conflict"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "readback": {
+                      "type": "null"
+                    },
+                    "markdown_state": {
+                      "const": "not_updated"
+                    },
+                    "state": {
+                      "const": "position_conflict"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "position_conflict"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "position_conflict"
+                  ],
+                  "properties": {
+                    "position_conflict": {
+                      "$ref": "#/$defs/PositionConflictObservation"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -2834,15 +3272,7 @@
           "type": "object",
           "properties": {
             "source_rate": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
             },
             "source_rate_original": {
               "anyOf": [
@@ -2855,26 +3285,10 @@
               ]
             },
             "markup_pp": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
             },
             "final_rate": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
             },
             "subject": {
               "anyOf": [
@@ -3150,7 +3564,7 @@
         "provenance": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/LocalEvidence"
+            "$ref": "#/$defs/RawClaim"
           }
         },
         "issues": {
@@ -3685,6 +4099,13 @@
                   "$ref": "#/$defs/UUID"
                 },
                 "uniqueItems": true
+              },
+              "question_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/UUID"
+                },
+                "uniqueItems": true
               }
             },
             "required": [
@@ -3692,7 +4113,8 @@
               "role",
               "text",
               "created_at",
-              "position_ids"
+              "position_ids",
+              "question_ids"
             ],
             "additionalProperties": false
           },
@@ -3847,37 +4269,13 @@
           ]
         },
         "source_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
         },
         "final_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
         },
         "markup_pp": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
         },
         "instruction": {
           "anyOf": [
@@ -3977,6 +4375,70 @@
             "$ref": "urn:trading:telegram-enrichment:v3#/$defs/OcrDocument"
           },
           "maxItems": 20
+        },
+        "ocr_result_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Revision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceEdit"
+          }
+        },
+        "link_candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "source_version_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "attachment_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/UUID"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "origin": {
+                "enum": [
+                  "model",
+                  "unknown"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "position_id",
+              "source_version_id",
+              "attachment_version_id",
+              "origin",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 10000
+        },
+        "link_candidates_truncated": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3989,9 +4451,45 @@
         "links_next_cursor",
         "positions_next_cursor",
         "questions_next_cursor",
-        "ocr_documents"
+        "ocr_documents",
+        "ocr_result_revision"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "task": {
+                "properties": {
+                  "run_id": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "run_id"
+                ]
+              }
+            },
+            "required": [
+              "task"
+            ]
+          },
+          "then": {
+            "properties": {
+              "ocr_result_revision": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "ocr_result_revision": {
+                "$ref": "#/$defs/Revision"
+              }
+            }
+          }
+        }
+      ]
     },
     "PatchDraftRequest": {
       "type": "object",
@@ -4083,12 +4581,20 @@
             "$ref": "#/$defs/UUID"
           },
           "uniqueItems": true
+        },
+        "question_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
         }
       },
       "required": [
         "expected_revision",
         "text",
-        "position_ids"
+        "position_ids",
+        "question_ids"
       ],
       "additionalProperties": false
     },
@@ -4414,37 +4920,13 @@
           ]
         },
         "source_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
         },
         "final_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
         },
         "markup_pp": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
         }
       },
       "required": [
@@ -4904,6 +5386,31 @@
           "items": {
             "$ref": "#/$defs/LocalDecision"
           }
+        },
+        "prior_card_decision": {
+          "$ref": "#/$defs/PriorCardDecisionEvent"
+        },
+        "question_transition": {
+          "$ref": "#/$defs/QuestionTransitionEvent"
+        },
+        "accepted_claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "decision_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "claim": {
+                "$ref": "#/$defs/RawClaim"
+              }
+            },
+            "required": [
+              "decision_id",
+              "claim"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -5065,37 +5572,13 @@
           ]
         },
         "source_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
         },
         "final_rate": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
         },
         "markup_pp": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
         },
         "chat_id": {
           "$ref": "#/$defs/UUID"
@@ -5614,15 +6097,7 @@
           "type": "object",
           "properties": {
             "source_rate": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3SourceRate"
             },
             "source_rate_original": {
               "anyOf": [
@@ -5635,26 +6110,10 @@
               ]
             },
             "markup_pp": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3MarkupPp"
             },
             "final_rate": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "urn:trading:server-api:v3#/$defs/V3FinalRate"
             },
             "subject": {
               "anyOf": [
@@ -6211,6 +6670,66 @@
       ],
       "additionalProperties": false
     },
+    "CompanyDetailsRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expected_revision",
+        "identifiers"
+      ],
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "identifiers": {
+          "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataDetailsIdentifiers"
+        }
+      }
+    },
+    "CompanyDetailsResponse": {
+      "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataDetailsResponse"
+    },
+    "CompanyDetailsSavedResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "snapshot": {"$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataDetailsResponse"},
+              "stored_at": {"type": "string", "format": "date-time"}
+            },
+            "required": ["snapshot", "stored_at"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["items"],
+      "additionalProperties": false
+    },
+    "CompanySuggestRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "CompanySuggestResponse": {
+      "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataLookupResponse"
+    },
     "CompanyCheckRequest": {
       "type": "object",
       "properties": {
@@ -6231,11 +6750,19 @@
         },
         "assessment": {
           "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataAssessment"
+        },
+        "assessment_freshness": {
+          "enum": [
+            "current",
+            "stale",
+            "unknown"
+          ]
         }
       },
       "required": [
         "schema_version",
-        "assessment"
+        "assessment",
+        "assessment_freshness"
       ],
       "additionalProperties": false
     },
@@ -6249,7 +6776,8 @@
         "reference_id",
         "excerpt",
         "page",
-        "uncertain"
+        "uncertain",
+        "dialogue_ids"
       ],
       "properties": {
         "name": {
@@ -6328,9 +6856,16 @@
         },
         "uncertain": {
           "type": "boolean"
+        },
+        "dialogue_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true
         }
       },
-      "description": "Необработанное утверждение модели, включая неполное значение OCR; само по себе не является валидированным реквизитом или доказательством."
+      "description": "Необработанное утверждение модели, включая неполное значение OCR; само по себе не является валидированным реквизитом или доказательством. dialogue_ids сохраняет непроверенные ссылки ответа модели на реплики для проверки L1; сам по себе не является Evidence."
     },
     "ExistingCompaniesRequest": {
       "type": "object",
@@ -6401,19 +6936,15 @@
                 "maxLength": 128
               },
               "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "inn": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^([0-9]{10}|[0-9]{12})$"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "inn_status": {
@@ -6425,25 +6956,15 @@
                 ]
               },
               "kpp": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^[0-9]{9}$"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "ogrn": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^([0-9]{13}|[0-9]{15})$"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "string",
+                  "null"
                 ]
               }
             }
@@ -6653,8 +7174,10 @@
         "freshness": {
           "enum": [
             "current",
-            "stale"
-          ]
+            "stale",
+            "unknown"
+          ],
+          "description": "Актуальность зафиксированного входа: current после проверки, stale при известном изменении, unknown при незавершённой или недоступной проверке."
         },
         "application": {
           "enum": [
@@ -6695,6 +7218,9 @@
               "type": "null"
             }
           ]
+        },
+        "ocr_result_revision": {
+          "$ref": "#/$defs/Revision"
         }
       },
       "required": [
@@ -6709,7 +7235,8 @@
         "created_at",
         "updated_at",
         "files",
-        "error"
+        "error",
+        "ocr_result_revision"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -6778,12 +7305,6 @@
             "properties": {
               "state": {
                 "const": "completed"
-              },
-              "freshness": {
-                "enum": [
-                  "current",
-                  "stale"
-                ]
               }
             }
           }
@@ -7155,6 +7676,1159 @@
         "attachment_update_id",
         "attachment_state"
       ]
+    },
+    "PriorCardScope": {
+      "type": "object",
+      "properties": {
+        "target_instance_ref": {
+          "$ref": "#/$defs/UUID"
+        },
+        "chat_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mapping_revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "target_instance_ref",
+        "chat_id",
+        "mapping_revision"
+      ],
+      "additionalProperties": false
+    },
+    "PriorCardsSearchRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "filter": {
+          "$ref": "urn:trading:server-api:v3#/$defs/PriorCardFilter"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "filter"
+      ],
+      "additionalProperties": false
+    },
+    "PriorCardsSearchResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "position_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "scope": {
+          "$ref": "#/$defs/PriorCardScope"
+        },
+        "result": {
+          "$ref": "urn:trading:server-api:v3#/$defs/PriorCardFindResult"
+        }
+      },
+      "required": [
+        "schema_version",
+        "position_revision",
+        "scope",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "PriorCardSelection": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "urn:trading:server-api:v3#/$defs/PriorCardRef"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "ref",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "PriorCardDecisionRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorCardScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "already_accounted",
+            "separate",
+            "reopen"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S"
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorCardSelection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "scope",
+        "outcome",
+        "reason",
+        "candidate"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "already_accounted"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "candidate": {
+                "$ref": "#/$defs/PriorCardSelection"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "candidate": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "reopen"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "scope": {
+                "$ref": "#/$defs/PriorCardScope"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PriorCardCheckedCandidate": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "urn:trading:server-api:v3#/$defs/PriorCardRef"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ref",
+        "revision",
+        "checked_at"
+      ],
+      "additionalProperties": false
+    },
+    "PriorCardDecisionEvent": {
+      "type": "object",
+      "properties": {
+        "decision_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "position_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "input_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "result_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "scope": {
+          "$ref": "#/$defs/PriorCardScope"
+        },
+        "outcome": {
+          "enum": [
+            "already_accounted",
+            "separate",
+            "reopen"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S"
+        },
+        "actor_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorCardCheckedCandidate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decision_id",
+        "position_id",
+        "input_revision",
+        "result_revision",
+        "scope",
+        "outcome",
+        "reason",
+        "actor_ref",
+        "decided_at",
+        "supersedes",
+        "candidate"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "already_accounted"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "candidate": {
+                "$ref": "#/$defs/PriorCardCheckedCandidate"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "candidate": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "reopen"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "supersedes": {
+                "$ref": "#/$defs/UUID"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PriorCardDecisionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "draft": {
+          "$ref": "#/$defs/Draft"
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "decision": {
+          "$ref": "#/$defs/PriorCardDecisionEvent"
+        }
+      },
+      "required": [
+        "schema_version",
+        "draft",
+        "task_revision",
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "ConflictConfirmedPosition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "available"
+            },
+            "local_position_revision": {
+              "$ref": "#/$defs/Revision"
+            },
+            "card": {
+              "$ref": "#/$defs/SnapshotCard"
+            },
+            "client_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "local_position_revision",
+            "card",
+            "client_text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "unavailable"
+            },
+            "local_position_revision": {
+              "type": "null"
+            },
+            "card": {
+              "type": "null"
+            },
+            "client_text": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "state",
+            "local_position_revision",
+            "card",
+            "client_text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PositionConflictObservation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "confirmed": {
+              "$ref": "#/$defs/ConflictConfirmedPosition"
+            },
+            "state": {
+              "const": "observed"
+            },
+            "current": {
+              "$ref": "urn:trading:server-api:v3#/$defs/PositionSnapshotV3"
+            },
+            "revision": {
+              "$ref": "#/$defs/Revision"
+            },
+            "observed_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "state",
+            "current",
+            "revision",
+            "observed_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "confirmed": {
+              "$ref": "#/$defs/ConflictConfirmedPosition"
+            },
+            "state": {
+              "const": "unavailable"
+            },
+            "current": {
+              "type": "null"
+            },
+            "reason": {
+              "enum": [
+                "not_found",
+                "forbidden",
+                "unavailable",
+                "target_unverified",
+                "invalid_response"
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "current",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "confirmed": {
+              "$ref": "#/$defs/ConflictConfirmedPosition"
+            },
+            "state": {
+              "const": "pending"
+            },
+            "current": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "state",
+            "current"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ChatsQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        },
+        "refresh": {
+          "const": "force"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FreshnessQuery": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "const": "force"
+        }
+      },
+      "additionalProperties": false
+    },
+    "QuestionTransitionRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "action": {
+          "enum": [
+            "answer",
+            "reopen"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true,
+          "maxItems": 1
+        }
+      },
+      "required": [
+        "expected_revision",
+        "action",
+        "reason",
+        "position_ids"
+      ],
+      "additionalProperties": false
+    },
+    "QuestionTransitionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "question": {
+          "$ref": "#/$defs/Question"
+        }
+      },
+      "required": [
+        "schema_version",
+        "task_revision",
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "QuestionTransitionEvent": {
+      "type": "object",
+      "properties": {
+        "question_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "from_state": {
+          "enum": [
+            "open",
+            "answered"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "open",
+            "answered"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UUID"
+          },
+          "uniqueItems": true,
+          "maxItems": 1
+        }
+      },
+      "required": [
+        "question_id",
+        "from_state",
+        "to_state",
+        "reason",
+        "position_ids"
+      ],
+      "additionalProperties": false
+    },
+    "MessageVersionState": {
+      "type": "object",
+      "properties": {
+        "view": {
+          "enum": [
+            "unviewed",
+            "viewed",
+            "unknown"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "unprocessed",
+            "processed",
+            "unknown"
+          ]
+        },
+        "archive_state": {
+          "enum": [
+            "available",
+            "unknown"
+          ]
+        },
+        "disposition_basis": {
+          "enum": [
+            null,
+            "manual",
+            "not_offer",
+            "resolved_positions"
+          ]
+        },
+        "work_state": {
+          "enum": [
+            "idle",
+            "in_progress",
+            "needs_reconciliation",
+            "unknown"
+          ]
+        },
+        "manual_mark": {
+          "enum": [
+            null,
+            "manual",
+            "not_offer"
+          ]
+        }
+      },
+      "required": [
+        "view",
+        "disposition",
+        "archive_state",
+        "disposition_basis",
+        "work_state",
+        "manual_mark"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "processed"
+                ]
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "disposition_basis": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "disposition_basis": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "archive_state": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "archive_state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "const": "unknown"
+              },
+              "work_state": {
+                "const": "unknown"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "processed"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "work_state": {
+                "const": "idle"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition_basis": {
+                "const": "manual"
+              }
+            },
+            "required": [
+              "disposition_basis"
+            ]
+          },
+          "then": {
+            "properties": {
+              "manual_mark": {
+                "const": "manual"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition_basis": {
+                "const": "not_offer"
+              }
+            },
+            "required": [
+              "disposition_basis"
+            ]
+          },
+          "then": {
+            "properties": {
+              "manual_mark": {
+                "const": "not_offer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "archive_state": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "archive_state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "manual_mark": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "MessageMembership": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "task_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "task_state": {
+          "enum": [
+            "draft",
+            "queued",
+            "analyzing",
+            "needs_review",
+            "ready",
+            "deferred",
+            "completed",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "task_id",
+        "task_revision",
+        "task_state"
+      ],
+      "additionalProperties": false
+    },
+    "MessageMembershipResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MessageMembership"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "message_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "archive_state": {
+          "enum": [
+            "available",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor",
+        "chat_id",
+        "message_id",
+        "source_version_id",
+        "archive_state"
+      ],
+      "additionalProperties": false
+    },
+    "MappingHistoryEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "archive_chat_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "action": {
+          "enum": [
+            "created",
+            "changed",
+            "removed"
+          ]
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MappingHistorySnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MappingHistorySnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "archive_chat_id",
+        "revision",
+        "occurred_at",
+        "action",
+        "previous",
+        "current",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "MappingHistoryResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MappingHistoryEvent"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "MappingHistorySnapshot": {
+      "type": "object",
+      "properties": {
+        "mapping": {
+          "$ref": "#/$defs/Mapping"
+        },
+        "target_instance_ref": {
+          "$ref": "#/$defs/UUID"
+        },
+        "target_platform": {
+          "enum": [
+            "telegram",
+            "whatsapp",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "mapping",
+        "target_instance_ref",
+        "target_platform"
+      ],
+      "additionalProperties": false
+    },
+    "MessageBatchDispositionRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "mark_processed",
+            "not_offer",
+            "reopen"
+          ]
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "properties": {
+              "message_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "expected_source_version_id": {
+                "$ref": "#/$defs/UUID"
+              }
+            },
+            "required": [
+              "message_id",
+              "expected_source_version_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "messages",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "MessageBatchDispositionResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "message_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "source_version_id": {
+                "$ref": "#/$defs/UUID"
+              },
+              "version_state": {
+                "$ref": "#/$defs/MessageVersionState"
+              }
+            },
+            "required": [
+              "message_id",
+              "source_version_id",
+              "version_state"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "SourceOrderRequest": {
+      "type": "object",
+      "properties": {
+        "expected_fingerprint": {
+          "$ref": "#/$defs/Hash"
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "expected_fingerprint",
+        "source_version_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "SourceOrderResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_version_id"
+      ],
+      "additionalProperties": false
+    },
+    "SourceEdit": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "source_version_id": {
+          "$ref": "#/$defs/UUID"
+        },
+        "current_source_version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UUID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edited_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "current_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "message_id",
+        "source_version_id",
+        "current_source_version_id",
+        "edited_at",
+        "current_text"
+      ],
+      "additionalProperties": false
     }
   },
   "$id": "urn:trading:local-api:v3",
@@ -7174,7 +8848,7 @@
     "application=applied фиксирует исторический факт применения только для completed при атомарной проверке актуальности запуска, ревизии и принадлежности версий; позднее изменение может сделать применённый запуск stale. Поздний результат не перезаписывает ручные правки. Сервис сверяет соответствие ID пути, ревизий, файлов снимку, уникальность file_version_id и согласованность состояний и времён; JSON Schema этого не доказывает.",
     "files содержит все выбранные версии (максимум 20 по проектному бюджету), без молчаливого усечения; file_status и error — безопасная сводка, подробные OcrDocument доступны отдельно через существующее представление задачи. text-only означает пустой список, не ошибку OCR; complete не подтверждает полноту или точность распознавания.",
     "Для восстановления последнего запуска GET task возвращает в существующем Task.run_id ID последнего созданного запуска независимо от завершения, отмены, ошибки, устаревания и перезапуска; null только если запуска ещё не было. Создание запуска и обновление указателя сохраняются атомарно. Это проектное семантическое уточнение без изменения строгого DTO; конкретный ранее известный run_id остаётся доступным через GET analysis/{run_id}.",
-    "Безопасная проекция BoundaryError: extraction/analysis отображается в extraction/openrouter соответственно; ocr_failed отображается в stage=ocr. Коды: unsupported→unsupported_format, file_missing→file_missing, corrupt→file_corrupt, timeout→timeout, resource_limit→resource_limit, page_limit→page_limit, pixel_limit→pixel_limit, render_failed→render_failed, ocr_failed→ocr_engine_error, integrity_mismatch→hash_mismatch, incomplete_read→incomplete_read, invalid_response→invalid_response, incomplete_response→incomplete_response, invalid_references→invalid_references, authentication→authentication (HTTP 401), forbidden→forbidden (HTTP 403), rate_limited→rate_limited, network→network_error, upstream→provider_unavailable. cancelled выражается состоянием cancelled с error=null. message и retryable внутренней границы не выдаются; неизвестный код не копировать в ответ и безопасно отобразить как internal_error. Stage/code и принадлежность результата должны проверяться сервисом; внутреннее поле message никогда не передаётся.",
+    "Безопасная проекция BoundaryError: extraction/analysis отображается в extraction/openrouter соответственно; ocr_failed отображается в stage=ocr. Коды: unsupported→unsupported_format, file_missing→file_missing, corrupt→file_corrupt, timeout→timeout, resource_limit→resource_limit, page_limit→page_limit, pixel_limit→pixel_limit, render_failed→render_failed, ocr_failed→ocr_engine_error, integrity_mismatch→hash_mismatch, incomplete_read→incomplete_read, invalid_response→invalid_response, incomplete_response→incomplete_response, invalid_references→invalid_references, authentication→authentication (HTTP 401), forbidden→forbidden (HTTP 403), rate_limited→rate_limited, network→network_error, upstream→provider_unavailable. cancelled выражается состоянием cancelled с error=null. message и retryable внутренней границы не выдаются; неизвестный код не копировать в ответ и безопасно отобразить как internal_error. Stage/code и принадлежность результата должны проверяться сервисом; внутреннее поле message никогда не передаётся. Специальные encrypted_file, file_too_large, time_limit, memory_limit, budget_exceeded сохраняют код; источник и порядок выбора описаны во внутренних формах OCR.",
     "При гонке POST cancel с уже завершившимся failed или interrupted вернуть фактический terminal state; сам запрос отмены не запускает повтор анализа или платного вызова. За подробностями и безопасным кодом обратиться к GET analysis/{run_id}.",
     "Ручное создание черновика не подтверждает связь, не создаёт серверную карточку и не запускает модель. source_version_id должен принадлежать выбранным версиям задачи; операция создаёт пустой Draft и событие происхождения ручного создания атомарно с task revision. Связи и поля подтверждаются отдельными действиями; повтор ключа и тела возвращает тот же результат.",
     "received_at относится к конкретной версии сообщения; null означает неизвестно и не заменяется датой сообщения.",
@@ -7182,6 +8856,12 @@
     "claim-composition — снимок только для отображения, не захват; страницы согласуются по task_revision и component_fingerprint, без усечения. Фактический claim отдельно повторно проверяется при применении; отсутствие данных/изменение fingerprint не считать пустым составом.",
     "diagnostics возвращает только реально доступные независимые сигналы; unknown означает отсутствие достоверных данных, не успешную доставку или полноту архива.",
     "Проблемы claim — только безопасные категории missing_parent/unknown_parent/attachment/other, не сырой текст исключения, путь или ключ; неизвестная категория отображается как other с сохранением необходимости проверки.",
-    "Компонента claim выбирается по source_version_id из выбранных версий задачи; каждая страница и cursor привязаны к нему, task_revision и component_fingerprint. Сервис проверяет принадлежность ID и состав, структурная схема этого не доказывает. Проблемы привязаны к участнику компоненты и, когда известно, версии/родителю/состоянию файла; неизвестные идентификаторы остаются null, сырые причины и секреты не выдаются."
+    "Компонента claim выбирается по source_version_id из выбранных версий задачи; каждая страница и cursor привязаны к нему, task_revision и component_fingerprint. Сервис проверяет принадлежность ID и состав, структурная схема этого не доказывает. Проблемы привязаны к участнику компоненты и, когда известно, версии/родителю/состоянию файла; неизвестные идентификаторы остаются null, сырые причины и секреты не выдаются.",
+    "Для завершившегося запуска file_missing на ожидающем/отсутствующем файле допустим как files[].state=not_attempted с ошибкой файла при error=null всего запуска. Ready positions null означает неизвестность, а не 0.",
+    "Проекция position_conflict — последующее разрешённое чтение позиции после определённого конфликта. Она не обновляет readback этого исполнения и Markdown.",
+    "refresh=force на GET chats и GET analysis требует проверки архива, начатой после получения запроса; TTL-кэш не подтверждает результат. При недоступности — null зависимых счётчиков каждого чата или freshness=unknown; questions остаётся локальным числом. Подробности и ограниченное объединение запросов — в локальном ТЗ.",
+    "В диалоге question_ids — явно выбранные сохранённые вопросы; [] — общая реплика. Принадлежность задаче, области позиции и текущей ревизии проверяет L1. В ответах истории эти ID берутся из сохранённой привязки L1, а не из ответа модели.",
+    "Массовая отметка выполняется только для явно выбранных текущих версий одного чата, не требует задачи, не закрывает незавершённые позиции и не меняет статус записи. L1 проверяет уникальность message_id, права, состояние и все версии атомарно; reopen снимает только ручную отметку.",
+    "MessageVersionState.work_state is a read projection of current source associations, not a second mutable mark. A known pending reconciliation or unfinished work prevails over completed markers; no current projection without a trusted archive version."
   ]
 }

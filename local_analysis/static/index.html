@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Локальный разбор Telegram</title>
+  <link rel="stylesheet" href="/assets/workspace.css">
+  <script type="module" src="/assets/workspace.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">Т</span>Разбор Telegram</a>
+    <div class="top-actions">
+      <span class="environment"><span aria-hidden="true"></span>Локальная сессия</span>
+      <button id="logout" type="button" class="button-secondary" hidden>Выйти</button>
+    </div>
+  </header>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+  <main>
+    <section id="login-panel" class="login-panel" hidden aria-labelledby="login-title">
+      <h1 id="login-title">Вход в локальный разбор</h1>
+      <form id="login-form">
+        <label class="field"><span>Локальный пароль</span><input id="password" name="password" type="password" required autocomplete="current-password"></label>
+        <button class="button-primary" type="submit">Войти</button>
+      </form>
+    </section>
+    <div id="workspace" class="workspace" hidden>
+      <div id="feed-slot"></div>
+      <aside id="review-slot" class="review-slot" aria-label="Рабочая область">
+        <div id="task-placeholder" class="panel empty-state">
+          <h1>Рабочая область</h1>
+          <p>Выберите сообщения и файлы в чате или откройте сохранённую задачу.</p>
+        </div>
+        <div id="editor-slot"></div>
+        <section id="records" class="panel" hidden aria-label="История записи">
+          <button id="load-records" type="button" class="button-secondary">История записи</button>
+          <div id="record-list"></div>
+        </section>
+        <div id="approval-slot"></div>
+        <details id="diagnostics" class="panel">
+          <summary>Состояние источника</summary>
+          <button id="refresh-diagnostics" type="button" class="button-secondary">Обновить сведения</button>
+          <div id="diagnostic-signals" role="status"></div>
+        </details>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

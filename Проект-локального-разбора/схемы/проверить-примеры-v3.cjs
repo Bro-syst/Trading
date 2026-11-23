@@ -28,5 +28,14 @@ for (const [file, index] of [
     }
   }
 }
+// Каждый JSON-тип, указанный в таблице локальных маршрутов, имеет прямой положительный пример.
+const local = schemas[3];
+const direct = new Set(read('локальный-api-v3.примеры.json').filter(x => x.valid).map(x => x.definition || x.schema));
+for (const field of ['request', 'response', 'query']) {
+  const routes = Object.entries(local['x-routes']).filter(([, route]) => route[field]);
+  const missing = routes.filter(([, route]) => typeof route[field] !== 'string' || !direct.has(route[field].split('/').pop()));
+  console.log(`${field}: ${routes.length - missing.length}/${routes.length} маршрутов v3 с прямым положительным примером`);
+  if (missing.length) { failures++; console.error('Нет прямого примера:', missing.map(([name]) => name).join(', ')); }
+}
 console.log(`Выборочные примеры v3: ${count}, несовпадений: ${failures}`);
 if (failures) process.exitCode = 1;

@@ -52,6 +52,34 @@ async def execute(session_factory, command, payload, idempotency_key, *, source_
                 t.require(source_root is not None, 'source storage is not configured')
                 operation = platform_pg_messages.ingest if command == 'ingest' else platform_pg_messages.ingest_attachment
                 result = agent_api.redact_shares(await operation(session, source_root, payload, saved))
+            elif command in ('source-mapping-set', 'source-event-register', 'source-order-decide', 'source-file-stage', 'source-file-publish'):
+                import platform_pg_sources_v1
+
+                if command == 'source-mapping-set':
+                    result = await platform_pg_sources_v1.mapping_set(session, payload)
+                elif command == 'source-order-decide':
+                    result = await platform_pg_sources_v1.order_decide(session, payload)
+                elif command == 'source-event-register':
+                    t.require(source_root is not None, 'source storage is not configured')
+                    result = await platform_pg_sources_v1.event_register(session, source_root, payload, saved)
+                else:
+                    t.require(source_root is not None, 'source storage is not configured')
+                    operation = platform_pg_sources_v1.file_stage if command == 'source-file-stage' else platform_pg_sources_v1.file_publish
+                    result = await operation(session, source_root, payload, saved) if command == 'source-file-stage' else await operation(session, source_root, payload)
+            elif command in ('position-confirm', 'position-text-save', 'position-update', 'position-links-update'):
+                t.require(source_root is not None, 'source storage is not configured')
+                if type(payload.get('schema_version')) is int and payload['schema_version'] == 2:
+                    import platform_pg_positions_v2 as positions
+                else:
+                    import platform_pg_positions as positions
+                if command == 'position-confirm':
+                    result = await positions.position_confirm(session, source_root, payload, saved)
+                elif command == 'position-text-save':
+                    result = await positions.position_text_save(session, source_root, payload)
+                elif command == 'position-update':
+                    result = await positions.position_update(session, source_root, payload, saved)
+                else:
+                    result = await positions.position_links_update(session, source_root, payload, saved)
             elif command == 'import':
                 t.require(source_root is not None, 'source storage is not configured')
                 result = await platform_pg_import.apply_import(session, source_root, payload)

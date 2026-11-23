@@ -1,0 +1,172 @@
+/* Synthetic browser path against the two local fixture servers. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { existsSync } = require('node:fs');
+
+const origin = process.env.LOCAL_BROWSER_ORIGIN;
+if (!origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('LOCAL_BROWSER_ORIGIN must be an isolated loopback HTTP origin');
+const password = process.env.LOCAL_BROWSER_PASSWORD || 'synthetic';
+const configuredChrome = process.env.LOCAL_BROWSER_EXECUTABLE;
+const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const executablePath = configuredChrome || (existsSync(macChrome) ? macChrome : undefined);
+
+async function main() {
+  const browser = await chromium.launch({headless: true, ...(executablePath ? {executablePath} : {})});
+  const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+  const errors = [];
+  const network = [];
+  const external = [];
+  await page.route('**/*', async route => {
+    if (!route.request().url().startsWith(origin + '/')) {
+      external.push(route.request().url());
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (request.url().startsWith(origin + '/local/v1/')) {
+      network.push({method: request.method(), url: request.url(), body: request.postData()});
+    }
+  });
+  async function operation(button, method, segment) {
+    const response = page.waitForResponse(reply =>
+      reply.request().method() === method && reply.url().includes(segment), {timeout: 15000});
+    await button.click();
+    const reply = await response;
+    let body;
+    try { body = await reply.json(); } catch { body = null; }
+    assert.ok(reply.ok(), `${method} ${segment} returned ${reply.status()} ${JSON.stringify(body)}`);
+    return body;
+  }
+  try {
+    const response = await page.goto(origin, {waitUntil:'domcontentloaded'});
+    assert.equal(response.status(), 200);
+    await page.locator('#password').fill(password);
+    await operation(page.getByRole('button', {name:'Войти', exact:true}), 'POST', '/local/v1/login');
+    await page.locator('.chat-item').first().waitFor({state:'visible'});
+    const otherChat = page.locator('.chat-item').filter({has:page.locator('.chat-name').getByText('Другой вымышленный чат', {exact:true})});
+    const otherMessage = page.locator('.message-card').filter({hasText:'Чужой исходник'});
+    const createTask = page.getByRole('button', {name:'Разобрать', exact:true});
+    await otherChat.click();
+    await otherMessage.getByLabel('Выбрать сообщение', {exact:true}).check();
+    const originalTask = await operation(createTask, 'POST', '/local/v1/tasks');
+    await page.getByRole('button', {name:'Отложить задачу', exact:true}).waitFor({state:'visible'});
+    await page.goto(origin, {waitUntil:'domcontentloaded'});
+    await otherChat.click();
+    await otherMessage.getByLabel('Выбрать сообщение', {exact:true}).check();
+    const overlap = page.waitForResponse(reply => reply.request().method() === 'POST' &&
+      reply.url().endsWith('/local/v1/tasks') && reply.status() === 409);
+    await createTask.click();
+    const overlapBody = await (await overlap).json();
+    assert.deepEqual(overlapBody.fields.conflicting_task_ids, [originalTask.task.id]);
+    await operation(page.getByRole('button', {name:`Отложить задачу ${originalTask.task.id}`, exact:true}),
+      'POST', '/disposition');
+    const newTask = await operation(createTask, 'POST', '/local/v1/tasks');
+    assert.notEqual(newTask.task.id, originalTask.task.id);
+    await page.locator('.chat-item').filter({has:page.locator('.chat-name').getByText('Вымышленный чат', {exact:true})}).click();
+    await page.locator('.message-card').first().waitFor({state:'visible'});
+
+    const map = page.getByRole('button', {name:'Привязать', exact:true});
+    if (await map.isVisible()) {
+      await map.click();
+      const target = page.getByLabel('Чат приложения');
+      await target.waitFor({state:'visible'});
+      await page.waitForFunction(() => document.querySelectorAll('select[aria-label="Чат приложения"] option').length > 1);
+      await target.selectOption({index:1});
+      await page.getByLabel('Причина выбора').fill('Синтетическая привязка');
+      await operation(page.getByRole('button', {name:'Сохранить привязку', exact:true}), 'POST', '/local/v1/mappings');
+      await page.getByText('Привязка сохранена.', {exact:true}).waitFor({state:'visible'});
+    }
+    const messages = page.locator('.message-card');
+    assert.equal(await page.evaluate(() => Boolean(window.fixtureXss)), false, 'source content must be rendered as text');
+    assert.equal(await messages.locator('img').count(), 0, 'source content must not create HTML elements');
+    assert.ok(await messages.count() >= 3, 'fixture needs three synthetic messages');
+    for (const text of ['Условия источника', 'Срок выдачи', 'Назначение платежа']) {
+      await messages.filter({hasText: text}).getByLabel('Выбрать сообщение', {exact:true}).check();
+    }
+    const attachment = page.locator('.message-card').filter({has:page.locator('.attachment')}).first();
+    await attachment.locator('.attachment input[type=checkbox]').check();
+    const previewPath = await attachment.getByRole('link', {name:'Открыть', exact:true}).getAttribute('href');
+    const preview = await page.request.get(origin + previewPath);
+    assert.equal(preview.status(), 200);
+    assert.equal(preview.headers()['content-type'], 'application/pdf');
+    assert.match(preview.headers()['content-disposition'], /^inline;/);
+    assert.ok((await page.locator('.selection-count').textContent()).includes('3 сообщений'));
+    assert.ok((await page.locator('.selection-count').textContent()).includes('1 файлов'));
+    await page.getByLabel('Входящая ставка, %').fill('3.5');
+    await page.getByLabel('Наценка, п.п.').fill('1');
+    assert.equal(await page.getByLabel('Исходящая ставка, %').inputValue(), '4.5');
+    await operation(page.getByRole('button', {name:'Разобрать', exact:true}), 'POST', '/local/v1/tasks');
+    await page.getByRole('button', {name:'Добавить пустую заявку', exact:true}).waitFor({state:'visible'});
+    await operation(page.getByRole('button', {name:'Добавить пустую заявку', exact:true}), 'POST', '/drafts');
+
+    const form = page.locator('.card-form');
+    await form.waitFor({state:'visible'});
+    await form.locator('select').first().selectOption('company');
+    await form.locator('[name="company.name"]').fill('Синтетическая компания');
+    await form.locator('[name="bank.bik"]').fill('123456789');
+    await form.locator('[name="bank.account"]').fill('40700000000000000007');
+    await form.locator('[name="company.kpp"]').fill('001234567');
+    await form.locator('[name="company.ogrn"]').fill('0012345678906');
+    assert.equal(await form.locator('[name="terms.source_rate"]').inputValue(), '3.5');
+    assert.equal(await form.locator('[name="terms.final_rate"]').inputValue(), '4.5');
+    await operation(form.getByRole('button', {name:'Сохранить изменения', exact:true}), 'PATCH', '/drafts/');
+    await page.getByText('Изменения сохранены', {exact:true}).waitFor({state:'visible'});
+
+    await page.locator('details.company-panel > summary').click();
+    await operation(page.getByRole('button', {name:'Создать новую компанию', exact:true}), 'PATCH', '/drafts/');
+    await page.getByText('Выбрано создание новой компании', {exact:true}).waitFor({state:'visible'});
+
+    const links = page.locator('details.links-panel');
+    await links.waitFor({state:'visible'});
+    const choices = links.locator('.link-choice');
+    assert.ok(await choices.count() >= 5, 'three message links, the file parent and one file link are needed');
+    for (let i = 0; i < await choices.count(); i++) await choices.nth(i).locator('input[type=checkbox]').check();
+    await operation(links.getByRole('button', {name:'Сохранить связи', exact:true}), 'POST', '/links/preview');
+    await operation(links.getByRole('button', {name:'Подтвердить связи', exact:true}), 'POST', '/links/apply');
+    await page.getByText('Связи сохранены', {exact:true}).waitFor({state:'visible'});
+    await operation(page.getByRole('button', {name:'Файл проверен', exact:true}), 'POST', '/review');
+    await page.locator('.file-actions').filter({hasText:'reviewed'}).waitFor({state:'visible'});
+    await operation(page.getByRole('button', {name:'Прикрепить к карточке', exact:true}), 'POST', '/attachment');
+    await page.locator('.file-actions').filter({hasText:'selected'}).waitFor({state:'visible'});
+    await operation(page.getByRole('button', {name:'Подготовить к записи', exact:true}), 'POST', '/prepare');
+    await page.getByRole('heading', {name:'Проверьте перед добавлением'}).waitFor({state:'visible'});
+    const rawProofs = page.locator('.approval-panel details > summary').filter({hasText:'Полное исходное сообщение'});
+    assert.equal(await rawProofs.count(), 4);
+    assert.equal(network.filter(entry => entry.method === 'POST' && entry.url.endsWith('/local/v1/submissions')).length, 0,
+      'no submission is allowed before operator confirms');
+    const submit = page.getByRole('button', {name:'Добавить в приложение', exact:true});
+    assert.equal(await submit.isDisabled(), true);
+    await page.getByLabel('Я проверил карточку, файлы и полный состав исходных сообщений.').check();
+    await operation(submit, 'POST', '/local/v1/submissions');
+    await page.getByRole('heading', {name:'Результат записи'}).waitFor({state:'visible', timeout:20000});
+    await page.getByText('Записано и сверено', {exact:true}).first().waitFor({state:'visible', timeout:30000});
+    await page.getByText('Карточка, прочитанная с сервера', {exact:true}).waitFor({state:'visible'});
+    assert.equal(network.filter(entry => entry.method === 'POST' && entry.url.endsWith('/local/v1/submissions')).length, 1);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await operation(page.getByRole('button', {name:'История записи', exact:true}), 'GET', '/local/v1/submissions?');
+    await page.locator('#record-list button').filter({hasText:'Синтетическая компания'}).click();
+    await page.getByRole('heading', {name:'Результат записи'}).waitFor({state:'visible'});
+    await page.getByText('Карточка, прочитанная с сервера', {exact:true}).waitFor({state:'visible'});
+    const saved = await operation(page.getByRole('button', {name:'Обновить состояние', exact:true}), 'GET', '/local/v1/submissions/');
+    const savedTerms = saved.submission.positions[0].readback.card.terms;
+    assert.deepEqual([savedTerms.source_rate, savedTerms.markup_pp, savedTerms.final_rate], ['3.5', '1', '4.5']);
+    assert.equal(await page.evaluate(() => Boolean(window.fixtureXss)), false, 'raw source preview must remain text');
+    if (process.env.LOCAL_BROWSER_SCREENSHOT) await page.screenshot({path: process.env.LOCAL_BROWSER_SCREENSHOT});
+    await page.setViewportSize({width:390, height:844});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+      true, 'mobile layout should not overflow the page horizontally');
+    assert.deepEqual(errors, [], `browser errors: ${errors.join('; ')}`);
+    assert.deepEqual(external, [], 'browser attempted external network access');
+    assert.equal(network.filter(entry => entry.method === 'POST' && entry.url.endsWith('/analysis')).length, 0);
+    console.log('Synthetic browser path passed from three messages and file to server readback');
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(error => {
+  console.error(error.stack || error.message);
+  process.exitCode = 1;
+});

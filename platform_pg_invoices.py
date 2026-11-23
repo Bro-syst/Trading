@@ -170,14 +170,27 @@ async def edit_manual_fields(session, term_id, payload):
         JOIN terms t ON t.offer_id=io.offer_id WHERE t.id=:id
     """), {'id': term_id})).mappings().one_or_none()
     trading.require(invoice is not None, 'У предложения нет счёта')
+    import platform_pg_sources_v1
+    await session.execute(text('SELECT id FROM companies WHERE id=:id FOR NO KEY UPDATE'), {'id': invoice['company_id']})
+    await platform_pg_sources_v1._lock(session, 's1:invoice:' + str(invoice['id']))
+    invoice = (await session.execute(text('SELECT * FROM invoices WHERE id=:id FOR UPDATE'),
+                                     {'id': invoice['id']})).mappings().one()
+    direct = await session.scalar(text('SELECT 1 FROM s1_position WHERE term_id=:term'), {'term': term_id})
+    if direct:
+        import agent_api
+        raise agent_api.Conflict('unsupported_position_version')
     before = json.loads(invoice['data'])
     changed, data = web_core.manual_invoice_field_changes(before, fields)
     if not changed:
         return False
     data = trading.normalize_invoice_data(data)
     await _validate_invoice_data(session, invoice, data)
+    await session.execute(text("SELECT set_config('trading.position_v3_write','on',true)"))
     await session.execute(text('UPDATE invoices SET data=:data WHERE id=:id'),
                           {'id': invoice['id'], 'data': trading.canonical(data)})
+    import platform_pg_positions
+    await platform_pg_positions.propagate_shared_invoice(session, invoice['id'], before, data,
+                                                          'Ручное изменение пользователем в карточке')
     await _history(session, 'invoice', invoice['id'], 'update', {
         'before': before, 'after': data, 'reason': 'Ручное изменение пользователем в карточке',
     })
@@ -185,6 +198,23 @@ async def edit_manual_fields(session, term_id, payload):
         'fields': list(changed), 'source': 'пользователь',
     })
     return True
+
+
+async def _legacy_link_write(session, offer_id, invoice_id):
+    """Permit a legacy offer to change its own link to a shared invoice."""
+    import platform_pg_sources_v1
+
+    await platform_pg_sources_v1._lock(session, 's1:invoice:' + str(invoice_id))
+    is_v3 = await session.scalar(text('SELECT 1 FROM s1_position WHERE offer_id=:offer'), {'offer': offer_id})
+    if is_v3:
+        return False
+    v3_linked = await session.scalar(text('SELECT 1 FROM s1_position WHERE invoice_id=:invoice LIMIT 1'),
+                                    {'invoice': invoice_id})
+    current = await session.scalar(text("SELECT current_setting('trading.position_v3_write', true)"))
+    if v3_linked and current != 'on':
+        await session.execute(text("SELECT set_config('trading.position_v3_write','on',true)"))
+        return True
+    return False
 
 
 async def change_offer_type(session, item, target):
@@ -220,9 +250,12 @@ async def change_offer_type(session, item, target):
         trading.require(company is not None, f'invoices {previous_id} not found')
         trading.require(company == offer['company_id'], 'Ранее связанный счёт относится к другой компании')
         invoice_id = previous_id
+    restore_guard = await _legacy_link_write(session, offer['id'], invoice_id)
     await session.execute(text("""
         INSERT INTO invoice_offers (offer_id, invoice_id, reason) VALUES (:offer, :invoice, :reason)
     """), {'offer': offer['id'], 'invoice': invoice_id, 'reason': reason})
+    if restore_guard:
+        await session.execute(text("SELECT set_config('trading.position_v3_write','off',true)"))
     await _history(session, 'offer', offer['id'], 'company_to_invoice', {
         'invoice_id': invoice_id, 'restored_previous_invoice': previous_id is not None,
         'term_id': term_id, 'source': source,
@@ -278,7 +311,10 @@ async def _invoice_to_company(
     """), {'id': term_id})).scalars().all()
     await session.execute(text('UPDATE terms SET data=:data WHERE id=:id'),
                           {'id': term_id, 'data': trading.canonical(after)})
+    restore_guard = await _legacy_link_write(session, offer['id'], previous['invoice_id'])
     await session.execute(text('DELETE FROM invoice_offers WHERE offer_id=:id'), {'id': offer['id']})
+    if restore_guard:
+        await session.execute(text("SELECT set_config('trading.position_v3_write','off',true)"))
     for issue_id in dismiss:
         await _history(session, 'document_issue', issue_id, 'resolve', {
             'document_id': None, 'disposition': 'not_applicable', 'reason': issue_reason,
@@ -335,6 +371,10 @@ async def agent_update(session, payload, *, check_version=True):
     if not check_version:
         trading.require(isinstance(reason, str) and reason.strip(), 'reason required')
     identifier = payload.get('invoice_id')
+    import platform_pg_sources_v1
+    await session.execute(text("""SELECT c.id FROM companies c JOIN invoices i ON i.company_id=c.id
+        WHERE i.id=:id FOR NO KEY UPDATE OF c"""), {'id': identifier})
+    await platform_pg_sources_v1._lock(session, 's1:invoice:' + str(identifier))
     invoice = await _lock_invoice(session, identifier)
     if check_version:
         await _require_version(session, 'invoice', identifier, payload.get('expected_version'))
@@ -345,8 +385,16 @@ async def agent_update(session, payload, *, check_version=True):
     trading.require(isinstance(reason, str) and reason.strip(), 'reason required')
     data = trading.normalize_invoice_data(raw_data)
     await _validate_invoice_data(session, invoice, data)
+    has_legacy = await session.scalar(text("""SELECT 1 FROM invoice_offers io
+        LEFT JOIN s1_position p ON p.offer_id=io.offer_id
+        WHERE io.invoice_id=:invoice AND p.offer_id IS NULL LIMIT 1"""), {'invoice': identifier})
+    if has_legacy:
+        await session.execute(text("SELECT set_config('trading.position_v3_write','on',true)"))
     await session.execute(text('UPDATE invoices SET data=:data WHERE id=:id'),
                           {'id': identifier, 'data': trading.canonical(data)})
+    if has_legacy:
+        import platform_pg_positions
+        await platform_pg_positions.propagate_shared_invoice(session, identifier, before, data, reason)
     await _history(session, 'invoice', identifier, 'update', {'before': before, 'after': data, 'reason': reason})
     return {'invoice_id': identifier}
 
@@ -397,8 +445,11 @@ async def agent_link_offer(session, payload, *, check_version=True):
     trading.require(prior != invoice_id, 'offer already linked to invoice')
     count = await session.scalar(text('SELECT count(*) FROM invoice_offers WHERE invoice_id=:invoice'), {'invoice': prior})
     trading.require(count == 1, 'relink requires the old invoice to have exactly one offer')
+    restore_guard = await _legacy_link_write(session, identifier, invoice_id)
     await session.execute(text('UPDATE invoice_offers SET invoice_id=:invoice,reason=:reason WHERE offer_id=:id'),
                           {'id': identifier, 'invoice': invoice_id, 'reason': reason})
+    if restore_guard:
+        await session.execute(text("SELECT set_config('trading.position_v3_write','off',true)"))
     await _history(session, 'offer', identifier, 'invoice_relink', {
         'previous_invoice_id': prior, 'invoice_id': invoice_id, 'reason': reason, 'source': source,
     })
