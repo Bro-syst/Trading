@@ -161,16 +161,25 @@ export function createEditor({ api, onPrepare, notify }) {
     if (!active || !detail.positions.some(p => p.position_id === active)) active = detail.positions[0]?.position_id || null;
     return detail;
   };
-  const refresh = async () => {
+  // background: the periodic check keeps the screen as it is unless the data really changed, so it
+  // cannot collapse sections, drop the selection or flash a status text; the server re-checks on every write.
+  const refresh = async ({background = false} = {}) => {
     if (!task) return;
-    if (refreshPromise) return refreshPromise;
-    if (task.run_id) {
+    if (refreshPromise) {
+      // An explicit refresh must not be answered by a background one that may leave the screen untouched.
+      if (!background && refreshPromise.background) await refreshPromise.catch(() => {});
+      else return refreshPromise;
+    }
+    if (task.run_id && !background) {
       ocrSnapshotKnown = false;
       if (prepareAction) prepareAction.disabled = true;
       const status = element.querySelector('.run-state');
       if (status) status.textContent = 'Проверяется актуальность анализа…';
     }
-    const request = (async () => { if (await readDetail()) render(); })();
+    const request = (async () => {
+      if (await readDetail() && (!background || signature() !== lastSignature)) render();
+    })();
+    request.background = background;
     refreshPromise = request;
     try { await request; } finally { if (refreshPromise === request) refreshPromise = null; }
   };
@@ -188,7 +197,7 @@ export function createEditor({ api, onPrepare, notify }) {
     freshnessTimer = setTimeout(async () => {
       try {
         if (!task || task.id !== id || document.hidden) return;
-        await refresh();
+        await refresh({background: true});
       } catch (error) { notify(error); }
       finally { if (task && task.id === id) scheduleFreshness(); }
     }, 15000);
@@ -200,7 +209,7 @@ export function createEditor({ api, onPrepare, notify }) {
       timer = null; freshnessTimer = null;
       return;
     }
-    refresh().then(() => {
+    refresh({background: true}).then(() => {
       scheduleFreshness();
       if (task?.run_id) return poll(task.run_id);
     }).catch(notify);
@@ -466,6 +475,7 @@ export function createEditor({ api, onPrepare, notify }) {
     if (!task.run_id) return;
     if (!ocrSnapshotKnown || !lastRun) {
       container.append(el('p', 'Состояние анализа и актуальность неизвестны. Обновите задачу.', 'warning'));
+      container.append(button('Проверить снова', async () => { await refresh(); await poll(task.run_id); }));
       return;
     }
     const states = {queued:'в очереди',running:'выполняется',cancel_requested:'отмена запрошена',cancelled:'отменён',completed:'завершён',failed:'ошибка',interrupted:'прерван'};
@@ -492,15 +502,19 @@ export function createEditor({ api, onPrepare, notify }) {
       }));
     }
   };
-  const poll = async runId => {
+  // An active run is polled steadily; an unconfirmed state is retried with growing pauses and then
+  // left to the "Check again" button instead of reloading the screen forever.
+  const poll = async (runId, attempt = 0) => {
     if (timer) clearTimeout(timer);
     const expectedTask = task.id;
     const expectedGeneration = generation;
     try {
-      await refresh();
+      await refresh({background: true});
       if (!task || task.id !== expectedTask || generation !== expectedGeneration || task.run_id !== runId) return;
-      if ((!ocrSnapshotKnown || ['queued','running','cancel_requested'].includes(lastRun?.state)) && !document.hidden)
-        timer = setTimeout(() => poll(runId).catch(notify), 1500);
+      const active = ['queued', 'running', 'cancel_requested'].includes(lastRun?.state);
+      if (document.hidden || !(active || (!ocrSnapshotKnown && attempt < 5))) return;
+      const pause = active ? 1500 : Math.min(2000 * 2 ** attempt, 15000);
+      timer = setTimeout(() => poll(runId, active ? 0 : attempt + 1).catch(notify), pause);
     } catch (error) { notify(error); }
   };
   const startAnalysis = async () => {
@@ -1238,7 +1252,7 @@ export function createEditor({ api, onPrepare, notify }) {
     }));
     container.append(panel);
   };
-  const render = () => {
+  const renderNow = () => {
     element.replaceChildren();
     if (!task || !detail) return;
     const header = el('header', null, 'editor-header');
@@ -1309,6 +1323,51 @@ export function createEditor({ api, onPrepare, notify }) {
     if (['deferred','completed'].includes(task.state) || !materialsComplete || detail.source_changed || position.prior_card_review_required || (task.run_id && (!ocrSnapshotKnown || lastRun?.freshness === 'unknown')) || ['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) action.disabled = true;
     prepareAction = action;
     element.append(action);
+  };
+  // What the screen shows depends on these values only.
+  let lastSignature = null;
+  const signature = () => JSON.stringify([detail, lastRun, ocrSnapshotKnown, materialsComplete, feedComplete, materials, [...acceptedClaims.keys()], active]);
+  // A rebuild keeps what the operator did on screen: opened sections, the focused field and the scroll position.
+  const detailsKey = node => (node.className || '') + '|' + (node.querySelector?.('summary')?.textContent || '');
+  const controlKey = node => [node.tagName, node.getAttribute?.('aria-label') || '', node.getAttribute?.('placeholder') || '', node.className || ''].join('|');
+  const captureUi = () => {
+    const ui = {open: new Map(), focus: null, scroll: typeof window !== 'undefined' ? window.scrollY : null};
+    const seen = new Map();
+    for (const node of element.querySelectorAll?.('details') || []) {
+      const key = detailsKey(node), n = seen.get(key) || 0;
+      seen.set(key, n + 1);
+      ui.open.set(key + '#' + n, node.open);
+    }
+    const focused = document.activeElement;
+    if (focused && element.contains?.(focused) && focused !== element) {
+      const key = controlKey(focused);
+      const peers = [...element.querySelectorAll('input, textarea, select, button')].filter(node => controlKey(node) === key);
+      ui.focus = {key, index: peers.indexOf(focused), start: focused.selectionStart, end: focused.selectionEnd};
+    }
+    return ui;
+  };
+  const restoreUi = ui => {
+    const seen = new Map();
+    for (const node of element.querySelectorAll?.('details') || []) {
+      const key = detailsKey(node), n = seen.get(key) || 0;
+      seen.set(key, n + 1);
+      if (ui.open.has(key + '#' + n)) node.open = ui.open.get(key + '#' + n);
+    }
+    if (ui.focus) {
+      const peers = [...element.querySelectorAll('input, textarea, select, button')].filter(node => controlKey(node) === ui.focus.key);
+      const target = peers[ui.focus.index];
+      if (target && !target.disabled) {
+        target.focus({preventScroll: true});
+        if (ui.focus.start != null) try { target.setSelectionRange(ui.focus.start, ui.focus.end); } catch { /* not a text field */ }
+      }
+    }
+    if (ui.scroll != null && typeof window !== 'undefined' && Math.abs(window.scrollY - ui.scroll) > 1) window.scrollTo(0, ui.scroll);
+  };
+  const render = () => {
+    const ui = captureUi();
+    renderNow();
+    restoreUi(ui);
+    lastSignature = signature();
   };
   const hasUnsaved = () => Boolean(dialogueDraft.trim()) || Array.from(draftValues.values()).some(value => value.dirty);
   return {element, load, refresh, stop, hasUnsaved, analyze};

@@ -64,6 +64,23 @@ def extraction_complete(item, doc):
     return True
 
 
+def record_failure(db, store, task_id, run_id, public, detail, debug):
+    """Keep why an analysis failed: server log, private event with the raw reply, and a note for the operator.
+
+    The public run error stays {stage, code}; the reason travels as a dialogue note so that the screen
+    explains the failure without a contract change. The raw reply stays in the local state only.
+    """
+    import logging
+    logging.getLogger('local_analysis').warning('analysis failed: run=%s code=%s detail=%s', run_id, public.get('code'), detail)
+    debug = debug or {}
+    db.execute('INSERT INTO events(task_id,kind,data) VALUES (?,?,?)', (task_id, 'analysis_failure', store.encode({
+        'run_id': run_id, 'code': public.get('code'), 'detail': detail, 'http_status': debug.get('http_status'),
+        'content': str(debug.get('content') or '')[:20000], 'at': timestamp()})))
+    message = {'id': ident(), 'role': 'agent', 'created_at': timestamp(), 'position_ids': [], 'question_ids': [],
+               'text': 'Разбор не завершён: ' + detail + '. Исходные сообщения не изменены; можно запустить разбор заново или добавить заявку вручную.'}
+    db.execute('INSERT INTO dialogue VALUES (?,?,?)', (message['id'], task_id, store.encode(message)))
+
+
 def empty_draft(position_id, revision, kind):
     company={k:None for k in ('existing_id','expected_version','name','inn','confirmation_kind','confirmation_source','kpp','ogrn')};company['inn_status']='missing'
     terms={k:None for k in ('source_rate','source_rate_original','markup_pp','final_rate','subject','payment_purpose','delivery_original','delivery_days_min','delivery_days_max','delivery_day_type','vat_condition','company_vat','restrictions','amount','minimum','currency','color','conditions')};terms['groups']=[]
@@ -270,6 +287,8 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
                     if isinstance(model, dict):
                         require(all(model.get(key) == ctx[key] for key in ('task_id','run_id','task_revision')))
                         run_error = public_run_error(model.get('error'), 'analysis') if model.get('error') else run_error
+                        if model.get('error') and model['error'].get('detail'):
+                            record_failure(db, store, task_id, run_id, run_error, model['error']['detail'], model.get('debug'))
                         if model.get('error') is None or run_error and run_error['code'] in ('authentication','forbidden','rate_limited','provider_unavailable'):
                             run['provider_state'] = 'response_received'
                     else:
