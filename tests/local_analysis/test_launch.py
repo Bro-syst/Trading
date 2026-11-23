@@ -1,5 +1,6 @@
 import os
 import sys
+import types
 import unittest
 from unittest.mock import patch
 from local_analysis import __main__ as launch
@@ -8,7 +9,7 @@ class LaunchTest(unittest.TestCase):
     def test_explicit_config_injects_hook_without_network(self):
         args=['local_analysis','--archive','/tmp/synthetic-archive','--state','/tmp/synthetic-state.db','--namespace','11111111-1111-4111-8111-111111111111','--enable-analysis','--ledger','/tmp/synthetic-ledger.db']
         env={'LOCAL_ANALYSIS_PASSWORD':'synthetic-password','OPENROUTER_API_KEY':'synthetic-key'}
-        with patch.dict(os.environ,env),patch.object(sys,'argv',args),patch.object(launch,'find_spec',return_value=object()),patch.object(launch,'create_app',return_value=object()) as factory,patch.object(launch.uvicorn,'run') as run:
+        with patch.dict(os.environ,env),patch.object(sys,'argv',args),patch.dict(sys.modules,{'jsonschema':types.ModuleType('jsonschema')}),patch.object(launch,'create_app',return_value=object()) as factory,patch.object(launch.uvicorn,'run') as run:
             launch.main()
             self.assertTrue(callable(factory.call_args.kwargs['analysis_hook']))
             self.assertEqual(factory.call_args.kwargs['ledger_path'],'/tmp/synthetic-ledger.db')

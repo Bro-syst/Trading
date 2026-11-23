@@ -37,6 +37,15 @@ export function createEditor({ api, onPrepare, notify }) {
   let generation = 0;
   let draftValues = new Map();
   let lastRun = null;
+  // Why a failed run failed and what the model answered; read once per run from the local state.
+  const failures = new Map();
+  const loadFailure = runId => {
+    if (failures.has(runId)) return;
+    failures.set(runId, null);
+    api(path() + '/analysis-failure/' + encodeURIComponent(runId), {validate: false})
+      .then(result => { if (result?.failure) { failures.set(runId, result.failure); render(); } })
+      .catch(() => {});
+  };
   let ocrSnapshotKnown = true;
   let dialogueDraft = '';
   let sourceSelection = new Map();
@@ -494,6 +503,18 @@ export function createEditor({ api, onPrepare, notify }) {
       container.append(el('p', (source?.name || 'Файл') + ': ' + safe(fileStates,file.state) + (file.error ? ' · ' + errorText(file.error) : '')));
     }
     if (lastRun.error) container.append(el('p', 'Ошибка анализа: ' + errorText(lastRun.error), 'warning'));
+    if (lastRun.error && task.run_id) {
+      loadFailure(task.run_id);
+      const failure = failures.get(task.run_id);
+      if (failure) {
+        container.append(el('p', 'Причина: ' + failure.detail + (failure.http_status ? ` (HTTP ${failure.http_status})` : ''), 'warning failure-detail'));
+        if (failure.content) {
+          const raw = el('details', null, 'failure-raw');
+          raw.append(el('summary', 'Ответ модели (не применён)'), el('pre', failure.content));
+          container.append(raw);
+        }
+      }
+    }
     if (['queued','running','cancel_requested'].includes(lastRun.state)) {
       container.append(button('Отменить анализ', async () => {
         await submit(path() + '/analysis/' + encodeURIComponent(task.run_id) + '/cancel', { expected_revision: task.revision });

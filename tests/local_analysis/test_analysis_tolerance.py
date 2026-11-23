@@ -104,6 +104,19 @@ class ToleranceTest(unittest.TestCase):
         self.assertEqual(result['error']['code'], 'incomplete_response')
         self.assertIn('finish_reason=length', result['error']['detail'])
 
+    def test_broken_installation_is_not_reported_as_a_bad_answer(self):
+        # A package built for another Python is found but cannot be loaded; the model's answer was fine.
+        from unittest.mock import patch
+        import sys
+        reply = json.dumps(self.answer(self.good))
+        with patch.dict(sys.modules, {'jsonschema': None}):
+            result = self.analyse(reply)['analysis_result']
+        self.assertEqual(result['error']['code'], 'internal_error')
+        self.assertIn('jsonschema', result['error']['detail'])
+        self.assertIn(sys.executable, result['error']['detail'])
+        # The same answer completes in a healthy environment.
+        self.assertEqual(self.analyse(reply)['analysis_result']['outcome'], 'completed')
+
 
 class FailureRecordTest(unittest.TestCase):
     def test_reason_goes_to_the_private_event_and_the_dialogue(self):

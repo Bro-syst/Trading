@@ -2,7 +2,6 @@
 import argparse
 import os
 from functools import partial
-from importlib.util import find_spec
 import uvicorn
 from .app import create_app
 
@@ -27,7 +26,12 @@ def main():
         key=os.environ.get('OPENROUTER_API_KEY')
         if not args.ledger: p.error('--ledger is required with --enable-analysis')
         if not key: p.error('set OPENROUTER_API_KEY in the process environment')
-        if find_spec('jsonschema') is None: p.error('jsonschema is required for OpenRouter response validation')
+        # find_spec is not enough: a package built for another Python is found but fails to load.
+        try: import jsonschema  # noqa: F401
+        except ImportError as exc:
+            import sys
+            p.error(f'jsonschema cannot be loaded ({type(exc).__name__}: {exc}); it is required for OpenRouter response validation. '
+                    f'Python: {sys.executable} {sys.version.split()[0]}; install the requirements for this interpreter')
         from .run_analysis import run_analysis
         analysis_hook=partial(run_analysis,api_key=key)
 

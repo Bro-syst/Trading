@@ -252,7 +252,13 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
             response = _parse(_extract_json(content).encode('utf-8'))
         except ValueError as exc:
             return fail('invalid_response', f'ответ модели не является JSON: {exc}')
-        import jsonschema
+        try:
+            import jsonschema
+        except ImportError as exc:
+            # The answer was received but cannot be checked: a broken installation, not a bad answer.
+            import sys
+            return fail('internal_error', f'не удалось загрузить проверку ответа (jsonschema): {type(exc).__name__}: {exc}. '
+                        f'Интерпретатор: {sys.executable} (Python {sys.version.split()[0]}); зависимости должны быть установлены для него')
         names = set(schema['properties']['positions']['items']['properties']['fields']['items']['properties']['name']['enum'])
         response, notes = _normalize(response, context, names)
         try:
@@ -270,4 +276,4 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
     except OverflowError: return fail('resource_limit')
     except TimeoutError: return fail('timeout')
     except (urllib.error.URLError, ConnectionError, OSError) as exc: return fail('network', f'{type(exc).__name__}: {exc}')
-    except Exception as exc: return fail('invalid_response', f'{type(exc).__name__}: {exc}')
+    except Exception as exc: return fail('internal_error', f'внутренняя ошибка разбора: {type(exc).__name__}: {exc}')

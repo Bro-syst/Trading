@@ -407,6 +407,17 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
                 'SELECT rowid,data FROM dialogue WHERE task_id=? ORDER BY rowid',(task_id,))
             return {'schema_version':3,'items':items,'next_cursor':cursor}
 
+    @app.get('/local/v1/tasks/{task_id}/analysis-failure/{run_id}')
+    def analysis_failure(task_id:str,run_id:str):
+        # An extension outside the v3 schema: why a run failed and what the model answered, kept locally.
+        with store.connect() as db:
+            store.task(db,task_id)
+            for row in db.execute("SELECT data FROM events WHERE task_id=? AND kind='analysis_failure' ORDER BY id DESC",(task_id,)):
+                item=json.loads(row[0])
+                if item.get('run_id')==run_id:
+                    return {'schema_version':3,'failure':{k:item.get(k) for k in ('run_id','at','code','detail','http_status','content')}}
+        return {'schema_version':3,'failure':None}
+
     @app.get('/local/v1/tasks/{task_id}/analysis/{run_id}')
     def get_run(task_id:str,run_id:str):
         with store.connect() as db:
