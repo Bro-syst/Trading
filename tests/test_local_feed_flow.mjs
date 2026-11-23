@@ -82,7 +82,7 @@ feed.stop();
 const today = new Date(2026, 0, 1, 12);
 const sent = new Date(2026, 0, 1, 10).toISOString();
 const oldServer = createFeed({now: () => today, notify: () => {}, onTask: () => {}, api: async path => {
-  if (path === '/chats?refresh=force') return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '1', unanalysed: 9, unseen: 9}]};
+  if (path === '/chats?refresh=force') return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '1', unanalysed: 9, mapping: {archive_chat_id: 'chat', target_chat_id: 7, target_name: 'Портал', revision: '1'}, unseen: 9}]};
   if (path.startsWith('/chats?refresh=force&from=')) { const error = new Error('Проверьте заполненные поля.'); error.status = 400; throw error; }
   if (path.startsWith('/chats/chat/messages')) return {items: [{...rows[0], sent_at: sent}]};
   if (path === '/chats/chat/tasks') return {items: []};

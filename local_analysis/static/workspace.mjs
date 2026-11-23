@@ -20,6 +20,7 @@ const names = {
   result_too_large: 'Ответ превышает допустимый размер.',
   rate_limited: 'Слишком много попыток. Повторите позже.',
   invalid_input: 'Проверьте заполненные поля.',
+  target_platform_unsupported: 'Для записи нужен чат приложения на платформе Telegram. Выберите другой чат.',
   empty_input: 'Добавьте текст или файл.',
   file_too_large: 'Файл больше 20 МБ.',
   file_type_unsupported: 'Поддерживаются только PDF, PNG и JPEG.',
@@ -175,7 +176,8 @@ loginForm.addEventListener('submit', async event => {
     const session = await api('/login', {method: 'POST', body: {password: password.value}});
     await enter(session);
   } catch (error) {
-    notify(error);
+    // On the sign-in form a 401 means a wrong password, not an expired session.
+    notify(error?.status === 401 ? 'Неверный пароль. Пароль указан в credentials.txt каталога испытания; браузер мог подставить старый.' : error);
   } finally {
     password.value = '';
     button.disabled = false;

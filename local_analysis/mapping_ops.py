@@ -8,6 +8,10 @@ from .store import Fault
 from .submission import DefiniteRejection, UnknownReply
 
 
+# Server commands for sources (source-mapping-set, source-event-register) accept only Telegram chats.
+SUPPORTED_PLATFORM = 'telegram'
+
+
 def _error(code):
     return {'code': code, 'request_id': str(uuid4()), 'fields': None}
 
@@ -91,6 +95,20 @@ async def update(request, store, archive, target_client, body_parser, action):
         raise Fault(503, 'server_unavailable') from None
     except (UnknownReply, OSError, ValueError):
         raise Fault(503, 'server_unavailable') from None
+    if target.get('platform') != SUPPORTED_PLATFORM:
+        # The server registers sources only for Telegram chats. Refusing here, before any write, is
+        # definite and leaves nothing half-sent; an unknown outcome would block this chat for good.
+        with store.transaction() as db:
+            pending = db.execute('SELECT state FROM mapping_operations WHERE key=?', (key,)).fetchone()
+            existing = db.execute('SELECT status,response FROM operations WHERE key=?', (key,)).fetchone()
+            if pending['state'] == 'sending':
+                raise Fault(503, 'server_unavailable')
+            if pending['state'] != 'pending':
+                return JSONResponse(json.loads(existing['response']), status_code=existing['status'])
+            error = _error('target_platform_unsupported')
+            db.execute("UPDATE mapping_operations SET state='rejected' WHERE key=?", (key,))
+            db.execute('UPDATE operations SET status=422,response=? WHERE key=?', (store.encode(error), key))
+        return JSONResponse(error, status_code=422)
     with store.transaction() as db:
         pending = db.execute('SELECT state FROM mapping_operations WHERE key=?', (key,)).fetchone()
         existing = db.execute('SELECT status,response FROM operations WHERE key=?', (key,)).fetchone()

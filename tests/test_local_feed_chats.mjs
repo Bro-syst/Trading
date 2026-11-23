@@ -19,9 +19,10 @@ const find = (root, test) => { const match = list(root).find(test); assert.ok(ma
 
 const chat = (id, name, extra) => ({id, name, telegram_chat_id: '-100' + id, unanalysed: 0, questions: 0, unseen: 0, ready_positions: 0,
   last_received_at: '2026-11-20T10:00:00Z', ...extra});
+const mapped = {archive_chat_id: 'x', target_chat_id: 7, target_name: 'Портал', revision: '1'};
 const chats = [
-  chat('a', 'Mercury Finance', {unanalysed: 12, unseen: 3, last_received_at: '2026-11-23T09:00:00Z'}),
-  chat('b', 'Альфа поставки', {unanalysed: 0, questions: 2, ready_positions: 1, last_received_at: '2026-11-23T11:00:00Z'}),
+  chat('a', 'Mercury Finance', {mapping: mapped, unanalysed: 12, unseen: 3, last_received_at: '2026-11-23T09:00:00Z'}),
+  chat('b', 'Альфа поставки', {mapping: mapped, unanalysed: 0, questions: 2, ready_positions: 1, last_received_at: '2026-11-23T11:00:00Z'}),
   chat('c', 'Бета клиенты', {unanalysed: 40, last_received_at: '2026-11-21T08:00:00Z'}),
 ];
 const api = async path => {
@@ -45,6 +46,9 @@ const row = name => find(feed.element, n => n.tagName === 'button' && n.classNam
 const pills = name => list(row(name)).filter(n => n.className === 'pill').map(n => `${n.dataset.kind}:${n.textContent}`);
 assert.deepEqual(pills('Mercury Finance'), ['new:12']);
 assert.deepEqual(pills('Альфа поставки'), ['questions:2', 'ready:1']);
+// A chat without a link to a portal chat is marked: nothing can be written for it.
+assert.ok(!pills('Mercury Finance').includes('unmapped:⚠'));
+assert.ok(pills('Бета клиенты').includes('unmapped:⚠'));
 assert.match(row('Mercury Finance').title, /Необработано за все дни: 12 · Вопросы: 0 · Непросмотрено за все дни: 3/);
 assert.equal(find(row('Mercury Finance'), n => n.className === 'chat-name').dataset.unseen, 'true');
 assert.equal(find(row('Бета клиенты'), n => n.className === 'chat-name').dataset.unseen, undefined);

@@ -38,7 +38,7 @@ const api = async (path, options) => {
   if (path === '/chats?refresh=force') return {items:[{id:'chat', name:'Источник', telegram_chat_id:'1'}]};
   if (path === '/chats/chat/messages') return {items:rows};
   if (path === '/chats/chat/tasks') return {items:[]};
-  if (path === '/target-chats') return {items:[{id:7,name:'Целевой чат',platform:'telegram'}]};
+  if (path.startsWith('/target-chats')) return {items:[{id:7,name:'Целевой чат',platform:'telegram'}]};
   if (path === '/mappings') return {mapping:{archive_chat_id:'chat',target_chat_id:7,target_name:'Целевой чат',revision:'1'}};
   if (path === '/tasks') return {task:{id:'task', chat_id:'chat', ...options.body}};
   throw Error(`unexpected ${path}`);
@@ -54,7 +54,7 @@ await find(view.element, node => node.tagName === 'button' && node.textContent =
 const mappingSelect = find(view.element, node => node.attributes['aria-label'] === 'Чат приложения');
 mappingSelect.value = '7';
 const mappingBox = find(view.element, node => node.className === 'mapping-box');
-const mappingReason = find(mappingBox, node => node.tagName === 'input');
+const mappingReason = find(find(mappingBox, node => node.tagName === 'label' && node.children.some(child => child.textContent === 'Причина выбора')), node => node.tagName === 'input');
 mappingReason.value = 'Выбор источника';
 await find(view.element, node => node.tagName === 'button' && node.textContent === 'Сохранить привязку').fire('click');
 assert.equal(calls.find(call => call.path === '/mappings').options.body.target_chat_id, 7);

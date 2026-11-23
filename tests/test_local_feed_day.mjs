@@ -35,7 +35,7 @@ const api = async path => {
     chatPaths.push(path);
     // The counters depend on the window the browser asked for.
     const counted = new URL(path, 'http://local').searchParams.has('from');
-    return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '-1004386628221', unanalysed: counted ? 2 : 7, unseen: counted ? 1 : 4}]};
+    return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '-1004386628221', mapping: {archive_chat_id: 'chat', target_chat_id: 7, target_name: 'Портал', revision: '1'}, unanalysed: counted ? 2 : 7, unseen: counted ? 1 : 4}]};
   }
   if (path.startsWith('/chats/chat/messages')) { messagePaths.push(path); return {items: rows}; }
   if (path === '/chats/chat/tasks') return {items: []};

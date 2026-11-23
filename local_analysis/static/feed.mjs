@@ -152,7 +152,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   const state = {
     chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
-    mappingOptions: [], mappingCursor: null, mappingTarget: '', mappingReason: '', mappingHistory: null, memberships: new Map(), busy: false,
+    mappingOptions: [], mappingCursor: null, mappingQuery: '', mappingTarget: '', mappingReason: '', mappingHistory: null, memberships: new Map(), busy: false,
     fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '',
     // The shared day follows the current date until the operator picks another one.
     global: initialDay === 'all' ? {mode: 'all'} : {mode: 'today'}, overrides: new Map(),
@@ -564,6 +564,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       item.append(name);
       const pills = element('span', 'chat-pills');
       const pill = (kind, text, hint) => { const node = element('span', 'pill', text); node.dataset.kind = kind; node.title = hint; pills.append(node); };
+      if (!chat.mapping) pill('unmapped', '⚠', 'Нет привязки к чату приложения: запись невозможна');
       if (!counted || chat.unanalysed === null || chat.unanalysed === undefined) pill('unknown', '?', 'Необработано: неизвестно');
       else if (chat.unanalysed > 0) pill('new', chat.unanalysed, `Необработано${suffix}: ${chat.unanalysed}`);
       if (chat.questions > 0) pill('questions', chat.questions, `Открытых вопросов: ${chat.questions}`);
@@ -658,7 +659,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const box = element('div', 'mapping-box');
     const summary = chat.mapping
       ? `Чат приложения: ${chat.mapping.target_name} · ${chat.mapping.target_chat_id}`
-      : 'Чат приложения не выбран';
+      : 'Чат приложения не выбран: запись невозможна, пока чат не привязан';
     box.append(element('span', 'mapping-summary', summary));
     box.append(action(state.mappingHistory ? 'Скрыть историю' : 'История привязки', () => run(async () => {
       if (state.mappingHistory) { state.mappingHistory = null; render(); return; }
@@ -703,10 +704,17 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       box.append(list);
     }
     // The form opens even when the list cannot be read, so the reason is visible next to the button.
+    // The list is searched by name: the chat's own name (without the WhatsApp prefix) is the first guess.
+    const targetsPath = (cursor = null) => {
+      const params = new URLSearchParams();
+      if (state.mappingQuery) params.set('query', state.mappingQuery);
+      if (cursor) params.set('cursor', cursor);
+      return '/target-chats' + (params.size ? '?' + params : '');
+    };
     const loadTargets = async () => {
       state.mappingError = '';
       try {
-        const result = await api('/target-chats');
+        const result = await api(targetsPath());
         state.mappingOptions = result.items || [];
         state.mappingCursor = result.next_cursor || null;
       } catch (error) {
@@ -716,6 +724,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     };
     box.append(action(state.mappingOpen ? 'Отмена' : chat.mapping ? 'Изменить' : 'Привязать', () => run(async () => {
       if (state.mappingOpen) { state.mappingOpen = false; state.mappingError = ''; render(); return; }
+      state.mappingQuery = (isManualChat(chat) ? manualName(chat) : String(chat.name || '')).trim().slice(0, 200);
       await loadTargets();
       state.mappingOpen = true;
       state.mappingTarget = '';
@@ -726,16 +735,28 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       box.append(element('p', 'warning', state.mappingError));
       box.append(action('Повторить загрузку', () => run(async () => { await loadTargets(); render(); }), 'button-secondary'));
     } else if (!state.mappingOptions.length) {
-      box.append(element('p', 'warning', 'На сервере нет чатов для привязки. Создайте чат на сервере или проверьте подключение.'));
+      box.append(element('p', 'warning', state.mappingQuery
+        ? `В портале нет чата с названием «${state.mappingQuery}». Создайте его в портале (платформа Telegram) и нажмите «Повторить загрузку» или найдите по другому названию.`
+        : 'На сервере нет чатов для привязки. Создайте чат на сервере или проверьте подключение.'));
     }
+    const search = textField('Поиск чата по названию', 'Часть названия чата в портале');
+    search.input.value = state.mappingQuery;
+    const find = () => run(async () => { state.mappingQuery = search.input.value.trim().slice(0, 200); await loadTargets(); render(); });
+    search.input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault?.(); find(); } });
+    box.append(search.wrap, action('Найти', find, 'button-secondary'));
+    if (state.mappingQuery) box.append(action('Показать все чаты', () => run(async () => { state.mappingQuery = ''; await loadTargets(); render(); }), 'button-text'));
     const select = element('select');
     select.setAttribute('aria-label', 'Чат приложения');
     const initial = element('option', '', 'Выберите чат приложения');
     initial.value = '';
     select.append(initial);
     for (const option of state.mappingOptions) {
-      const row = element('option', '', `${option.name} · ${option.platform} · ${option.id}`);
+      // Sources are registered on the server only for Telegram chats; offering others would end in a refusal.
+      const usable = option.platform === 'telegram';
+      const row = element('option', '', `${option.name} · ${option.platform} · ${option.id}` +
+        (usable ? '' : option.platform === 'unknown' ? ' — платформа не указана, запись невозможна' : ' — запись невозможна для этой платформы'));
       row.value = String(option.id);
+      row.disabled = !usable;
       select.append(row);
     }
     select.value = state.mappingTarget;
@@ -760,7 +781,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     }), 'button-primary');
     if (state.mappingOptions.length) box.append(select);
     if (state.mappingCursor) box.append(action('Показать ещё чаты', () => run(async () => {
-      const result = await api('/target-chats?cursor=' + encodeURIComponent(state.mappingCursor));
+      const result = await api(targetsPath(state.mappingCursor));
       state.mappingOptions.push(...(result.items || []));
       state.mappingCursor = result.next_cursor || null;
       render();

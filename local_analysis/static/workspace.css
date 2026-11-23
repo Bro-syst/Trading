@@ -93,6 +93,7 @@ button[aria-current=true], button[aria-pressed=true] { background: var(--accent-
 .pill { min-width: 22px; padding: 0 7px; border-radius: 999px; background: #e9edf1; color: #44545f; font-size: .76rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .pill[data-kind=new] { background: #1f6f9c; color: #fff; }
 .pill[data-kind=questions] { background: #fff1cf; color: #7a4d00; }
+.pill[data-kind=unmapped] { background: #fde8e6; color: #8a1f15; }
 .pill[data-kind=ready] { background: #d8f2e9; color: #0a5a4b; }
 .chat-own-day { color: var(--muted); font-size: .8rem; }
 .chat-count, .chat-time, .chat-id, .message-time, .message-meta, .message-empty, .empty-state p { color: var(--muted); font-size: .85rem; }
