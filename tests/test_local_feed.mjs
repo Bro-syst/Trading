@@ -53,11 +53,10 @@ assert.deepEqual(navigations, ['chat']);
 await find(view.element, node => node.tagName === 'button' && node.textContent === 'Привязать').fire('click');
 const mappingSelect = find(view.element, node => node.attributes['aria-label'] === 'Чат приложения');
 mappingSelect.value = '7';
-const mappingBox = find(view.element, node => node.className === 'mapping-box');
-const mappingReason = find(find(mappingBox, node => node.tagName === 'label' && node.children.some(child => child.textContent === 'Причина выбора')), node => node.tagName === 'input');
-mappingReason.value = 'Выбор источника';
+mappingSelect.fire('change');
 await find(view.element, node => node.tagName === 'button' && node.textContent === 'Сохранить привязку').fire('click');
 assert.equal(calls.find(call => call.path === '/mappings').options.body.target_chat_id, 7);
+assert.equal(calls.find(call => call.path === '/mappings').options.body.reason, 'Привязка чата оператором');
 for (const id of ['v2', 'v3', 'v4']) {
   const article = find(view.element, node => node.dataset.sourceVersion === id);
   const check = find(article, node => node.attributes['aria-label'] === 'Выбрать сообщение');

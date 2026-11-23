@@ -111,6 +111,8 @@ function rateDifference(source, final) {
   return (diff < 0n ? '-' : '') + String(magnitude / 1000000n) + (fractional ? '.' + fractional : '');
 }
 
+const MAPPING_REASON = 'Привязка чата оператором';
+
 export function createFeed({api, onTask, notify, onNavigate = () => {}, initialDay = 'today', now = () => new Date()}) {
   const root = element('div', 'feed-root');
   const dayBar = element('div', 'day-bar');
@@ -152,7 +154,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   const state = {
     chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
-    mappingOptions: [], mappingCursor: null, mappingQuery: '', mappingTarget: '', mappingReason: '', mappingHistory: null, memberships: new Map(), busy: false,
+    mappingOptions: [], mappingCursor: null, mappingQuery: '', mappingTarget: '', mappingHistory: null, memberships: new Map(), busy: false,
     fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '',
     // The shared day follows the current date until the operator picks another one.
     global: initialDay === 'all' ? {mode: 'all'} : {mode: 'today'}, overrides: new Map(),
@@ -430,7 +432,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     state.selectedFiles.clear();
     state.mappingOpen = false;
     state.mappingHistory = null;
-    state.mappingReason = ''; state.mappingTarget = ''; state.mappingError = '';
+    state.mappingTarget = ''; state.mappingError = '';
     state.memberships.clear();
     await refresh();
   };
@@ -703,7 +705,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       }
       box.append(list);
     }
-    // The form opens even when the list cannot be read, so the reason is visible next to the button.
+    // The form opens even when the list cannot be read, so the cause is visible next to the button.
     // The list is searched by name: the chat's own name (without the WhatsApp prefix) is the first guess.
     const targetsPath = (cursor = null) => {
       const params = new URLSearchParams();
@@ -760,20 +762,17 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       select.append(row);
     }
     select.value = state.mappingTarget;
-    const reason = textField('Причина выбора', 'Например: основной чат этого источника');
-    reason.input.value = state.mappingReason;
     let saveMapping;
-    // Save stays disabled until both fields are filled; the click handler checks again.
-    const sync = () => { if (saveMapping) saveMapping.disabled = !(select.value && reason.input.value.trim()); };
+    // Save stays disabled until a chat is chosen; the click handler checks again.
+    const sync = () => { if (saveMapping) saveMapping.disabled = !select.value; };
     select.addEventListener('change', () => { state.mappingTarget = select.value; sync(); });
-    reason.input.addEventListener('input', () => { state.mappingReason = reason.input.value; sync(); });
     saveMapping = action('Сохранить привязку', () => run(async () => {
-      if (!select.value || !reason.input.value.trim()) return notify('Выберите чат и укажите причину.');
+      if (!select.value) return notify('Выберите чат приложения.');
+      // The server keeps a reason with every mapping; for a plain link the operator has none to give.
       const op = await save('/mappings', {archive_chat_id: chat.id, target_chat_id: Number(select.value),
-        expected_revision: chat.mapping?.revision || null, reason: reason.input.value.trim()});
+        expected_revision: chat.mapping?.revision || null, reason: MAPPING_REASON});
       op.done();
       state.mappingOpen = false;
-      state.mappingReason = '';
       state.mappingTarget = '';
       state.mappingHistory = null;
       await refresh();
@@ -786,8 +785,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       state.mappingCursor = result.next_cursor || null;
       render();
     }), 'button-secondary'));
-    box.append(reason.wrap, saveMapping);
-    if (state.mappingOptions.length) box.append(element('p', 'muted', 'Выберите чат и укажите причину: без этого привязку сохранить нельзя.'));
+    box.append(saveMapping);
     sync();
     return box;
   }
@@ -1207,7 +1205,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       state.selectedFiles.clear();
       state.mappingOpen = false;
       state.mappingHistory = null;
-      state.mappingReason = ''; state.mappingTarget = ''; state.mappingError = '';
+      state.mappingTarget = ''; state.mappingError = '';
       state.memberships.clear();
     }
     state.active = next;

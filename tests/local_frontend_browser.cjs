@@ -79,7 +79,6 @@ async function main() {
       await target.waitFor({state:'visible'});
       await page.waitForFunction(() => document.querySelectorAll('select[aria-label="Чат приложения"] option').length > 1);
       await target.selectOption({index:1});
-      await page.getByLabel('Причина выбора').fill('Синтетическая привязка');
       await operation(page.getByRole('button', {name:'Сохранить привязку', exact:true}), 'POST', '/local/v1/mappings');
       await page.getByText('Привязка сохранена.', {exact:true}).waitFor({state:'visible'});
     }

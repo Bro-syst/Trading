@@ -27,7 +27,9 @@ const row = {id: 'm1', source_version_id: 'v1', chat_id: 'chat', text: 'Text', a
 const targetPaths = [];
 let targets = {error: new Error('Целевой сервер недоступен. Проверьте подключение.')};
 let gate = null;
-const api = async path => {
+const saved = [];
+const api = async (path, options = {}) => {
+  if (path === '/mappings') { saved.push(options.body); return {schema_version: 3, mapping: {revision: '1'}}; }
   if (path === '/chats?refresh=force') { if (gate) await gate; return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '1'}]}; }
   if (path === '/chats/chat/messages') return {items: [row]};
   if (path === '/chats/chat/tasks') return {items: []};
@@ -79,27 +81,23 @@ assert.ok(targetPaths.at(-1).startsWith('/target-chats?query=') && targetPaths.a
 await button(feed, 'Отмена').fire('click');
 targets = {items: [{id: 7, name: 'Целевой чат', platform: 'telegram'}]};
 
-// Saving is possible only with a chosen chat and a reason.
+// A chat is all a mapping needs: no reason is asked, a fixed one is sent for the server record.
 targets = {items: [{id: 7, name: 'Целевой чат', platform: 'telegram'}]};
 await button(feed, 'Привязать').fire('click');
 const select = find(feed.element, n => n.attributes['aria-label'] === 'Чат приложения');
-const reasonLabel = find(feed.element, n => n.tagName === 'label' && has(n, x => x.textContent === 'Причина выбора'));
-const reason = find(reasonLabel, n => n.tagName === 'input');
-assert.equal(reason.placeholder, 'Например: основной чат этого источника');
+assert.ok(!has(feed.element, n => n.textContent === 'Причина выбора'));
 assert.equal(button(feed, 'Сохранить привязку').disabled, true);
 select.value = '7'; select.fire('change');
-assert.equal(button(feed, 'Сохранить привязку').disabled, true);
-reason.value = 'Основной чат'; reason.fire('input');
 assert.equal(button(feed, 'Сохранить привязку').disabled, false);
-reason.value = '   '; reason.fire('input');
-assert.equal(button(feed, 'Сохранить привязку').disabled, true);
+await button(feed, 'Сохранить привязку').fire('click');
+assert.equal(saved.at(-1).reason, 'Привязка чата оператором');
+assert.equal(saved.at(-1).target_chat_id, 7);
 
-// The typed reason belongs to one chat and does not leak into another.
+// The chosen chat does not leak into the form of another chat.
 await feed.navigate('chat');
 assert.ok(!hasButton(feed, 'Сохранить привязку'));
 await button(feed, 'Привязать').fire('click');
-const freshReason = find(find(feed.element, n => n.tagName === 'label' && has(n, x => x.textContent === 'Причина выбора')), n => n.tagName === 'input');
-assert.equal(freshReason.value, '');
+assert.equal(button(feed, 'Сохранить привязку').disabled, true);
 await button(feed, 'Отмена').fire('click');
 
 // History opens and closes.
