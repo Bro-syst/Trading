@@ -111,6 +111,10 @@ class ToleranceTest(unittest.TestCase):
             return 200, [json.dumps({'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(self.answer(self.good))}}]}).encode()]
         run_analysis(self.context, {}, Cancellation(), api_key='x', validate_snapshot=lambda _: True, transport=transport)
         self.assertIn('single position of kind invoice that holds the company, bank and invoice fields together', sent[0])
+        # The price is the incoming rate; the VAT fields take the portal's list.
+        self.assertIn('the words "price" or "rate" (цена, ставка) with a percentage are the incoming rate', sent[0])
+        self.assertIn('terms.source_rate', sent[0])
+        self.assertIn('НДС 22%, НДС 20%, НДС 10%, НДС 7%, НДС 5%, НДС 0%, Безотчёт, Без НДС, не указан', sent[0])
 
     def test_broken_installation_is_not_reported_as_a_bad_answer(self):
         # A package built for another Python is found but cannot be loaded; the model's answer was fine.

@@ -107,4 +107,24 @@ assert.equal(view.element.className, 'editor editor-full');
 await find(view.element, n => n.className === 'screen-toggle').fire('click');
 assert.equal(view.element.className, 'editor');
 view.stop();
+
+// Without the INN and the incoming rate nothing is saved or prepared; the screen says what is missing.
+positions[0].raw_claims = [claim('company.name', 'ООО «Терминал Ильинка»', 'ООО «Терминал Ильинка»'), claim('bank.bik', '041203602', 'БИК 041203602'),
+  claim('bank.account', '40702810705710000378', 'Р/с 40702810705710000378'), claim('terms.vat_condition', 'Без НДС', 'Без НДС'), claim('terms.company_vat', 'в т.ч. НДС 20%', 'НДС 20%')];
+positions[0].card = empty();
+patches.length = 0; prepared.length = 0; notices.length = 0;
+const lacking = createEditor({api, onPrepare: (...args) => { prepared.push(args); }, notify: value => notices.push(String(value?.message ?? value))});
+await lacking.load(task);
+const lackingForm = find(lacking.element, n => n.tagName === 'form' && n.className === 'card-form');
+assert.equal(field(lackingForm, 'terms.vat_condition').value, 'Без НДС');
+assert.equal(field(lackingForm, 'terms.company_vat').value, 'НДС 20%');
+assert.match(find(lackingForm, n => n.className === 'prefill-summary').textContent, /Обязательно заполнить: ИНН, Входящая ставка, %\. Не найдено в тексте: Номер счёта, Сумма счёта\./);
+assert.match(find(lackingForm, n => n.className === 'prefill-summary').textContent, /Исходящая ставка не указана \(желательно\)\./);
+assert.equal(find(lacking.element, n => n.className === 'footer-note').textContent, 'Для записи нужны: ИНН, Входящая ставка, %');
+await find(lacking.element, n => n.tagName === 'button' && n.textContent === 'Подготовить к записи').fire('click');
+await sleep();
+assert.deepEqual(notices.at(-1), 'Заполните обязательные поля: ИНН, Входящая ставка, %.');
+assert.equal(patches.length, 0);
+assert.equal(prepared.length, 0);
+lacking.stop();
 console.log('editor review: full window, prefilled form, conflicts, source marks and save-then-prepare passed');

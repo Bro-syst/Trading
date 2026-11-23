@@ -50,9 +50,20 @@ const legends = all(form()).filter(n => n.tagName === 'legend').map(n => n.textC
 assert.deepEqual(legends.slice(0, 5), ['Компания', 'Реквизиты для оплаты', 'Цена и условия для клиента', 'Счёт', 'Текст для клиента']);
 const extra = find(form(), n => n.tagName === 'details' && n.className === 'form-extra');
 assert.equal(extra.open, false, 'empty rare fields stay folded');
-const mainKeys = ['company.name', 'company.inn', 'company.kpp', 'company.ogrn', 'bank.bik', 'bank.account', 'terms.source_rate', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color', 'invoice.number', 'invoice.amount', 'client_text'];
-assert.deepEqual(names.filter(name => all(extra).some(n => n.name === name)).sort().length, 16);
+const mainKeys = ['company.name', 'company.inn', 'company.kpp', 'company.ogrn', 'bank.bik', 'bank.account', 'terms.source_rate', 'terms.source_rate_original', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color', 'invoice.number', 'invoice.amount', 'client_text'];
+assert.deepEqual(names.filter(name => all(extra).some(n => n.name === name)).sort().length, 15);
 assert.equal(mainKeys.filter(key => all(extra).some(n => n.name === key)).length, 0, 'the main fields are not folded');
+
+// The VAT fields offer the portal's own list, with an empty "do not change" choice first.
+for (const key of ['terms.vat_condition', 'terms.company_vat']) {
+  const vat = field(form(), key);
+  assert.equal(vat.tagName, 'select', key);
+  assert.deepEqual(vat.children.map(n => n.value), ['', 'НДС 22%', 'НДС 20%', 'НДС 10%', 'НДС 7%', 'НДС 5%', 'НДС 0%', 'Безотчёт', 'Без НДС', 'не указан']);
+  assert.equal(vat.children[0].textContent, 'Не менять / не указан');
+}
+// Required fields are marked; the incoming rate sits with the other rates, in front of the folded part.
+const requiredLabels = all(form()).filter(n => n.tagName === 'label' && n.className === 'field required').map(n => n.children[0].textContent);
+assert.deepEqual(requiredLabels, ['Название компании *', 'ИНН *', 'БИК *', 'Расчётный счёт *', 'Входящая ставка, % *']);
 
 // Fixed vocabularies are lists.
 const colour = field(form(), 'terms.color');

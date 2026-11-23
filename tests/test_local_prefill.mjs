@@ -58,3 +58,24 @@ assert.equal(highlightParts(text, ['ИНН 4826139275']).map(part => part.text).
 assert.deepEqual(highlightParts(text, ['ИНН 4826', '4826139275']).filter(part => part.mark).map(part => part.text), ['ИНН 4826139275']);
 assert.deepEqual(highlightParts('', ['abc']), [{text: '', mark: false}]);
 console.log('prefill: formats, conflicts, exact source links and fragment highlighting passed');
+
+// VAT wordings become items of the portal's list; anything unclear is flagged, not guessed.
+import {VAT_VALUES, vatValue} from '../local_analysis/static/prefill.mjs';
+assert.deepEqual(VAT_VALUES, ['НДС 22%', 'НДС 20%', 'НДС 10%', 'НДС 7%', 'НДС 5%', 'НДС 0%', 'Безотчёт', 'Без НДС', 'не указан']);
+for (const [raw, expected] of [['Без НДС', 'Без НДС'], ['без ндс', 'Без НДС'], ['НДС 20%', 'НДС 20%'], ['в т.ч. НДС 20%', 'НДС 20%'], ['20% НДС', 'НДС 20%'],
+  ['НДС 22 %', 'НДС 22%'], ['безотчет', 'Безотчёт'], ['Безотчёт', 'Безотчёт'], ['не указан', 'не указан'], ['НДС не облагается', 'Без НДС'], ['НДС 18%', null], ['с ндс', null], ['', null]]) {
+  assert.equal(vatValue(raw), expected, String(raw));
+}
+assert.deepEqual(normalize('terms.vat_condition', 'Без НДС'), {value: 'Без НДС', ok: true});
+assert.deepEqual(normalize('terms.company_vat', 'НДС 10 %'), {value: 'НДС 10%', ok: true});
+assert.deepEqual(normalize('terms.vat_condition', 'с НДС'), {value: 'с НДС', ok: false});
+console.log('prefill: VAT list passed');
+
+// Only the wording of the price was recognised: the incoming rate is taken from it, marked for checking.
+const derived = planPrefill([claim('terms.source_rate_original', '7,5%', {uncertain: true, excerpt: 'Цена 7,5%'})], ['terms.source_rate', 'terms.source_rate_original']);
+assert.deepEqual([derived.get('terms.source_rate').state, derived.get('terms.source_rate').value, derived.get('terms.source_rate').claim, derived.get('terms.source_rate').excerpt], ['uncertain', '7.5', null, 'Цена 7,5%']);
+assert.equal(derived.get('terms.source_rate_original').value, '7,5%');
+// A real rate claim wins, and wording that is not a plain percentage is not turned into a rate.
+assert.equal(planPrefill([claim('terms.source_rate', '8'), claim('terms.source_rate_original', '7,5%')], ['terms.source_rate', 'terms.source_rate_original']).get('terms.source_rate').value, '8');
+assert.equal(planPrefill([claim('terms.source_rate_original', '7,5% + 1')], ['terms.source_rate', 'terms.source_rate_original']).has('terms.source_rate'), false);
+console.log('prefill: incoming rate from the price wording passed');

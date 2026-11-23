@@ -1,7 +1,7 @@
 import {checkRates} from './rates.mjs';
 /** Workspace for one task. All values returned by the service are rendered as text. */
 import {renderCompanyData} from './company-details.mjs';
-import {highlightParts, planPrefill} from './prefill.mjs';
+import {highlightParts, planPrefill, VAT_VALUES} from './prefill.mjs';
 
 export function suggestSelection(identity, candidate) {
   const company = {};
@@ -306,6 +306,10 @@ export function createEditor({ api, onPrepare, notify }) {
     const [group, name] = key.split('.');
     return position.card[group]?.[name] ?? '';
   };
+  // Required before a position can be prepared for writing: the same fields the local service checks.
+  const requiredKeys = ['company.name', 'company.inn', 'terms.source_rate', 'bank.bik', 'bank.account'];
+  const fieldName = key => fields.find(([name]) => name === key)?.[1] || key;
+  const missingRequired = cache => requiredKeys.filter(key => !String(cache.values[key] ?? '').trim());
   const renderOcr = container => {
     const box = el('details', null, 'ocr-panel');
     box.append(el('summary', 'Распознавание файлов'));
@@ -584,7 +588,7 @@ export function createEditor({ api, onPrepare, notify }) {
         prefill[key] = item;
         if (item.state === 'conflict') continue;
         values[key] = item.value;
-        if (!item.changed && ['message', 'file'].includes(item.claim.source_type) && !['company.kpp', 'company.ogrn'].includes(key)) attached[key] = item.claim;
+        if (!item.changed && item.claim && ['message', 'file'].includes(item.claim.source_type) && !['company.kpp', 'company.ogrn'].includes(key)) attached[key] = item.claim;
       }
       const rates = checkRates(values['terms.source_rate'], values['terms.markup_pp'], values['terms.final_rate']);
       const automaticFinal = !values['terms.final_rate'] && !explicitlyCleared('terms.final_rate') && rates.calculated !== undefined;
@@ -601,16 +605,18 @@ export function createEditor({ api, onPrepare, notify }) {
     const form = el('form', null, 'card-form');
     form.append(el('h3', 'Данные заявки'));
     {
-      const fieldLabel = key => fields.find(([name]) => name === key)?.[1] || key;
       const planned = Object.entries(cache.prefill || {});
-      const required = ['company.name', 'company.inn', 'bank.bik', 'bank.account', ...(cache.kind === 'invoice' ? ['invoice.number', 'invoice.amount'] : [])];
-      const review = planned.filter(([, item]) => item.state !== 'ok').map(([key]) => fieldLabel(key));
-      const missing = required.filter(key => !String(cache.values[key] ?? '').trim() && !(cache.prefill?.[key]?.state === 'conflict')).map(fieldLabel);
-      if (planned.length || missing.length) {
+      const review = planned.filter(([, item]) => item.state !== 'ok').map(([key]) => fieldName(key));
+      const lackingRequired = missingRequired(cache).filter(key => cache.prefill?.[key]?.state !== 'conflict').map(fieldName);
+      const notFound = (cache.kind === 'invoice' ? ['invoice.number', 'invoice.amount'] : [])
+        .filter(key => !String(cache.values[key] ?? '').trim() && cache.prefill?.[key]?.state !== 'conflict').map(fieldName);
+      const noFinal = !String(cache.values['terms.final_rate'] ?? '').trim();
+      if (planned.length || lackingRequired.length || notFound.length || noFinal) {
         const summary = el('p', null, 'prefill-summary');
-        summary.setAttribute('data-tone', review.length || missing.length ? 'attention' : 'ok');
-        summary.textContent = `Из текста заполнено полей: ${planned.filter(([, item]) => item.state !== 'conflict').length}.` +
-          (review.length ? ` Проверьте: ${review.join(', ')}.` : '') + (missing.length ? ` Не найдено в тексте: ${missing.join(', ')}.` : '');
+        summary.setAttribute('data-tone', review.length || lackingRequired.length ? 'attention' : 'ok');
+        summary.textContent = (planned.length ? `Из текста заполнено полей: ${planned.filter(([, item]) => item.state !== 'conflict').length}.` : '') +
+          (review.length ? ` Проверьте: ${review.join(', ')}.` : '') + (lackingRequired.length ? ` Обязательно заполнить: ${lackingRequired.join(', ')}.` : '') +
+          (notFound.length ? ` Не найдено в тексте: ${notFound.join(', ')}.` : '') + (noFinal ? ' Исходящая ставка не указана (желательно).' : '');
         form.append(summary);
       }
     }
@@ -650,12 +656,16 @@ export function createEditor({ api, onPrepare, notify }) {
     // Fixed vocabularies are choices, not free text: the server accepts only these values.
     const choices = {
       'terms.color': [['', 'не указан'], ['green', 'зелёный'], ['yellow', 'жёлтый']],
+      // The portal's own list; an empty choice leaves the VAT untouched.
+      'terms.vat_condition': [['', 'Не менять / не указан'], ...VAT_VALUES.map(value => [value, value])],
+      'terms.company_vat': [['', 'Не менять / не указан'], ...VAT_VALUES.map(value => [value, value])],
       'terms.delivery_day_type': [['', 'не указан'], ['working', 'рабочие'], ['calendar', 'календарные'], ['unspecified', 'не уточнено']],
     };
     const makeRow = key => {
       const label = labels.get(key);
-      const row = el('label', null, 'field');
-      row.append(el('span', label));
+      const required = requiredKeys.includes(key);
+      const row = el('label', null, required ? 'field required' : 'field');
+      row.append(el('span', required ? label + ' *' : label));
       const multiline = ['terms.conditions','terms.payment_purpose','terms.restrictions','invoice.description','client_text'].includes(key);
       let note = null;
       const input = el(choices[key] ? 'select' : multiline ? 'textarea' : 'input');
@@ -696,7 +706,7 @@ export function createEditor({ api, onPrepare, notify }) {
           }
         } else {
           note.textContent = {ok: 'из текста', uncertain: 'из текста · модель не уверена, проверьте', check: 'из текста · проверьте формат'}[planned.state] +
-            (planned.claim?.excerpt ? ' · «' + planned.claim.excerpt + '»' : '');
+            (planned.excerpt ? ' · «' + planned.excerpt + '»' : '');
         }
         row.append(note);
       }
@@ -719,13 +729,13 @@ export function createEditor({ api, onPrepare, notify }) {
     group('Компания', ['company.name', 'company.inn', 'company.kpp', 'company.ogrn'], 'grid');
     const bank = group('Реквизиты для оплаты', ['bank.bik', 'bank.account'], 'grid');
     bank.append(el('p', 'БИК и расчётный счёт обязательны. Проверка ключа: ' + ({unchecked: 'не выполнена', valid: 'ключ совпадает', invalid: 'ключ не совпадает', unsupported: 'тип счёта не поддерживается'}[position.card.bank?.check] || 'не выполнена') + '.', 'hint'));
-    const terms = group('Цена и условия для клиента', ['terms.source_rate', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color'], 'grid');
+    const terms = group('Цена и условия для клиента', ['terms.source_rate', 'terms.source_rate_original', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color'], 'grid');
     updateRates(); terms.append(rateWarning, rateSuggestion, applyRate);
     terms.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
     const invoiceBox = group('Счёт', ['invoice.number', 'invoice.amount'], 'grid');
     invoiceBox.hidden = cache.kind !== 'invoice';
     group('Текст для клиента', ['client_text']);
-    const extraKeys = ['terms.source_rate_original', 'terms.payment_purpose', 'terms.delivery_days_min', 'terms.delivery_days_max', 'terms.delivery_day_type',
+    const extraKeys = ['terms.payment_purpose', 'terms.delivery_days_min', 'terms.delivery_days_max', 'terms.delivery_day_type',
       'terms.restrictions', 'terms.conditions', 'terms.amount', 'terms.minimum', 'terms.currency'];
     const extraInvoiceKeys = ['invoice.date', 'invoice.due_date', 'invoice.currency', 'invoice.subject', 'invoice.vat', 'invoice.description'];
     // Rarely used fields stay closed unless they already hold a value, so nothing filled is ever hidden.
@@ -1448,6 +1458,9 @@ export function createEditor({ api, onPrepare, notify }) {
     // One action: whatever is typed is saved first, then the position goes to the final review.
     const action = button('Подготовить к записи', async () => {
       const cache = draftValues.get(position.position_id);
+      // The service refuses a position without these; say so before saving instead of after.
+      const missing = cache ? missingRequired(cache).map(fieldName) : [];
+      if (missing.length) { notify('Заполните обязательные поля: ' + missing.join(', ') + '.'); return; }
       if (cache?.dirty && saveForm) {
         if (!await saveForm()) return;
       }
@@ -1457,6 +1470,8 @@ export function createEditor({ api, onPrepare, notify }) {
     if (['deferred','completed'].includes(task.state) || !materialsComplete || detail.source_changed || position.prior_card_review_required || (task.run_id && (!ocrSnapshotKnown || lastRun?.freshness === 'unknown')) || ['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) action.disabled = true;
     prepareAction = action;
     const footer = el('div', null, 'editor-footer');
+    const lacking = draftValues.get(position.position_id) ? missingRequired(draftValues.get(position.position_id)).map(fieldName) : [];
+    if (lacking.length) footer.append(el('span', 'Для записи нужны: ' + lacking.join(', '), 'footer-note'));
     footer.append(action);
     mainPane.append(footer);
   };

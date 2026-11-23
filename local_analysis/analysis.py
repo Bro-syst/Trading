@@ -210,6 +210,9 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
                        'Return only a JSON object conforming to AnalysisResponseV3, without markdown fences or other text; all extracted facts are unconfirmed candidates. '
                        'Use only the field names listed in the schema; put anything else (for example a correspondent account or a bank name) into the reply text instead of inventing a field. '
                        'Every field value must be a string or null; keep amounts and rates as written in the source. '
+                       'In a message from a source, the words "price" or "rate" (цена, ставка) with a percentage are the incoming rate: put the number in terms.source_rate (for example "7,5%" gives "7.5") and the original wording in terms.source_rate_original; do not ask which kind of figure it is unless the message gives a clear reason. '
+                       'The company name, the INN and the incoming rate are required: look for each of them first. '
+                       'terms.vat_condition and terms.company_vat take one of: НДС 22%, НДС 20%, НДС 10%, НДС 7%, НДС 5%, НДС 0%, Безотчёт, Без НДС, не указан. '
                        'One message about one payment or one company is one position: for an invoice return a single position of kind invoice that holds the company, bank and invoice fields together, do not split the company into a second position. '
                        'Preserve provenance, uncertainty, conflicts and leading zeros. Use dialogue_ids for every field relying on user dialogue; do not infer its scope. Schema: ' + json.dumps(schema, ensure_ascii=False, separators=(',', ':')))
         if len(instruction) + len(text) > 200000: return fail('resource_limit')
