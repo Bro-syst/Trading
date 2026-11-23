@@ -235,5 +235,399 @@
       "error_code": null
     },
     "case": "Ожидание ответа"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": null,
+      "checked_at": null,
+      "status": "not_checked",
+      "candidates": [],
+      "selected_candidate_index": null,
+      "selection_reason": null,
+      "error_code": null
+    },
+    "case": "Устаревшая стадия not_checked без времени завершения"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": null,
+      "status": "pending",
+      "candidates": [],
+      "selected_candidate_index": null,
+      "selection_reason": null,
+      "error_code": null
+    },
+    "case": "Устаревшая стадия pending без времени завершения"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": true,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "match",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "0012345678",
+          "kpp": "001234567",
+          "ogrn": "0012345678901"
+        }
+      ],
+      "selected_candidate_index": 0,
+      "selection_reason": "Выбран оператором после сверки",
+      "error_code": null
+    },
+    "case": "Поздний завершённый ответ сохраняет исход match; актуальность вычисляется отдельно"
+  },
+  {
+    "schema": "DadataAssessment",
+    "valid": false,
+    "data": {
+      "kind": "dadata_assessment",
+      "assessment_id": "44444444-4444-4444-8444-444444444444",
+      "position_id": "22222222-2222-4222-8222-222222222222",
+      "position_revision": "7",
+      "target_instance_ref": "55555555-5555-4555-8555-555555555555",
+      "identity_snapshot": {
+        "kind": "company_identity",
+        "name": "ООО Пример",
+        "inn": "0012345678",
+        "kpp": "001234567",
+        "ogrn": "0012345678901"
+      },
+      "lookup_request_id": "33333333-3333-4333-8333-333333333333",
+      "checked_at": "2026-11-22T10:00:00Z",
+      "status": "stale",
+      "candidates": [
+        {
+          "name": "ООО Пример",
+          "inn": "0012345678",
+          "kpp": "001234567",
+          "ogrn": "0012345678901"
+        }
+      ],
+      "selected_candidate_index": 0,
+      "selection_reason": "Выбран оператором после сверки",
+      "error_code": null
+    },
+    "case": "Устаревание не заменяет исход status"
+  },
+  {
+    "case": "Завершённый документ с неопределённым покрытием",
+    "schema": "OcrDocument",
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "image/png",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "complete",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": [
+            "coverage_unknown"
+          ]
+        }
+      ],
+      "status": "complete",
+      "issues": [
+        "coverage_unknown"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "case": "Отсутствующий файл не является завершённым документом",
+    "schema": "OcrDocument",
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "image/png",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "complete",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": [
+            "coverage_unknown"
+          ]
+        }
+      ],
+      "status": "complete",
+      "issues": [
+        "file_missing"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "case": "Неначатое извлечение не содержит страниц",
+    "schema": "OcrDocument",
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "image/png",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "complete",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": [
+            "coverage_unknown"
+          ]
+        }
+      ],
+      "status": "not_attempted",
+      "issues": [
+        "unsupported"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "case": "Ошибка OCR несовместима с завершённым OCR страницы",
+    "schema": "PageExtraction",
+    "data": {
+      "page_number": 1,
+      "text_layer_state": "not_applicable",
+      "ocr_state": "complete",
+      "coverage": "unknown",
+      "text_layer": null,
+      "ocr_text": "Синтетический пример",
+      "issues": [
+        "ocr_failed"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "case": "Часть страниц извлечена, общее число неизвестно",
+    "schema": "OcrDocument",
+    "valid": true,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "application/pdf",
+      "total_pages": null,
+      "pages": [
+        {
+          "page_number": 3,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "complete",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": [
+            "coverage_unknown"
+          ]
+        }
+      ],
+      "status": "partial",
+      "issues": [
+        "corrupt"
+      ]
+    }
+  },
+  {
+    "case": "Полный документ требует достоверного числа страниц",
+    "schema": "OcrDocument",
+    "valid": false,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "application/pdf",
+      "total_pages": null,
+      "pages": [
+        {
+          "page_number": 3,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "complete",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": [
+            "coverage_unknown"
+          ]
+        }
+      ],
+      "status": "complete",
+      "issues": []
+    }
+  },
+  {
+    "case": "Частичное извлечение требует хотя бы одну извлечённую страницу",
+    "schema": "OcrDocument",
+    "valid": false,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "application/pdf",
+      "total_pages": null,
+      "pages": [],
+      "status": "partial",
+      "issues": [
+        "corrupt"
+      ]
+    }
+  },
+  {
+    "case": "complete не допускает failed текстового слоя без issue",
+    "schema": "OcrDocument",
+    "valid": false,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "image/png",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "failed",
+          "ocr_state": "complete",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": []
+        }
+      ],
+      "status": "complete",
+      "issues": []
+    }
+  },
+  {
+    "case": "complete не допускает failed OCR без issue",
+    "schema": "OcrDocument",
+    "valid": false,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "image/png",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "failed",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": []
+        }
+      ],
+      "status": "complete",
+      "issues": []
+    }
+  },
+  {
+    "case": "complete не допускает частичный OCR",
+    "schema": "OcrDocument",
+    "valid": false,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "image/png",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "not_applicable",
+          "ocr_state": "partial",
+          "coverage": "unknown",
+          "text_layer": null,
+          "ocr_text": "Синтетический пример",
+          "issues": []
+        }
+      ],
+      "status": "complete",
+      "issues": []
+    }
+  },
+  {
+    "case": "complete допускает not_attempted для неприменимого OCR",
+    "schema": "OcrDocument",
+    "valid": true,
+    "data": {
+      "kind": "ocr_document",
+      "file_version_id": "66666666-6666-4666-8666-666666666666",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime_type": "application/pdf",
+      "total_pages": 1,
+      "pages": [
+        {
+          "page_number": 1,
+          "text_layer_state": "present",
+          "ocr_state": "not_attempted",
+          "coverage": "unknown",
+          "text_layer": "Текст PDF",
+          "ocr_text": null,
+          "issues": []
+        }
+      ],
+      "status": "complete",
+      "issues": []
+    }
   }
 ]

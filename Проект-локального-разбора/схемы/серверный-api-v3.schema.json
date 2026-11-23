@@ -4,6 +4,8 @@
   "title": "Проект серверного агентского API — расширения v3",
   "description": "Проект; копия определений предыдущей версии и новые формы. Не действующий API.",
   "oneOf": [
+    {"$ref": "#/$defs/request_company-dadata-details-v3"},
+    {"$ref": "#/$defs/request_company-dadata-suggest-v3"},
     {
       "$ref": "#/$defs/request_company-dadata-lookup-v3"
     },
@@ -30,6 +32,9 @@
     },
     {
       "$ref": "#/$defs/request_company-find-v3"
+    },
+    {
+      "$ref": "#/$defs/request_prior-card-find-v3"
     }
   ],
   "$defs": {
@@ -3055,6 +3060,7 @@
       "additionalProperties": false
     },
     "Error": {
+      "description": "Project error envelope for an unambiguously resolved command and payload version 1. Pre-dispatch failures retain the existing path response and are not guaranteed to use this envelope.",
       "type": "object",
       "properties": {
         "schema_version": {
@@ -3796,6 +3802,14 @@
                   "revision": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "update_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "raw_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
                   },
                   "current": {
                     "enum": [
@@ -6963,7 +6977,7 @@
               "maxContains": 1
             },
             "card": {
-              "$ref": "#/$defs/CardInputV2"
+              "$ref": "#/$defs/CardInputV3"
             },
             "documents": {
               "type": "array",
@@ -7095,7 +7109,7 @@
             "changes": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/CardPatchV2"
+                  "$ref": "#/$defs/CardPatchV3"
                 },
                 {
                   "type": "null"
@@ -7158,7 +7172,7 @@
           ]
         },
         "card": {
-          "$ref": "#/$defs/CardInputV2"
+          "$ref": "#/$defs/CardInputV3"
         },
         "source_links": {
           "type": "array",
@@ -7382,6 +7396,45 @@
           "$ref": "#/$defs/response_position-confirm_existing-v3"
         }
       ]
+    },
+    "request_company-dadata-details-v3": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "company-dadata-details"
+        },
+        "payload": {
+          "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataDetailsRequest"
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "response_company-dadata-details-v3": {
+      "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataDetailsResponse"
+    },
+    "request_company-dadata-suggest-v3": {
+      "type": "object",
+      "properties": {
+        "command": {"const": "company-dadata-suggest"},
+        "payload": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "schema_version", "request_id", "query"],
+          "properties": {
+            "kind": {"const": "dadata_suggest_request"},
+            "schema_version": {"const": 3},
+            "request_id": {"type": "string", "format": "uuid"},
+            "query": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"}
+          }
+        }
+      },
+      "required": ["command", "payload"], "additionalProperties": false
+    },
+    "response_company-dadata-suggest-v3": {
+      "$ref": "urn:trading:telegram-enrichment:v3#/$defs/DadataLookupResponse"
     },
     "request_company-dadata-lookup-v3": {
       "type": "object",
@@ -7993,7 +8046,58 @@
       ],
       "description": "Project only, not a running API. The feature marker asserts the complete documented operator-decision contract, including atomicity, idempotency, readback, mapping and history; listing command versions alone is insufficient. Discovery cannot prove actual behavior: independent conformance tests remain necessary. Require matching instance_ref; an unsupported capabilities v2 request is not proof of support. Reject duplicate command names and inconsistent declarations."
     },
+    "ErrorV2": {
+      "description": "Project error envelope for an unambiguously resolved command and payload version 2. Pre-dispatch failures retain the existing path response and are not guaranteed to use this envelope.",
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "error": {
+          "$ref": "#/$defs/ErrorBody"
+        }
+      },
+      "required": [
+        "schema_version",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "ErrorBody": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "fields",
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
     "ErrorV3": {
+      "description": "Project error envelope for an unambiguously resolved command and payload version 3. A definite position_conflict on position-confirm requires separate position-show with the original namespace and UUID on the same authorized target; that observation is not successful operation readback. Pre-dispatch failures retain the existing path response and need not use this envelope.",
       "type": "object",
       "properties": {
         "schema_version": {
@@ -8395,19 +8499,15 @@
                 "maxLength": 128
               },
               "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "inn": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^([0-9]{10}|[0-9]{12})$"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "inn_status": {
@@ -8419,25 +8519,15 @@
                 ]
               },
               "kpp": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^[0-9]{9}$"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "ogrn": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^([0-9]{13}|[0-9]{15})$"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "string",
+                  "null"
                 ]
               }
             }
@@ -8456,6 +8546,387 @@
           ]
         }
       }
+    },
+    "PriorCardRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "term_id",
+        "offer_id",
+        "message_id"
+      ],
+      "properties": {
+        "term_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "PriorCardFilter": {
+      "description": "Exact term lookup or a bounded comparison search. Both dates are inclusive. The server validates their order and a maximum 31-day inclusive period, a non-blank trimmed query, and a cursor bound to the target and filters.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "term_id"
+          ],
+          "properties": {
+            "kind": {
+              "const": "by_term"
+            },
+            "term_id": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "from",
+            "to",
+            "q",
+            "cursor",
+            "limit"
+          ],
+          "properties": {
+            "kind": {
+              "const": "by_text"
+            },
+            "from": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "to": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "q": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "\\S"
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        }
+      ]
+    },
+    "PriorCardFindRequestData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "chat_id",
+        "filter"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "chat_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "filter": {
+          "$ref": "#/$defs/PriorCardFilter"
+        }
+      }
+    },
+    "PriorCardCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "revision",
+        "chat_id",
+        "date",
+        "state",
+        "card_type",
+        "company_name",
+        "inn",
+        "inn_status",
+        "invoice_number",
+        "subject",
+        "source_rate",
+        "source_rate_status"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/PriorCardRef"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "chat_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "card_type": {
+          "enum": [
+            "company",
+            "invoice"
+          ]
+        },
+        "company_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "invoice_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_rate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Exact persisted rate string, not a canonical v3 write value; exponent and leading zeros can be retained."
+        },
+        "inn_status": {
+          "enum": [
+            "present",
+            "missing",
+            "invalid_format"
+          ]
+        },
+        "source_rate_status": {
+          "enum": [
+            "valid",
+            "missing",
+            "invalid_format"
+          ]
+        }
+      },
+      "description": "Lossless projection of persisted comparison strings; null means no stored value, empty or whitespace strings remain unchanged. inn_status describes syntax, not verification. Date is the stored source date; revision compares the projection at recheck. The legacy reference does not assert a Telegram observation or v3 position identity.",
+      "if": {
+        "properties": {
+          "card_type": {
+            "const": "company"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "invoice_number": {
+            "type": "null"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source_rate_status": {
+                "enum": [
+                  "valid",
+                  "invalid_format"
+                ]
+              }
+            },
+            "required": [
+              "source_rate_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source_rate": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PriorCardFindResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/PriorCardCandidate"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "description": "One page from the chosen server chat. By-term requests return at most one result and a null cursor. Empty is a successful read with no candidates in that scope, not evidence that the loaded history is complete."
+    },
+    "request_prior-card-find-v3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "payload"
+      ],
+      "properties": {
+        "command": {
+          "const": "prior-card-find"
+        },
+        "payload": {
+          "$ref": "#/$defs/PriorCardFindRequestData"
+        }
+      }
+    },
+    "response_prior-card-find-v3": {
+      "$ref": "#/$defs/PriorCardFindResult"
+    },
+    "V3SourceRate": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,6})?(?![\\s\\S])"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "V3MarkupPp": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]{0,5})(\\.[0-9]{1,6})?(?![\\s\\S])"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "V3FinalRate": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,6})?(?![\\s\\S])"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "V3RateFields": {
+      "type": "object",
+      "properties": {
+        "source_rate": {
+          "$ref": "#/$defs/V3SourceRate"
+        },
+        "markup_pp": {
+          "$ref": "#/$defs/V3MarkupPp"
+        },
+        "final_rate": {
+          "$ref": "#/$defs/V3FinalRate"
+        }
+      },
+      "description": "Canonical writable rates v3. Service uses exact decimal arithmetic and validates any supplied final rate against both known operands."
+    },
+    "CardInputV3": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CardInputV2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "terms": {
+              "$ref": "#/$defs/V3RateFields"
+            }
+          }
+        }
+      ]
+    },
+    "CardPatchV3": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CardPatchV2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "terms": {
+              "$ref": "#/$defs/V3RateFields"
+            }
+          }
+        }
+      ]
     }
   }
 }

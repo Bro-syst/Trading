@@ -7,6 +7,7 @@ require('./форматы.cjs').addFormats(ajv);
 for (const name of ['серверный-api.schema.json','ocr-dadata-v3.schema.json','серверный-api-v3.schema.json','локальный-api-v3.schema.json','ответ-агента-v3.schema.json','внутренний-обмен-v1.schema.json']) ajv.addSchema(read(name));
 const schema = ajv.getSchema('urn:trading:internal-exchange:v1');
 const contextSchema = ajv.getSchema('urn:trading:internal-exchange:v1#/$defs/RunContext');
+const journalSchema = ajv.getSchema('urn:trading:internal-exchange:v1#/$defs/DialogueApplicationJournal');
 const analysisSchema = ajv.getSchema('urn:trading:internal-exchange:v1#/$defs/AnalysisResult');
 const extractionSchema = ajv.getSchema('urn:trading:internal-exchange:v1#/$defs/ExtractionResult');
 const lookupSchema = ajv.getSchema('urn:trading:internal-exchange:v1#/$defs/LookupOutcome');
@@ -156,3 +157,344 @@ const mutations=[
 for(const mutate of mutations){const changed=structuredClone(flow); mutate(changed); if(validCross(changed)) throw new Error('не обнаружена подмена');}
 console.log(`OK: общая внутренняя фикстура, строгие v3 DTO, текст без файла, ожидающий файл, таймаут, отмена, внутренняя сверка, ${mutations.length} отрицательных нарушений.`);
 console.log('Границы: изображения страниц — синтетические заглушки, OCR и сетевые вызовы не выполнялись; семантика проверена выборочно.');
+
+// Выборочные семантические проверки, которые JSON Schema не может выразить.
+function extractionBelongs(c, x) {
+  const f=c.file_versions.find(v=>v.file_version_id===x.file_version_id), d=x.document;
+  if (!f || x.task_id!==c.task_id || x.run_id!==c.run_id || x.task_revision!==c.task_revision) return false;
+  if (d && (d.file_version_id!==f.file_version_id || d.sha256!==f.sha256)) return false;
+  if (f.availability==='missing') return !!d && d.status==='not_attempted' && d.issues.includes('file_missing') && d.pages.length===0 && x.prepared_pages.length===0;
+  if (d && (new Set(d.pages.map(p=>p.page_number)).size!==d.pages.length || d.pages.some(p=>d.total_pages!==null && p.page_number>d.total_pages))) return false;
+  return new Set(x.prepared_pages.map(p=>p.page_number)).size===x.prepared_pages.length && x.prepared_pages.every(p=>p.file_version_id===f.file_version_id && d && d.pages.some(q=>q.page_number===p.page_number));
+}
+if (!extractionBelongs(flow.context,flow.extraction) || !extractionBelongs(missing.context,missing.extraction)) throw new Error('неверная принадлежность извлечения');
+for (const mutate of [
+  x=>x.document.file_version_id='99999999-9999-4999-8999-999999999999',
+  x=>x.prepared_pages.push(structuredClone(flow.extraction.prepared_pages[0])),
+  x=>x.document.pages.push(structuredClone(flow.extraction.document.pages[0])),
+  x=>x.document.sha256='f'.repeat(64),
+]) { const x=structuredClone(missing.extraction); mutate(x); if(extractionBelongs(missing.context,x)) throw new Error('подмена ожидающего файла'); }
+for (const mutate of [
+  x=>x.document.file_version_id='99999999-9999-4999-8999-999999999999',
+  x=>x.prepared_pages[0].file_version_id='99999999-9999-4999-8999-999999999999',
+  x=>x.prepared_pages[0].page_number=99,
+  x=>x.document.pages.push(structuredClone(x.document.pages[0])),
+]) { const x=structuredClone(flow.extraction); mutate(x); if(extractionBelongs(flow.context,x)) throw new Error('подмена полученного файла'); }
+for (const code of ['encrypted_file','file_too_large','time_limit','memory_limit','budget_exceeded']) {
+  const x=structuredClone(cancelled); x.outcome='failed'; x.error.code=code;
+  if(!extractionSchema(x)) throw new Error('нет кода '+code);
+}
+const repeat=read('внутренний-обмен-v1-повторный-диалог.пример.json');
+// Структурные границы DTO; транспортные потоковые бюджеты требуют реализации.
+const modelSchema=ajv.getSchema('urn:trading:analysis-response:v3');
+const modelAtLimit=structuredClone(repeat.analysis.response);
+modelAtLimit.reply='x'.repeat(50000);
+if(!modelSchema(modelAtLimit)) throw new Error('граница строки модели');
+for(const mutate of [
+ x=>x.reply='x'.repeat(50001),
+ x=>x.positions[0].fields[0].value='x'.repeat(50001),
+ x=>x.positions[0].fields=Array.from({length:501},()=>structuredClone(x.positions[0].fields[0])),
+ x=>x.questions=Array.from({length:101},()=>({text:'?',position_ids:[],source_ids:[],file_ids:[],draft_refs:[]})),
+ x=>x.positions[0].fields[0].dialogue_ids=Array.from({length:21},(_,i)=>`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`),
+]) { const x=structuredClone(repeat.analysis.response); mutate(x); if(modelSchema(x)) throw new Error('принят превышенный структурный лимит модели'); }
+const decisionSchema=ajv.getSchema('urn:trading:local-api:v3#/$defs/LocalDecision');
+const evidenceSchema=ajv.getSchema('urn:trading:local-api:v3#/$defs/LocalEvidence');
+const serverEvidenceSchema=ajv.getSchema('urn:trading:server-api:v3#/$defs/EvidenceV2');
+function repeatBelongs(f) {
+  const c=f.context, ids=new Set(c.selected_positions.map(p=>p.position_id)), qs=new Map(c.questions.map(q=>[q.id,q]));
+  const j=f.application_journal, d=c.dialogue.find(d=>d.role==='user' && d.dialogue_id===j.dialogue_id);
+  const positions=f.analysis.response.positions, auth=f.authorization;
+  if (!contextSchema(c) || !analysisSchema(f.analysis) || !journalSchema(j) || !auth.task_access || auth.dialogue_id!==j.dialogue_id ||
+      f.analysis.task_id!==c.task_id || f.analysis.run_id!==c.run_id || f.analysis.task_revision!==c.task_revision ||
+      f.analysis.response.task_id!==c.task_id || f.analysis.response.task_revision!==c.task_revision || c.task_revision!==f.current_task_revision ||
+      ids.size!==c.selected_positions.length || qs.size!==c.questions.length || new Set(c.dialogue.map(x=>x.dialogue_id)).size!==c.dialogue.length ||
+      c.selected_positions.some(p=>f.current_position_revisions[p.position_id]!==p.position_revision || !p.source_ids.every(id=>c.message_versions.some(m=>m.source_version_id===id)) || !p.file_ids.every(id=>c.file_versions.some(v=>v.file_version_id===id))) ||
+      c.questions.some(q=>q.position_ids.some(id=>!ids.has(id) || !auth.position_ids.includes(id))) ||
+      c.dialogue.some(x=>x.position_ids.some(id=>!ids.has(id) || !auth.position_ids.includes(id)) ||
+        x.question_ids.some(id=>!qs.has(id) || !auth.question_ids.includes(id) || qs.get(id).position_ids.some(p=>!x.position_ids.includes(p)))) ||
+      j.run_id!==c.run_id || !d || !equal(j.question_ids,d.question_ids) || j.question_ids.some(id=>!auth.question_ids.includes(id)) ||
+      positions.some(p=>!ids.has(p.position_id) || !auth.position_ids.includes(p.position_id) || p.fields.some(v=>v.source_type!=='unknown' || v.reference_id!==null || !v.uncertain || !v.dialogue_ids.length || v.dialogue_ids.some(id=>{const entry=c.dialogue.find(x=>x.dialogue_id===id); return !entry || entry.role!=='user' || !entry.position_ids.includes(p.position_id);})))) return false;
+  const seen=new Set(), decisions=new Map(f.current_manual_decisions.map(d=>[d.decision_id,d]));
+  if (decisions.size!==f.current_manual_decisions.length) return false;
+  return c.manual_values.every(v=>{
+    const d=decisions.get(v.decision_id), key=v.position_id+'|'+v.field+'|'+v.item_id;
+    if (seen.has(key)) return false; seen.add(key);
+    return ids.has(v.position_id) && auth.position_ids.includes(v.position_id) && d && decisionSchema(d) &&
+      d.position_id===v.position_id &&
+      d.subject.type==='field' && d.subject.field===v.field && d.subject.item_id===v.item_id &&
+      (v.field==='terms.groups' ? v.item_id!==null : v.item_id===null) &&
+      d.subject.value===v.value && ((d.subject.outcome==='set' && v.value!==null) || (d.subject.outcome==='clear' && v.value===null));
+  });
+}
+function confirmationsMatch(f) {
+  if (!repeatBelongs(f) || f.patch_task_revision!==f.current_patch_task_revision || f.manual_confirmations.length!==f.analysis.response.positions.length) return false;
+  const seen=new Set();
+  return f.manual_confirmations.every(({explicit_patch,operator_value,decision:d,evidence:e,server_evidence:se})=>{
+    const p=f.analysis.response.positions.find(p=>p.position_id===d.position_id), v=p?.fields.find(v=>v.name===d.subject.field);
+    const key=d.position_id+'|'+d.subject.field+'|'+d.subject.item_id;
+    if (seen.has(key)) return false; seen.add(key);
+    return explicit_patch===true && decisionSchema(d) && evidenceSchema(e) && serverEvidenceSchema(se) &&
+      se.assertion_id===e.assertion_id && se.field===e.field && se.value===e.value && se.item_id===e.item_id &&
+      se.source.type==='user' && se.source.reference_id===d.decision_id && se.source.decision_id===d.decision_id &&
+      equal(se.source.scope,e.source.scope) && se.source.decided_at===e.source.decided_at && d.draft_revision===f.patch_position_revisions[d.position_id] &&
+      d.subject.type==='field' && d.subject.outcome==='set' && d.subject.item_id===null && v && d.subject.value===operator_value &&
+      e.field===d.subject.field && e.item_id===d.subject.item_id && e.value===d.subject.value && e.source.type==='user' &&
+      e.source.decision_id===d.decision_id && equal(e.source.scope,[d.position_id]) && e.source.decided_at===d.decided_at;
+  });
+}
+if(!repeatBelongs(repeat) || !confirmationsMatch(repeat) || repeat.context.questions.length!==2 || repeat.context.questions.some(q=>q.state!=='open')) throw new Error('повторный диалог или ручное подтверждение');
+for(const mutate of [
+ f=>f.current_task_revision='late', f=>f.current_position_revisions[f.returned_position_id]='late',
+ f=>f.application_journal.dialogue_id='99999999-9999-4999-8999-999999999999',
+ f=>f.context.questions[0].position_ids=['99999999-9999-4999-8999-999999999999'],
+ f=>f.context.dialogue[1].question_ids=['99999999-9999-4999-8999-999999999999'],
+ f=>f.application_journal.question_ids=[f.context.questions[1].id], f=>f.application_journal.run_id='99999999-9999-4999-8999-999999999999',
+ f=>f.authorization.task_access=false, f=>f.authorization.position_ids=[], f=>f.authorization.question_ids=[],
+ f=>f.analysis.response.positions[1].fields[0].dialogue_ids=[f.context.dialogue[3].dialogue_id], // реплика только для первой позиции
+ f=>f.analysis.response.positions[0].fields[0].dialogue_ids=[f.context.dialogue[2].dialogue_id], // пустая область
+ f=>f.analysis.response.positions[0].fields[0].dialogue_ids=[f.context.dialogue[0].dialogue_id], // реплика модели
+ f=>f.analysis.response.positions[0].fields[0].dialogue_ids=['99999999-9999-4999-8999-999999999999'],
+ f=>f.analysis.response.positions[0].fields[0].dialogue_ids=[],
+ f=>delete f.analysis.response.positions[0].fields[0].dialogue_ids,
+ f=>f.analysis.response.positions[0].fields[0].source_type='user',
+ f=>f.analysis.response.positions[0].fields[0].uncertain=false,
+ f=>f.analysis.response.positions[0].position_id='99999999-9999-4999-8999-999999999999',
+ f=>f.context.dialogue[0].dialogue_id=f.context.dialogue[1].dialogue_id,
+ f=>f.context.dialogue[1].position_ids=[f.context.selected_positions[0].position_id],
+ f=>f.context.dialogue[2].position_ids=['99999999-9999-4999-8999-999999999999'],
+ f=>delete f.context.dialogue[2].position_ids,
+ f=>f.context.manual_values[0].item_id=f.context.manual_values[1].item_id,
+ f=>f.context.manual_values[0].decision_id=f.context.manual_values[1].decision_id,
+ f=>f.current_manual_decisions.shift(),
+ f=>f.current_manual_decisions[0].subject.value='other',
+ f=>delete f.context.manual_values[0].item_id,
+ f=>f.context.manual_values.push(structuredClone(f.context.manual_values[0])),
+]) { const f=structuredClone(repeat); mutate(f); if(repeatBelongs(f)) throw new Error('не отклонён поздний ответ или подмена диалога'); }
+for(const mutate of [
+ f=>f.manual_confirmations[0].explicit_patch=false,
+ f=>f.manual_confirmations[1].operator_value='different',
+ f=>f.current_patch_task_revision='late',
+ f=>f.manual_confirmations[0].server_evidence.source.reference_id=f.context.dialogue[1].dialogue_id,
+ f=>f.manual_confirmations[0].server_evidence.source.scope=[f.manual_confirmations[1].decision.position_id],
+ f=>f.manual_confirmations[0].decision.subject.field='bank.bik',
+ f=>f.manual_confirmations[0].decision.subject.value='other',
+ f=>f.manual_confirmations[0].decision.subject.item_id='99999999-9999-4999-8999-999999999999',
+ f=>f.manual_confirmations[0].decision.position_id=f.manual_confirmations[1].decision.position_id,
+ f=>f.manual_confirmations[0].evidence.value='other',
+ f=>f.manual_confirmations[0].evidence.source.scope=[f.manual_confirmations[1].decision.position_id],
+ f=>f.manual_confirmations[0].evidence.source.decision_id=f.manual_confirmations[1].decision.decision_id,
+ f=>f.manual_confirmations[0].evidence.source.decided_at='2026-11-22T13:00:00+01:00',
+ f=>f.manual_confirmations[0].decision.draft_revision='late',
+ f=>f.manual_confirmations.push(structuredClone(f.manual_confirmations[0])),
+]) { const f=structuredClone(repeat); mutate(f); if(confirmationsMatch(f)) throw new Error('не отклонена подмена решения или Evidence'); }
+// Проекция сохраняет область и проверенную идентичность; пустой список не расширяется.
+const projectToModel = c => ({dialogue:c.dialogue.map(({dialogue_id,role,text,question_ids,position_ids})=>({dialogue_id,role,text,question_ids,position_ids})),
+  manual_values:c.manual_values.map(({position_id,field,item_id,value,decision_id})=>({position_id,field,item_id,value,decision_id}))});
+const projection=projectToModel(repeat.context);
+if (!equal(projection.dialogue,repeat.context.dialogue) || !equal(projection.manual_values,repeat.context.manual_values) ||
+    projection.dialogue[2].position_ids.length!==0 || !equal(projection.dialogue[3].position_ids,[repeat.context.selected_positions[0].position_id]) ||
+    projection.manual_values[0].value!==projection.manual_values[1].value || projection.manual_values[0].item_id===projection.manual_values[1].item_id) throw new Error('потеря области или идентичности в проекции');
+const general=structuredClone(repeat); general.context.dialogue[1].question_ids=[]; general.application_journal.question_ids=[];
+if(!repeatBelongs(general) || !confirmationsMatch(general)) throw new Error('общая реплика без вопросов');
+const ocrProjection=read('внутренний-обмен-v1-ocr-проекция.пример.json');
+const partialUnknown = ocrProjection.failed_partial_unknown_total.extraction;
+if (!extractionSchema(partialUnknown) || !extractionBelongs(flow.context, partialUnknown)) {
+  throw new Error('достоверные страницы при неизвестном числе не приняты');
+}
+for (const mutate of [
+  x => { x.document.pages[0].page_number = 0; },
+  x => { x.document.pages[1].page_number = x.document.pages[0].page_number; },
+  x => { x.document.total_pages = 1; },
+  x => { x.document.sha256 = 'a'.repeat(64); },
+]) {
+  const result = structuredClone(partialUnknown);
+  mutate(result);
+  if (extractionSchema(result) && extractionBelongs(flow.context, result)) {
+    throw new Error('принята подмена частичного документа');
+  }
+}
+
+for (const [name, item] of Object.entries(ocrProjection)) {
+  const x=item.extraction;
+  if(!extractionSchema(x)) throw new Error('невалидный OCR пример '+name+': '+JSON.stringify(extractionSchema.errors));
+  const causes=[x.error?.code,...(x.document?.issues || []),...(x.document?.pages || []).flatMap(p=>p.issues)].filter(Boolean);
+  const state=x.outcome==='cancelled'?'cancelled':x.outcome==='failed'?(x.document?.status==='partial'?'partial':'failed'):(x.document?.status || 'failed');
+  const priority = [
+    'integrity_mismatch', 'file_missing', 'encrypted_file', 'corrupt', 'unsupported',
+    'file_too_large', 'page_limit', 'pixel_limit', 'time_limit', 'memory_limit',
+    'budget_exceeded', 'render_failed', 'ocr_failed', 'incomplete_read', 'resource_limit', 'timeout',
+  ];
+  const publicCode = {integrity_mismatch: 'hash_mismatch', corrupt: 'file_corrupt',
+    unsupported: 'unsupported_format', ocr_failed: 'ocr_engine_error'};
+  const reason = priority.find(cause => causes.includes(cause)) || 'internal_error';
+  const code = ['cancelled', 'complete'].includes(state) ? null : publicCode[reason] || reason;
+  if(state!==item.state || code!==item.error_code) throw new Error('неверная проекция OCR '+name);
+}
+console.log('OK: повторный диалог, поздний ответ, принадлежность документа и страниц, новые коды ошибок.');
+
+// Публикуемый пример проверяется той же схемой, что и обмен.
+const markdown=fs.readFileSync(path.join(dir,'../под-ТЗ/ФОРМЫ-ОБМЕНА-OCR-АНАЛИЗ.md'),'utf8');
+const blocks=[...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m=>JSON.parse(m[1]));
+const published=blocks.filter(x=>x.outcome && x.document && x.prepared_pages);
+if(published.length!==1 || !extractionSchema(published[0])) throw Error('Markdown ExtractionResult не соответствует схеме: '+JSON.stringify(extractionSchema.errors));
+const render=ocrProjection.successful_ocr_render_failed;
+if(!extractionSchema(render.extraction) || render.extraction.document.pages[0].ocr_state!=='complete' || !render.extraction.document.pages[0].issues.includes('render_failed') || render.state!=='partial' || render.error_code!=='render_failed') throw Error('Независимая ошибка отрисовки');
+const invalidComplete=structuredClone(render.extraction.document); invalidComplete.status='complete';
+if(ajv.getSchema('urn:trading:telegram-enrichment:v3#/$defs/OcrDocument')(invalidComplete)) throw Error('complete с ошибкой отрисовки принят');
+const modelBlock = blocks.filter(block => block.outcome === 'completed' && block.response);
+if (modelBlock.length !== 1 || !analysisSchema(modelBlock[0])) {
+  throw Error('Markdown-пример ответа модели не соответствует v3: '+JSON.stringify(analysisSchema.errors));
+}
+console.log('OK: Markdown-примеры ExtractionResult и ответа модели, независимая ошибка отрисовки.');
+
+// Связанный контрольный случай: открытый вопрос B в общем примере, затем явное решение.
+const checkLocal = name => ajv.getSchema('urn:trading:local-api:v3#/$defs/' + name);
+const openQuestion = flow.task_detail.questions[0];
+const answerRequest = {expected_revision: flow.task_detail.task.revision,
+  action: 'answer', reason: 'Сверено оператором', position_ids: openQuestion.position_ids};
+const answerResult = {schema_version: 3, task_revision: 'r3',
+  question: {...openQuestion, state: 'answered', blocking: false}};
+const transition = {question_id: openQuestion.id, from_state: openQuestion.state,
+  to_state: answerResult.question.state, reason: answerRequest.reason,
+  position_ids: answerRequest.position_ids};
+function validQuestionRoundtrip(request, result, event) {
+  return checkLocal('QuestionTransitionRequest')(request)
+    && checkLocal('QuestionTransitionResponse')(result)
+    && checkLocal('QuestionTransitionEvent')(event)
+    && request.expected_revision === flow.task_detail.task.revision
+    && result.task_revision !== request.expected_revision
+    && result.question.id === openQuestion.id && event.question_id === openQuestion.id
+    && event.from_state === openQuestion.state && event.to_state === result.question.state
+    && equal(request.position_ids, openQuestion.position_ids)
+    && equal(event.position_ids, request.position_ids)
+    && equal(result.question.position_ids, request.position_ids)
+    && equal(result.question.source_refs, openQuestion.source_refs)
+    && equal(result.question.file_refs, openQuestion.file_refs)
+    && !flow.submit.position_ids.some(id => request.position_ids.includes(id));
+}
+if (!validQuestionRoundtrip(answerRequest, answerResult, transition)
+    || validQuestionRoundtrip({...answerRequest, position_ids: []}, answerResult, transition)
+    || validQuestionRoundtrip(answerRequest, answerResult, {...transition, question_id: flow.context.task_id})) {
+  throw Error('Не согласованы вопрос второй позиции, его область и совместный пример записи');
+}
+const modelQuestion = {...flow.analysis.response.questions[0],
+  text: 'Уточните БИК по каждой позиции',
+  draft_refs: flow.analysis.response.positions.map(position => position.draft_ref)};
+if (!analysisSchema({...flow.analysis, response: {...flow.analysis.response, questions: [modelQuestion]}})) {
+  throw Error('Общий вопрос A/B не соответствует схеме ответа модели');
+}
+const positionsByDraft = new Map(flow.draft_mapping.map(row => [row.draft_ref, row.position_id]));
+const questionIds = ['99999999-9999-4999-8999-999999999998', openQuestion.id];
+const [questionA, questionB] = modelQuestion.draft_refs.map((draftRef, index) => ({
+  ...openQuestion,
+  id: questionIds[index],
+  text: modelQuestion.text,
+  position_ids: [positionsByDraft.get(draftRef)],
+  source_refs: modelQuestion.source_ids,
+  file_refs: modelQuestion.file_ids,
+  blocking: true,
+}));
+if (!equal(questionA.position_ids, flow.submit.position_ids) ||
+    !equal(questionB.position_ids, openQuestion.position_ids) || questionA.id === questionB.id) {
+  throw Error('Общий вопрос модели не разнесён по локальным A и B');
+}
+const infoA = {...questionA, id: '99999999-9999-4999-8999-999999999997', blocking: false};
+const beforeQuestions = [questionA, questionB, infoA];
+const answerA = {...answerRequest, position_ids: questionA.position_ids};
+const afterQuestions = beforeQuestions.map(q => q.id === questionA.id
+  ? {...q, state: 'answered', blocking: false} : q);
+const blockedPositions = questions => questions.filter(q => q.blocking).flatMap(q => q.position_ids);
+if (![...beforeQuestions, ...afterQuestions].every(checkLocal('Question')) ||
+    !checkLocal('QuestionTransitionRequest')(answerA) ||
+    !equal(blockedPositions(afterQuestions), openQuestion.position_ids) ||
+    afterQuestions.filter(q => q.state === 'open').length !== 2 ||
+    !equal(afterQuestions[1], questionB) || !equal(afterQuestions[2], infoA)) {
+  throw Error('Закрытие вопроса A затрагивает B либо смешивает блокирующий и информационный вопросы');
+}
+console.log('OK: отдельные вопросы A и B, точная блокировка и отрицательные подмены.');
+
+// Связи в настольном сценарии PDF + три текста. Хранилище, сеть и конкурентность здесь не исполняются.
+const lane = read('лента-pdf-три-сообщения.пример.json');
+const sources = lane.materials;
+const file = lane.selection.files[0];
+const stateFor = (positionStates, version) => {
+  const related = Object.entries(lane.positions).filter(([, position]) => position.sources.includes(version));
+  if (related.some(([name]) => positionStates[name] === 'unknown')) return 'needs_reconciliation';
+  return related.every(([name]) => positionStates[name] === 'saved') ? 'idle' : 'in_progress';
+};
+if (lane.selection.files.length !== 1 || lane.selection.texts.length !== 3 ||
+    new Set(lane.selection.task_message_versions).size !== 4 ||
+    !equal(lane.selection.task_message_versions, [file.parent_version_id, ...lane.selection.texts]) ||
+    lane.selection.texts.includes(file.parent_version_id) ||
+    !Object.values(sources).every(source => source.chat_id === lane.chat_id) ||
+    !equal(lane.positions.A.documents, [file.id]) || lane.positions.B.documents.length ||
+    !Object.values(lane.positions).every(position => position.sources.every(version => lane.selection.task_message_versions.includes(version)))) {
+  throw Error('Выбор материалов или связь карточки с PDF не совпали');
+}
+for (const [states, view] of [[{A: 'saved', B: 'draft'}, lane.after_a], [{A: 'saved', B: 'unknown'}, lane.after_b_timeout]]) {
+  for (const [name, state] of Object.entries(view)) {
+    const work = stateFor(states, sources[name].source_version_id);
+    if (!checkLocal('MessageVersionState')(state) || state.work_state !== work ||
+        state.disposition_basis !== (work === 'idle' ? 'resolved_positions' : null)) {
+      throw Error('Отметка не соответствует связанным позициям: ' + name);
+    }
+  }
+}
+const b = lane.positions.B;
+if (lane.edit.message_id !== sources.b_text.message_id || lane.edit.old_version !== sources.b_text.source_version_id ||
+    lane.selection.task_message_versions.includes(lane.edit.new_version) ||
+    !checkLocal('MessageVersionState')(lane.edit.current_state) || lane.edit.current_state.work_state !== 'needs_reconciliation' ||
+    lane.edit.current_state.disposition_basis !== null || lane.edit.prepare_on_old_snapshot !== 'snapshot_changed' ||
+    lane.recovery.position_id !== b.id || lane.recovery.snapshot !== b.snapshot || !lane.recovery.idempotency_key ||
+    lane.recovery.found_false !== 'unknown' || lane.recovery.matched_readback !== 'saved' || lane.recovery.new_submission_on_old_snapshot) {
+  throw Error('Правка источника или сверка B не согласована с исходным снимком');
+}
+for (const [index, request] of lane.marks.entries()) {
+  const response = lane.mark_results[index];
+  const basis = {mark_processed: 'manual', not_offer: 'not_offer', reopen: null}[request.action];
+  if (!checkLocal('MessageBatchDispositionRequest')(request) ||
+      !checkLocal('MessageBatchDispositionResponse')(response) ||
+      !equal(response.items.map(item => ({message_id: item.message_id, expected_source_version_id: item.source_version_id})), request.messages) ||
+      !response.items.every(item => item.version_state.disposition_basis === basis)) {
+    throw Error('Не согласованы кнопка массовой отметки и чтение точных версий');
+  }
+}
+for (const example of lane.blocked_cases) {
+  const selected = example.request.messages;
+  if (!checkLocal('MessageBatchDispositionRequest')(example.request) ||
+      !selected.every(item => Object.values(sources).some(source => source.message_id === item.message_id &&
+        source.source_version_id === item.expected_source_version_id)) ||
+      !selected.some(item => item.message_id === sources.b_text.message_id &&
+        item.expected_source_version_id === example.current_version) ||
+      !['in_progress', 'needs_reconciliation'].includes(lane[example.at].b_text.work_state) ||
+      example.status !== 422 || example.code !== 'blocked' || example.effect !== 'none') {
+    throw Error('Актуальная версия с открытой работой должна блокировать весь пакет');
+  }
+}
+const uniqueMessages = request => new Set(request.messages.map(item => item.message_id)).size === request.messages.length;
+if (!checkLocal('MessageBatchDispositionRequest')(lane.duplicate_message_batch)
+    || uniqueMessages(lane.duplicate_message_batch) || !lane.marks.every(uniqueMessages)) {
+  throw Error('Нельзя выбрать разные версии одного сообщения в одном пакете');
+}
+const reopen = lane.reopen_after_save;
+if (!checkLocal('MessageBatchDispositionRequest')(reopen.request) ||
+    ![reopen.before, reopen.after].every(checkLocal('MessageVersionState')) ||
+    reopen.request.action !== 'reopen' || reopen.before.manual_mark !== 'manual' ||
+    reopen.after.manual_mark !== null ||
+    ![reopen.before, reopen.after].every(state => state.disposition === 'processed' && state.disposition_basis === 'resolved_positions')) {
+  throw Error('Снятие ручной отметки отменило состояние, полученное из серверной записи');
+}
+const activeBefore = {...lane.after_a.b_text, manual_mark: 'manual'};
+const activeAfter = {...activeBefore, manual_mark: null};
+if (![activeBefore, activeAfter].every(checkLocal('MessageVersionState')) ||
+    activeAfter.disposition !== 'unprocessed' || activeAfter.work_state !== 'in_progress') {
+  throw Error('Снятие ручной отметки не должно закрывать незавершённую B');
+}
+const staleMark = lane.stale_mark;
+if (!checkLocal('MessageBatchDispositionRequest')(staleMark.request) ||
+    !staleMark.request.messages.some(item => item.message_id === staleMark.changed_message_id &&
+      item.expected_source_version_id !== staleMark.current_version) ||
+    staleMark.error !== 'snapshot_changed' || staleMark.effect !== 'none') {
+  throw Error('Пакет с устаревшей версией должен быть отклонён целиком');
+}
+console.log('OK: PDF плюс три текста, A/B, правка, тайм-аут и массовые отметки в одном настольном сценарии.');

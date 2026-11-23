@@ -67,7 +67,7 @@ async def review(session, root):
         )
         invoice = await platform_pg_invoices.invoice_for_term(session, row['term_id'])
         if invoice:
-            docs = await platform_pg_documents.documents(session, root, company_id, invoice['id'], False)
+            docs = await platform_pg_documents.documents(session, root, company_id, invoice['id'], False, term_id=row['term_id'])
             _, _, invoice_reasons = await platform_pg_card_search._invoice_flags(session, root, invoice['id'], docs)
             reasons.extend(invoice_reasons)
         if reasons:

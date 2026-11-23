@@ -36,7 +36,9 @@
       }
     },
     "dialogue": [],
-    "manual_values": []
+    "manual_values": [],
+    "selected_positions": [],
+    "questions": []
   },
   "extraction": {
     "task_id": "00000001-1111-4111-8111-000000000001",
@@ -62,6 +64,8 @@
       "pages_used": 0,
       "elapsed_ms": 0
     },
-    "error": null
+    "error": null,
+    "ocr_required_page_numbers": [],
+    "page_ocr_evidence": []
   }
 }

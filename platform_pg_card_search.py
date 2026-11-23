@@ -62,7 +62,7 @@ async def _card(session, root, filters, row, invoice, risks):
     groups_stale = edits['subject_revision'] is not None and (
         edits['group_revision'] is None or edits['group_revision'] < edits['subject_revision'])
     condition = core.vat_condition(term)
-    docs = await platform_pg_documents.documents(session, root, company_id, invoice_id, False)
+    docs = await platform_pg_documents.documents(session, root, company_id, invoice_id, False, term_id=term_id)
     state, reviewed, invoice_unknowns = await _invoice_flags(session, root, invoice_id, docs)
     mismatch, unknown = core.search_filter_term(filters, term, fields, condition, groups_stale, invoice_unknowns, risks)
     message = json.loads(row['message_data'])
@@ -84,7 +84,7 @@ async def _card(session, root, filters, row, invoice, risks):
         'source_platform': json.loads(row['platform_data']).get('platform') if row['platform_data'] is not None else None,
         'date': row['date'], 'offer_type': 'invoice' if invoice else 'company', 'invoice': invoice,
         'possible_invoice_matches': await platform_pg_invoices.invoice_matches(session, invoice_id) if invoice else [],
-        'documents': docs, 'company_documents': await platform_pg_documents.documents(session, root, company_id),
+        'documents': docs, 'company_documents': await platform_pg_documents.documents(session, root, company_id, term_id=term_id),
         'match': 'possible' if unknown else 'full', 'unknown': list(dict.fromkeys(unknown)),
     }
     item['version'] = core.search_item_version(

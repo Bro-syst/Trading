@@ -21,7 +21,10 @@ SQL = text('''
     LEFT JOIN LATERAL (SELECT id FROM terms WHERE previous_id=t.id ORDER BY id DESC LIMIT 1) successor ON true
     LEFT JOIN LATERAL (SELECT data FROM history WHERE entity='chat' AND entity_id=ch.id AND action='platform' ORDER BY id DESC LIMIT 1) platform ON true
     LEFT JOIN LATERAL (SELECT data FROM history WHERE entity='client_fields' AND entity_id=t.id AND action='edit' ORDER BY id DESC LIMIT 1) fields ON true
-    LEFT JOIN LATERAL (SELECT id,markup,reason FROM pricing WHERE term_id=t.id ORDER BY id DESC LIMIT 1) price ON true
+    LEFT JOIN LATERAL (SELECT id,markup,reason FROM pricing WHERE term_id=t.id
+        AND NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.term_id=t.id
+                        AND p.snapshot::jsonb -> 'card' -> 'terms' -> 'markup_pp' = 'null'::jsonb)
+        ORDER BY id DESC LIMIT 1) price ON true
     LEFT JOIN LATERAL (SELECT data FROM history WHERE entity='pricing' AND entity_id=price.id AND action='set' ORDER BY id DESC LIMIT 1) price_event ON true
     LEFT JOIN invoice_offers io ON io.offer_id=o.id LEFT JOIN invoices invoice ON invoice.id=io.invoice_id
     WHERE t.id=:id

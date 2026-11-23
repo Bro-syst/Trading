@@ -1,5 +1,6 @@
 """Transactional edits for the supported sections of a PostgreSQL card."""
 import json
+import agent_api
 
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
@@ -12,6 +13,10 @@ import web_core as core
 
 
 CARD_SECTIONS = {'source_rate', 'markup', 'client_fields', 'vat_condition', 'classification', 'client_comment', 'review', 'company', 'company_vat', 'invoice', 'offer_type'}
+
+
+class UnsupportedPositionVersion(agent_api.Conflict, ValueError):
+    pass
 
 
 async def save_card(session, root, term_id, payload):
@@ -120,6 +125,8 @@ async def _lock_card(session, term_id, *, active=True):
         WHERE t.id=:id""" + predicate + ' FOR NO KEY UPDATE OF c'), params)
     locked = await session.scalar(text('SELECT t.id FROM terms t WHERE t.id=:id' + predicate + ' FOR UPDATE'),
                                   params) if company_id is not None else None
+    if locked is not None and await session.scalar(text('SELECT 1 FROM s1_position WHERE term_id=:id'), {'id': term_id}):
+        raise UnsupportedPositionVersion('Изменение позиции этой версией не поддерживается')
     return company_id if locked is not None else None
 
 

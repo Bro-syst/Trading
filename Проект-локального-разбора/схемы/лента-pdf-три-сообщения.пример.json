@@ -1,0 +1,451 @@
+{
+  "description": "Связанный настольный пример. Операции и результаты синтетические, транзакции и сервисы не выполняются.",
+  "chat_id": "00000000-1111-4111-8111-000000000001",
+  "task_id": "00000000-1111-4111-8111-000000000002",
+  "materials": {
+    "pdf_parent": {
+      "message_id": "00000000-1111-4111-8111-000000000010",
+      "source_version_id": "00000000-1111-4111-8111-000000000030",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "a_text": {
+      "message_id": "00000000-1111-4111-8111-000000000011",
+      "source_version_id": "00000000-1111-4111-8111-000000000031",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "common_text": {
+      "message_id": "00000000-1111-4111-8111-000000000012",
+      "source_version_id": "00000000-1111-4111-8111-000000000032",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "b_text": {
+      "message_id": "00000000-1111-4111-8111-000000000013",
+      "source_version_id": "00000000-1111-4111-8111-000000000033",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "manual_1": {
+      "message_id": "00000000-1111-4111-8111-000000000014",
+      "source_version_id": "00000000-1111-4111-8111-000000000034",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "manual_2": {
+      "message_id": "00000000-1111-4111-8111-000000000015",
+      "source_version_id": "00000000-1111-4111-8111-000000000035",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "other_1": {
+      "message_id": "00000000-1111-4111-8111-000000000016",
+      "source_version_id": "00000000-1111-4111-8111-000000000036",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    },
+    "other_2": {
+      "message_id": "00000000-1111-4111-8111-000000000017",
+      "source_version_id": "00000000-1111-4111-8111-000000000037",
+      "chat_id": "00000000-1111-4111-8111-000000000001"
+    }
+  },
+  "selection": {
+    "texts": [
+      "00000000-1111-4111-8111-000000000031",
+      "00000000-1111-4111-8111-000000000032",
+      "00000000-1111-4111-8111-000000000033"
+    ],
+    "files": [
+      {
+        "id": "00000000-1111-4111-8111-000000000005",
+        "parent_version_id": "00000000-1111-4111-8111-000000000030"
+      }
+    ],
+    "task_message_versions": [
+      "00000000-1111-4111-8111-000000000030",
+      "00000000-1111-4111-8111-000000000031",
+      "00000000-1111-4111-8111-000000000032",
+      "00000000-1111-4111-8111-000000000033"
+    ]
+  },
+  "positions": {
+    "A": {
+      "id": "00000000-1111-4111-8111-000000000003",
+      "sources": [
+        "00000000-1111-4111-8111-000000000031",
+        "00000000-1111-4111-8111-000000000032",
+        "00000000-1111-4111-8111-000000000030"
+      ],
+      "documents": [
+        "00000000-1111-4111-8111-000000000005"
+      ],
+      "snapshot": "00000000-1111-4111-8111-000000000008"
+    },
+    "B": {
+      "id": "00000000-1111-4111-8111-000000000004",
+      "sources": [
+        "00000000-1111-4111-8111-000000000032",
+        "00000000-1111-4111-8111-000000000033",
+        "00000000-1111-4111-8111-000000000030"
+      ],
+      "documents": [],
+      "snapshot": "00000000-1111-4111-8111-000000000009"
+    }
+  },
+  "after_a": {
+    "a_text": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": null
+    },
+    "common_text": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "in_progress",
+      "manual_mark": null
+    },
+    "b_text": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "in_progress",
+      "manual_mark": null
+    },
+    "pdf_parent": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "in_progress",
+      "manual_mark": null
+    }
+  },
+  "after_b_timeout": {
+    "a_text": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": null
+    },
+    "common_text": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "needs_reconciliation",
+      "manual_mark": null
+    },
+    "b_text": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "needs_reconciliation",
+      "manual_mark": null
+    },
+    "pdf_parent": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "needs_reconciliation",
+      "manual_mark": null
+    }
+  },
+  "edit": {
+    "message_id": "00000000-1111-4111-8111-000000000013",
+    "old_version": "00000000-1111-4111-8111-000000000033",
+    "new_version": "00000000-1111-4111-8111-000000000055",
+    "current_state": {
+      "view": "viewed",
+      "disposition": "unprocessed",
+      "archive_state": "available",
+      "disposition_basis": null,
+      "work_state": "needs_reconciliation",
+      "manual_mark": null
+    },
+    "prepare_on_old_snapshot": "snapshot_changed"
+  },
+  "recovery": {
+    "position_id": "00000000-1111-4111-8111-000000000004",
+    "snapshot": "00000000-1111-4111-8111-000000000009",
+    "idempotency_key": "synthetic-position-b-key",
+    "found_false": "unknown",
+    "matched_readback": "saved",
+    "new_submission_on_old_snapshot": false
+  },
+  "marks": [
+    {
+      "action": "mark_processed",
+      "reason": null,
+      "messages": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000014",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000034"
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000015",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000035"
+        }
+      ]
+    },
+    {
+      "action": "not_offer",
+      "reason": null,
+      "messages": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000016",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000036"
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000017",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000037"
+        }
+      ]
+    },
+    {
+      "action": "reopen",
+      "reason": null,
+      "messages": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000014",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000034"
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000015",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000035"
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000016",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000036"
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000017",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000037"
+        }
+      ]
+    }
+  ],
+  "mark_results": [
+    {
+      "schema_version": 3,
+      "items": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000014",
+          "source_version_id": "00000000-1111-4111-8111-000000000034",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "manual",
+            "work_state": "idle",
+            "manual_mark": "manual"
+          }
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000015",
+          "source_version_id": "00000000-1111-4111-8111-000000000035",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "manual",
+            "work_state": "idle",
+            "manual_mark": "manual"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 3,
+      "items": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000016",
+          "source_version_id": "00000000-1111-4111-8111-000000000036",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "not_offer",
+            "work_state": "idle",
+            "manual_mark": "not_offer"
+          }
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000017",
+          "source_version_id": "00000000-1111-4111-8111-000000000037",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "processed",
+            "archive_state": "available",
+            "disposition_basis": "not_offer",
+            "work_state": "idle",
+            "manual_mark": "not_offer"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 3,
+      "items": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000014",
+          "source_version_id": "00000000-1111-4111-8111-000000000034",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "unprocessed",
+            "archive_state": "available",
+            "disposition_basis": null,
+            "work_state": "idle",
+            "manual_mark": null
+          }
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000015",
+          "source_version_id": "00000000-1111-4111-8111-000000000035",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "unprocessed",
+            "archive_state": "available",
+            "disposition_basis": null,
+            "work_state": "idle",
+            "manual_mark": null
+          }
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000016",
+          "source_version_id": "00000000-1111-4111-8111-000000000036",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "unprocessed",
+            "archive_state": "available",
+            "disposition_basis": null,
+            "work_state": "idle",
+            "manual_mark": null
+          }
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000017",
+          "source_version_id": "00000000-1111-4111-8111-000000000037",
+          "version_state": {
+            "view": "viewed",
+            "disposition": "unprocessed",
+            "archive_state": "available",
+            "disposition_basis": null,
+            "work_state": "idle",
+            "manual_mark": null
+          }
+        }
+      ]
+    }
+  ],
+  "stale_mark": {
+    "request": {
+      "action": "mark_processed",
+      "reason": null,
+      "messages": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000014",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000034"
+        },
+        {
+          "message_id": "00000000-1111-4111-8111-000000000013",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000033"
+        }
+      ]
+    },
+    "changed_message_id": "00000000-1111-4111-8111-000000000013",
+    "current_version": "00000000-1111-4111-8111-000000000055",
+    "error": "snapshot_changed",
+    "effect": "none"
+  },
+  "blocked_cases": [
+    {
+      "at": "after_a",
+      "request": {
+        "action": "mark_processed",
+        "reason": null,
+        "messages": [
+          {
+            "message_id": "00000000-1111-4111-8111-000000000014",
+            "expected_source_version_id": "00000000-1111-4111-8111-000000000034"
+          },
+          {
+            "message_id": "00000000-1111-4111-8111-000000000013",
+            "expected_source_version_id": "00000000-1111-4111-8111-000000000033"
+          }
+        ]
+      },
+      "current_version": "00000000-1111-4111-8111-000000000033",
+      "status": 422,
+      "code": "blocked",
+      "effect": "none"
+    },
+    {
+      "at": "after_b_timeout",
+      "request": {
+        "action": "mark_processed",
+        "reason": null,
+        "messages": [
+          {
+            "message_id": "00000000-1111-4111-8111-000000000014",
+            "expected_source_version_id": "00000000-1111-4111-8111-000000000034"
+          },
+          {
+            "message_id": "00000000-1111-4111-8111-000000000013",
+            "expected_source_version_id": "00000000-1111-4111-8111-000000000033"
+          }
+        ]
+      },
+      "current_version": "00000000-1111-4111-8111-000000000033",
+      "status": 422,
+      "code": "blocked",
+      "effect": "none"
+    }
+  ],
+  "reopen_after_save": {
+    "request": {
+      "action": "reopen",
+      "reason": null,
+      "messages": [
+        {
+          "message_id": "00000000-1111-4111-8111-000000000011",
+          "expected_source_version_id": "00000000-1111-4111-8111-000000000031"
+        }
+      ]
+    },
+    "before": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": "manual"
+    },
+    "after": {
+      "view": "viewed",
+      "disposition": "processed",
+      "archive_state": "available",
+      "disposition_basis": "resolved_positions",
+      "work_state": "idle",
+      "manual_mark": null
+    }
+  },
+  "duplicate_message_batch": {
+    "action": "mark_processed",
+    "reason": null,
+    "messages": [
+      {
+        "message_id": "00000000-1111-4111-8111-000000000013",
+        "expected_source_version_id": "00000000-1111-4111-8111-000000000033"
+      },
+      {
+        "message_id": "00000000-1111-4111-8111-000000000013",
+        "expected_source_version_id": "00000000-1111-4111-8111-000000000055"
+      }
+    ]
+  }
+}

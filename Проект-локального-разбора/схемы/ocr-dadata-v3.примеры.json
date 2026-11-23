@@ -155,7 +155,7 @@
     },
     {
       "kind": "position_enrichment_readback",
-          "assessment_freshness": "current",
+      "assessment_freshness": "current",
       "schema_version": 3,
       "position_id": "22222222-2222-4222-8222-222222222222",
       "server_revision": "1",

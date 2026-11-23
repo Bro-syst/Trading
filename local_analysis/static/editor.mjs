@@ -1,0 +1,1312 @@
+import {checkRates} from './rates.mjs';
+/** Workspace for one task. All values returned by the service are rendered as text. */
+import {renderCompanyData} from './company-details.mjs';
+
+export function suggestSelection(identity, candidate) {
+  const company = {};
+  for (const field of ['inn', 'kpp', 'ogrn']) {
+    if (identity[field] && candidate[field] && identity[field] !== candidate[field]) return {company:null, conflict:field, nameDiff:false};
+  }
+  for (const field of ['name', 'inn', 'kpp', 'ogrn']) {
+    if (!identity[field] && candidate[field]) company[field] = candidate[field];
+  }
+  return {company, conflict:null, nameDiff:!!(identity.name && candidate.name && identity.name !== candidate.name)};
+}
+
+export function suggestSearchGuard() {
+  let sequence = 0;
+  return {invalidate: () => { sequence++; }, start: query => {
+    const current = ++sequence;
+    return value => current === sequence && query === value.trim();
+  }};
+}
+
+export function createEditor({ api, onPrepare, notify }) {
+  const element = document.createElement('section');
+  element.className = 'editor';
+  element.setAttribute('aria-label', 'Заявки');
+  let task = null;
+  let detail = null;
+  let materials = [];
+  let chatMessages = [];
+  let materialsComplete = false;
+  let feedComplete = false;
+  let active = null;
+  let timer = null;
+  let freshnessTimer = null;
+  let generation = 0;
+  let draftValues = new Map();
+  let lastRun = null;
+  let ocrSnapshotKnown = true;
+  let dialogueDraft = '';
+  let sourceSelection = new Map();
+  let productGroups = null;
+  let priorReasons = new Map();
+  let priorCriteria = new Map();
+  let priorEpoch = 0;
+  let acceptedClaims = new Map();
+  let bankReviews = new Map();
+  let dialoguePositions = null;
+  let dialogueQuestions = new Set();
+  let refreshPromise = null;
+  let prepareAction = null;
+  const taskStates = new Map();
+  const pending = new Map();
+
+  const el = (name, text, cls) => {
+    const node = document.createElement(name);
+    if (text != null) node.textContent = String(text);
+    if (cls) node.className = cls;
+    return node;
+  };
+  const button = (text, run, cls = '') => {
+    const node = el('button', text, cls);
+    node.type = 'button';
+    node.addEventListener('click', async () => {
+      if (node.disabled) return;
+      node.disabled = true;
+      try { await run(); } catch (error) { notify(error); }
+      finally { if (node.isConnected) node.disabled = false; }
+    });
+    return node;
+  };
+  const submit = async (path, body, method = 'POST') => {
+    const fingerprint = JSON.stringify([method, path, body]);
+    if (!pending.has(fingerprint)) pending.set(fingerprint, crypto.randomUUID());
+    generation += 1;
+    refreshPromise = null;
+    const response = await api(path, { method, body, key: pending.get(fingerprint) });
+    pending.delete(fingerprint);
+    return response;
+  };
+  const path = () => '/tasks/' + encodeURIComponent(task.id);
+  const positionPath = p => path() + '/drafts/' + encodeURIComponent(p.position_id);
+  const readDetail = async () => {
+    const requestedTask = task.id;
+    const requestedGeneration = generation;
+    let result = await api(path());
+    let matchingRun = null;
+    let known = !result.task.run_id;
+    if (result.task.run_id) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (!task || task.id !== requestedTask || generation !== requestedGeneration) return null;
+        try {
+          const run = await api('/tasks/' + encodeURIComponent(requestedTask) + '/analysis/' +
+            encodeURIComponent(result.task.run_id) + '?refresh=force');
+          if (run.task_id === requestedTask && run.run_id === result.task.run_id &&
+              run.ocr_result_revision && run.ocr_result_revision === result.ocr_result_revision) {
+            matchingRun = run;
+            known = true;
+            break;
+          }
+        } catch {
+          known = false;
+          break;
+        }
+        if (attempt < 2) {
+          result = await api('/tasks/' + encodeURIComponent(requestedTask));
+          if (!result.task.run_id) { known = true; break; }
+        }
+      }
+    }
+    if (!task || task.id !== requestedTask || generation !== requestedGeneration) return null;
+    detail = result;
+    task = detail.task;
+    const claims = new Map();
+    try {
+      let cursor = null; const visited = new Set();
+      do {
+        const history = await api('/tasks/' + encodeURIComponent(requestedTask) + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+        if (!task || task.id !== requestedTask || generation !== requestedGeneration) return null;
+        for (const event of history.items || []) for (const item of event.accepted_claims || []) claims.set(item.decision_id, item.claim);
+        cursor = history.next_cursor || null;
+        if (cursor && visited.has(cursor)) throw new Error('Повтор курсора истории');
+        if (cursor) visited.add(cursor);
+      } while (cursor);
+      acceptedClaims = claims;
+    } catch { acceptedClaims = new Map(); }
+    ocrSnapshotKnown = known;
+    lastRun = matchingRun;
+    try {
+      const feedPath = '/chats/' + encodeURIComponent(task.chat_id) + '/messages';
+      const loaded = [];
+      const visited = new Set();
+      let cursor = null;
+      do {
+        const page = await api(feedPath + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+        if (!task || task.id !== requestedTask || generation !== requestedGeneration) return null;
+        if (!Array.isArray(page.items)) throw new Error('Не удалось прочитать сообщения задачи');
+        loaded.push(...page.items);
+        cursor = page.next_cursor || null;
+        if (cursor && visited.has(cursor)) throw new Error('Не удалось прочитать все страницы сообщений');
+        if (cursor) visited.add(cursor);
+      } while (cursor);
+      chatMessages = loaded;
+      feedComplete = true;
+      const selected = loaded.filter(item => task.message_versions.includes(item.source_version_id));
+      const selectedIds = new Set(selected.map(item => item.source_version_id));
+      const missing = task.message_versions.filter(id => !selectedIds.has(id));
+      if (missing.length) {
+        selected.push(...materials.filter(item => missing.includes(item.source_version_id)));
+      }
+      materials = selected;
+      materialsComplete = missing.length === 0;
+    } catch (error) {
+      if (!task || task.id !== requestedTask || generation !== requestedGeneration) return null;
+      materialsComplete = false;
+      feedComplete = false;
+      // Keep the last known materials visible if the archive cannot be read.
+      if (!materials.length) throw error;
+    }
+    if (!active || !detail.positions.some(p => p.position_id === active)) active = detail.positions[0]?.position_id || null;
+    return detail;
+  };
+  const refresh = async () => {
+    if (!task) return;
+    if (refreshPromise) return refreshPromise;
+    if (task.run_id) {
+      ocrSnapshotKnown = false;
+      if (prepareAction) prepareAction.disabled = true;
+      const status = element.querySelector('.run-state');
+      if (status) status.textContent = 'Проверяется актуальность анализа…';
+    }
+    const request = (async () => { if (await readDetail()) render(); })();
+    refreshPromise = request;
+    try { await request; } finally { if (refreshPromise === request) refreshPromise = null; }
+  };
+  const stop = () => {
+    generation += 1;
+    if (timer) clearTimeout(timer);
+    if (freshnessTimer) clearTimeout(freshnessTimer);
+    timer = null; freshnessTimer = null;
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+  const scheduleFreshness = () => {
+    if (freshnessTimer) clearTimeout(freshnessTimer);
+    if (document.hidden || !task) return;
+    const id = task.id;
+    freshnessTimer = setTimeout(async () => {
+      try {
+        if (!task || task.id !== id || document.hidden) return;
+        await refresh();
+      } catch (error) { notify(error); }
+      finally { if (task && task.id === id) scheduleFreshness(); }
+    }, 15000);
+  };
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (timer) clearTimeout(timer);
+      if (freshnessTimer) clearTimeout(freshnessTimer);
+      timer = null; freshnessTimer = null;
+      return;
+    }
+    refresh().then(() => {
+      scheduleFreshness();
+      if (task?.run_id) return poll(task.run_id);
+    }).catch(notify);
+  };
+  const load = async (next, selected = []) => {
+    stop();
+    const requestedGeneration = generation;
+    refreshPromise = null;
+    if (task) taskStates.set(task.id, {draftValues, dialogueDraft, sourceSelection, priorReasons, priorCriteria, bankReviews, dialoguePositions, dialogueQuestions});
+    const previous = taskStates.get(next.id);
+    task = next;
+    materials = selected;
+    active = null;
+    lastRun = null;
+    chatMessages = [];
+    materialsComplete = false;
+    feedComplete = false;
+    draftValues = previous?.draftValues || new Map();
+    dialogueDraft = previous?.dialogueDraft || '';
+    sourceSelection = previous?.sourceSelection || new Map();
+    priorReasons = previous?.priorReasons || new Map();
+    priorCriteria = previous?.priorCriteria || new Map();
+    bankReviews = previous?.bankReviews || new Map();
+    dialoguePositions = previous?.dialoguePositions || null;
+    dialogueQuestions = previous?.dialogueQuestions || new Set();
+    const catalog = await api('/product-groups').catch(() => null);
+    if (generation !== requestedGeneration) return;
+    productGroups = catalog?.items ?? null;
+    await refresh();
+    if (generation !== requestedGeneration) return;
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    scheduleFreshness();
+    if (task.run_id) await poll(task.run_id);
+  };
+
+  const fields = [
+    ['company.name','Название компании'],
+    ['company.inn','ИНН'],
+    ['company.kpp','КПП'],
+    ['company.ogrn','ОГРН / ОГРНИП'],
+    ['bank.bik','БИК'],
+    ['bank.account','Расчётный счёт'],
+    ['terms.source_rate','Входящая ставка, %'],
+    ['terms.source_rate_original','Исходная формулировка ставки'],
+    ['terms.markup_pp','Наценка, п.п.'],
+    ['terms.final_rate','Исходящая ставка, %'],
+    ['terms.subject','Предмет'],
+    ['terms.payment_purpose','Назначение платежа'],
+    ['terms.delivery_original','Срок выдачи'],
+    ['terms.delivery_days_min','Срок от, дней'],
+    ['terms.delivery_days_max','Срок до, дней'],
+    ['terms.delivery_day_type','Тип дней'],
+    ['terms.vat_condition','Условие НДС'],
+    ['terms.company_vat','НДС компании'],
+    ['terms.restrictions','Ограничения'],
+    ['terms.amount','Сумма'],
+    ['terms.minimum','Минимум'],
+    ['terms.currency','Валюта'],
+    ['terms.color','Светофор'],
+    ['terms.conditions','Дополнительные условия'],
+    ['invoice.number','Номер счёта'],
+    ['invoice.date','Дата счёта'],
+    ['invoice.due_date','Оплатить до'],
+    ['invoice.amount','Сумма счёта'],
+    ['invoice.currency','Валюта счёта'],
+    ['invoice.subject','Предмет счёта'],
+    ['invoice.vat','НДС счёта'],
+    ['invoice.description','Описание счёта'],
+    ['invoice.link_reason','Основание связи счёта'],
+    ['client_text','Текст для клиента'],
+  ];
+  const stateLabel = {
+    draft: 'Черновик', needs_review: 'Нужна проверка', ready: 'Готово к подтверждению',
+    checked: 'Проверено', submitting: 'Запись', partial: 'Частично записано',
+    unknown: 'Результат неизвестен', saved: 'Записано и сверено', already_accounted: 'Уже учтена'
+  };
+  const getValue = (position, key) => {
+    if (key === 'client_text') return position.client_text ?? '';
+    const [group, name] = key.split('.');
+    return position.card[group]?.[name] ?? '';
+  };
+  const renderOcr = container => {
+    const box = el('details', null, 'ocr-panel');
+    box.append(el('summary', 'Распознавание файлов'));
+    if (!ocrSnapshotKnown) {
+      box.append(el('p', 'Состояние распознавания неизвестно. Обновите задачу.', 'warning'));
+      container.append(box);
+      return;
+    }
+    const issueLabels = {unsupported:'неподдерживаемый формат',file_missing:'файл недоступен',corrupt:'повреждённый файл',timeout:'превышено время',resource_limit:'ограничение ресурсов',page_limit:'ограничение страниц',pixel_limit:'ограничение изображения',render_failed:'ошибка отображения',ocr_failed:'ошибка OCR',unreadable:'неразборчиво',coverage_unknown:'полнота неизвестна'};
+    const states = {complete:'завершено',partial:'частично',failed:'ошибка',not_attempted:'не выполнялось',present:'есть',empty:'отсутствует',not_applicable:'не применимо',unknown:'неизвестно'};
+    const label = value => states[value] || 'ошибка контракта';
+    const issues = values => values.map(value => issueLabels[value] || 'ошибка контракта').join(', ');
+    if (!detail.ocr_documents.length) box.append(el('p', 'Результатов распознавания пока нет.'));
+    for (const doc of detail.ocr_documents) {
+      const section = el('div', null, 'ocr-document');
+      const file = materials.flatMap(m => m.attachments || []).find(f => f.version_id === doc.file_version_id);
+      section.append(el('strong', file?.name || 'Файл'));
+      section.append(el('p', 'Состояние: ' + label(doc.status)));
+      if (file?.received === 'saved') {
+        const link = el('a', 'Открыть оригинал для проверки');
+        link.href = '/local/v1/files/' + encodeURIComponent(file.id) + '/preview?version_id=' + encodeURIComponent(file.version_id);
+        link.target = '_blank'; link.rel = 'noopener noreferrer'; section.append(link);
+      }
+      if (doc.total_pages == null) section.append(el('p', 'Общее число страниц неизвестно.'));
+      for (const page of doc.pages || []) {
+        const line = el('details');
+        line.append(el('summary', 'Страница ' + page.page_number + ' · текстовый слой: ' + label(page.text_layer_state) + ' · OCR: ' + label(page.ocr_state) + ' · покрытие: ' + label(page.coverage)));
+        if (page.text_layer) line.append(el('p', 'Текстовый слой'), el('pre', page.text_layer));
+        if (page.ocr_text) line.append(el('p', 'OCR'), el('pre', page.ocr_text));
+        if (!page.text_layer && !page.ocr_text) line.append(el('p', 'Текст отсутствует'));
+        if (page.issues?.length) line.append(el('p', 'Причины: ' + issues(page.issues)));
+        section.append(line);
+      }
+      if (doc.issues?.length) section.append(el('p', 'Причины: ' + issues(doc.issues)));
+      box.append(section);
+    }
+    container.append(box);
+  };
+  const displayMaterials = container => {
+    const box = el('details', null, 'materials');
+    box.open = true;
+    box.append(el('summary', 'Выбранные сообщения и файлы'));
+    for (const sourceId of task.message_versions) {
+      const item = materials.find(x => x.source_version_id === sourceId);
+      const source = el('article', null, 'material');
+      source.append(el('strong', item?.author || 'Сообщение'));
+      if (item?.sent_at) source.append(el('time', item.sent_at));
+      source.append(el('p', item?.text || 'Сообщение без текста'));
+      for (const file of item?.attachments || []) {
+        if (!task.file_versions.includes(file.version_id)) continue;
+        const line = el('p');
+        line.append(el('span', (file.name || 'Файл') + ' · ' + (file.received === 'saved' ? 'доступен' : 'ожидается')));
+        if (file.received === 'saved') {
+          const a = el('a', 'Открыть оригинал');
+          a.href = '/local/v1/files/' + encodeURIComponent(file.id) + '/preview?version_id=' + encodeURIComponent(file.version_id);
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          line.append(' ', a);
+        }
+        source.append(line);
+      }
+      box.append(source);
+    }
+    container.append(box);
+  };
+  const claimComposition = container => {
+    const panel = el('details', null, 'claim-composition');
+    panel.append(el('summary', 'Состав возможного захвата'));
+    panel.append(el('p', 'Предварительный просмотр: фактический захват и его проверка выполняются отдельно.'));
+    const choice = el('select'); choice.setAttribute('aria-label', 'Исходник для состава захвата');
+    for (const source of task.message_versions) {
+      const item = materials.find(m => m.source_version_id === source);
+      const option = el('option', (item?.text || item?.author || 'Сообщение').slice(0,120)); option.value = source; choice.append(option);
+    }
+    const results = el('div');
+    panel.append(choice, button('Показать состав', async () => {
+      const taskId = task.id, revision = task.revision, source = choice.value;
+      results.replaceChildren(el('p', 'Загрузка состава…'));
+      let cursor = null, fingerprint = null; const members = [], seen = new Set(); let problems = null;
+      try {
+        do {
+          const query = '?source_version_id=' + encodeURIComponent(source) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+          const page = await api('/tasks/' + encodeURIComponent(taskId) + '/claim-composition' + query);
+          if (!task || task.id !== taskId || task.revision !== revision) throw new Error('Задача изменилась');
+          if (page.task_id !== taskId || page.task_revision !== revision || page.source_version_id !== source || (fingerprint && fingerprint !== page.component_fingerprint)) throw new Error('Состав изменился');
+          fingerprint = page.component_fingerprint; members.push(...page.members);
+          if (problems && JSON.stringify(problems) !== JSON.stringify(page.problems)) throw new Error('Состав изменился');
+          problems = page.problems; cursor = page.next_cursor;
+          if (cursor && seen.has(cursor)) throw new Error('Повтор курсора');
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+      } catch {
+        results.replaceChildren(el('p', 'Состав недоступен или изменился. Повторите просмотр; полнота не подтверждена.', 'warning')); return;
+      }
+      results.replaceChildren(el('p', 'Участников: ' + members.length + '. Выбор для анализа не подтверждает связь.'));
+      for (const member of members) {
+        const item = materials.find(m => m.source_version_id === member.source_version_id);
+        results.append(el('p', (member.selected ? 'Выбран' : 'Не выбран') + ' · чат ' + member.chat_id + ' · сообщение ' + member.message_id + (item?.text ? ' · ' + item.text : '')));
+      }
+      const names = {missing_parent:'исходное сообщение недоступно',unknown_parent:'исходное сообщение неизвестно',attachment:'проблема вложения',other:'другая проблема'};
+      for (const problem of problems || []) results.append(el('p', (names[problem.type] || 'неизвестная проблема') + ' · чат ' + problem.member_chat_id + ' · сообщение ' + problem.member_message_id + (problem.attachment_state ? ' · ' + problem.attachment_state : ''), 'warning'));
+    }), results);
+    container.append(panel);
+  };
+  const reselectSources = container => {
+    if (!detail.source_changed) return;
+    const panel = el('details', null, 'source-reselection');
+    panel.open = true;
+    panel.append(el('summary', 'Обновить состав задачи'));
+    panel.append(el('p', 'Отметьте актуальные версии сообщений и файлов. Новые версии не выбираются автоматически.'));
+    if (!feedComplete) {
+      panel.append(el('p', 'Не удалось полностью прочитать ленту. Повторите обновление перед выбором новых версий.', 'warning'));
+      container.append(panel);
+      return;
+    }
+    const latest = new Map();
+    const groups = new Map();
+    for (const message of chatMessages) {
+      if (!groups.has(message.id)) groups.set(message.id, []);
+      groups.get(message.id).push(message);
+    }
+    for (const [id, versions] of groups) {
+      if (versions.some(message => (message.problems || []).includes('source_order_ambiguous'))) continue;
+      const explicit = versions.some(message => typeof message.is_current === 'boolean');
+      const candidates = versions.filter(message => message.is_current === true);
+      if (explicit && candidates.length === 1) latest.set(id, candidates[0]);
+      else if (!explicit) latest.set(id, versions.at(-1));
+    }
+    if (latest.size < groups.size) panel.append(el('p', 'Для некоторых сообщений порядок версий не подтверждён; они недоступны для выбора.', 'warning'));
+    const choices = [];
+    for (const message of latest.values()) {
+      const row = el('div', null, 'source-choice');
+      const label = el('label');
+      const check = el('input'); check.type = 'checkbox';
+      const sourceKey = 'source:' + message.source_version_id;
+      check.checked = sourceSelection.has(sourceKey) ? sourceSelection.get(sourceKey) : task.message_versions.includes(message.source_version_id);
+      check.addEventListener('change', () => sourceSelection.set(sourceKey, check.checked));
+      label.append(check, el('span', message.text || message.author || 'Сообщение без текста'));
+      row.append(label);
+      if (!check.checked && materials.some(item => item.id === message.id)) row.append(el('small', 'Новая версия исходного сообщения'));
+      choices.push({message, check, files: []});
+      for (const file of message.attachments || []) {
+        const fileLabel = el('label');
+        const selected = el('input'); selected.type = 'checkbox';
+        const fileKey = 'file:' + file.version_id;
+        selected.checked = sourceSelection.has(fileKey) ? sourceSelection.get(fileKey) : task.file_versions.includes(file.version_id);
+        selected.disabled = file.received !== 'saved';
+        selected.addEventListener('change', () => {
+          sourceSelection.set(fileKey, selected.checked);
+          if (selected.checked) { check.checked = true; sourceSelection.set(sourceKey, true); }
+        });
+        fileLabel.append(selected, el('span', (file.name || 'Файл') + (file.received === 'saved' ? '' : ' · ожидается')));
+        row.append(fileLabel);
+        choices.at(-1).files.push({file, check: selected});
+      }
+      panel.append(row);
+    }
+    const oldLinks = detail.links.filter(link => !latest.has(materials.find(m => m.source_version_id === link.source_version_id)?.id)
+      || latest.get(materials.find(m => m.source_version_id === link.source_version_id)?.id)?.source_version_id !== link.source_version_id);
+    if (oldLinks.length)
+      panel.append(el('p', 'Связи прежней версии потребуется проверить после обновления. Затронуто связей: ' + oldLinks.length, 'warning'));
+    panel.append(button('Сохранить выбранные версии', async () => {
+      const selected = choices.filter(choice => choice.check.checked);
+      const messageVersions = selected.map(choice => choice.message.source_version_id);
+      if (!messageVersions.length) { notify('Выберите хотя бы одно сообщение'); return; }
+      const fileVersions = selected.flatMap(choice => choice.files.filter(item => item.check.checked).map(item => item.file.version_id));
+      const instructionScope = task.instruction_scope.kind === 'selected_sources'
+        ? {kind:'selected_sources', source_version_ids:messageVersions, position_ids:[]}
+        : task.instruction_scope;
+      await submit(path() + '/selection', {
+        expected_revision:task.revision, message_versions:messageVersions, file_versions:fileVersions,
+        instruction:task.instruction, title:task.title, instruction_scope:instructionScope,
+        kind:task.kind, source_rate:task.source_rate, final_rate:task.final_rate, markup_pp:task.markup_pp,
+      }, 'PATCH');
+      sourceSelection.clear();
+      await refresh();
+      notify('Состав задачи обновлён. Проверьте связи и данные заявки.');
+    }));
+    container.append(panel);
+  };
+  const showRun = container => {
+    if (!task.run_id) return;
+    if (!ocrSnapshotKnown || !lastRun) {
+      container.append(el('p', 'Состояние анализа и актуальность неизвестны. Обновите задачу.', 'warning'));
+      return;
+    }
+    const states = {queued:'в очереди',running:'выполняется',cancel_requested:'отмена запрошена',cancelled:'отменён',completed:'завершён',failed:'ошибка',interrupted:'прерван'};
+    const freshness = {current:'подтверждена',stale:'устарела',unknown:'неизвестна'};
+    const application = {pending:'ожидается',applied:'применён локально',not_applied:'не применён'};
+    const provider = {not_sent:'не отправлен',sent:'отправлен',response_received:'ответ получен',unknown:'результат обращения неизвестен'};
+    const safe = (map, value) => map[value] || 'ошибка контракта';
+    container.append(el('p', 'Анализ: ' + safe(states,lastRun.state) + ' · актуальность: ' + safe(freshness,lastRun.freshness) + ' · результат: ' + safe(application,lastRun.application) + ' · провайдер: ' + safe(provider,lastRun.provider_state), 'run-state'));
+    if (lastRun.state === 'cancel_requested') container.append(el('p', 'Запрос отмены не подтверждает остановку обработки.'));
+    if (lastRun.provider_state === 'unknown') container.append(el('p', 'Обработка провайдером неизвестна; новый разбор запускается только вручную.', 'warning'));
+    if (!lastRun.files?.length) container.append(el('p', 'Файлы не выбраны; OCR не требуется.'));
+    const errorLabels = {file_missing:'файл недоступен',file_corrupt:'файл повреждён',unsupported_format:'неподдерживаемый формат',encrypted_file:'файл зашифрован',file_too_large:'файл слишком велик',page_limit:'превышено ограничение страниц',pixel_limit:'превышено ограничение изображения',time_limit:'превышено время',memory_limit:'превышен предел памяти',ocr_engine_error:'ошибка OCR',hash_mismatch:'файл изменился',budget_exceeded:'превышен бюджет обработки',rate_limited:'ограничение частоты',provider_unavailable:'провайдер недоступен',timeout:'истекло время ожидания',connection_lost:'соединение потеряно',invalid_response:'неверный ответ',incomplete_response:'неполный ответ',invalid_references:'недопустимые ссылки в ответе',internal_error:'внутренняя ошибка',authentication:'ошибка авторизации',forbidden:'доступ запрещён',render_failed:'ошибка отображения',incomplete_read:'прочитано не полностью',resource_limit:'ограничение ресурсов',network_error:'ошибка сети'};
+    const errorText = error => error ? (errorLabels[error.code] || 'ошибка контракта') : '';
+    const fileStates = {pending:'ожидает',processing:'обрабатывается',complete:'обработан',partial:'частично',failed:'ошибка',not_attempted:'не обработан',cancelled:'отменён',interrupted:'прерван'};
+    for (const file of lastRun.files || []) {
+      const source = materials.flatMap(m => m.attachments || []).find(f => f.version_id === file.file_version_id);
+      container.append(el('p', (source?.name || 'Файл') + ': ' + safe(fileStates,file.state) + (file.error ? ' · ' + errorText(file.error) : '')));
+    }
+    if (lastRun.error) container.append(el('p', 'Ошибка анализа: ' + errorText(lastRun.error), 'warning'));
+    if (['queued','running','cancel_requested'].includes(lastRun.state)) {
+      container.append(button('Отменить анализ', async () => {
+        await submit(path() + '/analysis/' + encodeURIComponent(task.run_id) + '/cancel', { expected_revision: task.revision });
+        await refresh();
+      }));
+    }
+  };
+  const poll = async runId => {
+    if (timer) clearTimeout(timer);
+    const expectedTask = task.id;
+    const expectedGeneration = generation;
+    try {
+      await refresh();
+      if (!task || task.id !== expectedTask || generation !== expectedGeneration || task.run_id !== runId) return;
+      if ((!ocrSnapshotKnown || ['queued','running','cancel_requested'].includes(lastRun?.state)) && !document.hidden)
+        timer = setTimeout(() => poll(runId).catch(notify), 1500);
+    } catch (error) { notify(error); }
+  };
+  const startAnalysis = async () => {
+    const result = await submit(path() + '/analysis', { expected_revision: task.revision });
+    lastRun = { state: result.state };
+    await poll(result.run_id);
+  };
+  const makeDraft = async sourceId => {
+    if (!sourceId) throw new Error('Выберите сообщение для новой заявки.');
+    const result = await submit(path() + '/drafts', { expected_revision: task.revision, source_version_id: sourceId, reason: null });
+    active = result.draft.position_id;
+    await refresh();
+  };
+  const getInputs = position => {
+    let cache = draftValues.get(position.position_id);
+    if (!cache || cache.revision !== position.revision && !cache.dirty) {
+      const values = Object.fromEntries(fields.map(([key]) => [key, getValue(position, key)]));
+      const explicitlyCleared = field => (position.card.provenance || []).some(item => item.field === field && item.value === null && item.source?.type === 'user');
+      for (const [field, parameter] of [['terms.source_rate','source_rate'], ['terms.final_rate','final_rate'], ['terms.markup_pp','markup_pp']]) {
+        if (!values[field] && !explicitlyCleared(field) && task[parameter] != null) values[field] = task[parameter];
+      }
+      const rates = checkRates(values['terms.source_rate'], values['terms.markup_pp'], values['terms.final_rate']);
+      const automaticFinal = !values['terms.final_rate'] && !explicitlyCleared('terms.final_rate') && rates.calculated !== undefined;
+      if (automaticFinal) values['terms.final_rate'] = rates.calculated;
+      const suggestedKind = position.card.kind || task.kind || '';
+      const hasPrefill = (suggestedKind !== (position.card.kind || '')) || fields.some(([key]) => values[key] !== getValue(position, key));
+      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups: (position.card.group_items || []).map(item => ({...item})), claims: {}, kind: suggestedKind, dirty: hasPrefill };
+      draftValues.set(position.position_id, cache);
+    }
+    return cache;
+  };
+  const buildForm = (position, container) => {
+    const cache = getInputs(position);
+    const form = el('form', null, 'card-form');
+    form.append(el('h3', 'Данные заявки'));
+    const kindLabel = el('label', 'Тип заявки');
+    const kind = el('select');
+    for (const [value, label] of [['','Не выбран'],['company','Компания'],['invoice','Счёт']]) {
+      const option = el('option', label); option.value = value; kind.append(option);
+    }
+    kind.value = cache.kind;
+    kind.addEventListener('change', () => { cache.kind = kind.value; cache.dirty = true; });
+    kindLabel.append(kind); form.append(kindLabel);
+    const inputs = {};
+    const rateWarning = el('p', '', 'warning');
+    const rateSuggestion = el('p', '', 'hint');
+    const applyRate = button('Применить расчёт', () => {
+      const result = checkRates(cache.values['terms.source_rate'], cache.values['terms.markup_pp'], '');
+      if (result.calculated === undefined) return;
+      cache.values['terms.final_rate'] = result.calculated; inputs['terms.final_rate'].value = result.calculated;
+      cache.automaticFinal = true; cache.finalCleared = false; cache.dirty = true; delete cache.claims['terms.final_rate']; updateRates();
+    });
+    const updateRates = () => {
+      let result = checkRates(cache.values['terms.source_rate'], cache.values['terms.markup_pp'], cache.automaticFinal ? '' : cache.values['terms.final_rate']);
+      if ((cache.automaticFinal || (!cache.finalCleared && !cache.values['terms.final_rate']?.trim())) && result.calculated !== undefined) {
+        cache.values['terms.final_rate'] = result.calculated; cache.automaticFinal = true;
+        if (inputs['terms.final_rate']) inputs['terms.final_rate'].value = result.calculated;
+        delete cache.claims['terms.final_rate']; cache.dirty = true;
+      } else if (cache.automaticFinal && result.calculated === undefined) {
+        cache.values['terms.final_rate'] = ''; if (inputs['terms.final_rate']) inputs['terms.final_rate'].value = '';
+      }
+      const current = checkRates(cache.values['terms.source_rate'], cache.values['terms.markup_pp'], cache.values['terms.final_rate']);
+      rateWarning.textContent = current.message;
+      rateSuggestion.textContent = current.calculated !== undefined ? 'Расчёт по входящей ставке и наценке: ' + current.calculated + ' %' : '';
+      applyRate.disabled = current.calculated === undefined || (!cache.finalCleared && cache.automaticFinal);
+    };
+    for (const [key, label] of fields) {
+      const row = el('label', null, 'field');
+      row.append(el('span', label));
+      const multiline = ['terms.conditions','terms.payment_purpose','terms.restrictions','invoice.description','client_text'].includes(key);
+      const input = el(multiline ? 'textarea' : 'input');
+      input.name = key; input.value = cache.values[key] ?? '';
+      input.autocomplete = 'off';
+      if (key === 'bank.bik' || key === 'bank.account' || key === 'company.inn') input.inputMode = 'numeric';
+      input.addEventListener('input', () => {
+        const isRate = ['terms.source_rate','terms.markup_pp','terms.final_rate'].includes(key);
+        if (isRate) {
+          if (!input.value.trim() && cache.values[key]?.trim()) cache.rateClears[key] = ++cache.rateEditSequence;
+          else if (input.value.trim()) delete cache.rateClears[key];
+        }
+        cache.values[key] = input.value; delete cache.claims[key]; cache.dirty = true;
+        if (key === 'terms.final_rate') { cache.automaticFinal = false; cache.finalCleared = !input.value.trim(); }
+        if (isRate) updateRates();
+      });
+      inputs[key] = input; row.append(input);
+      const evidence = (position.card.provenance || []).filter(x => x.field === key);
+      if (evidence.length) row.append(el('small', 'Источник: ' + evidence.map(x => x.source?.type === 'user' ? 'подтверждено оператором' : x.source?.type === 'file' ? 'файл' : 'сообщение').join(', ')));
+      for (const assertion of evidence) {
+        const claim = acceptedClaims.get(assertion.source?.decision_id);
+        if (claim) row.append(el('small', 'Принятый кандидат: ' + claim.source_type + ' · ' + claim.reference_id + (claim.page ? ' · стр. ' + claim.page : '') + (claim.excerpt ? ' · фрагмент: ' + claim.excerpt : '')));
+      }
+      form.append(row);
+    }
+    updateRates(); form.append(rateWarning, rateSuggestion, applyRate);
+    form.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
+    const groupSection = el('fieldset', null, 'groups');
+    groupSection.append(el('legend', 'Товарные группы'));
+    if (productGroups) {
+      for (const name of productGroups) {
+        const label = el('label', null, 'group-choice');
+        const checkbox = el('input'); checkbox.type = 'checkbox';
+        checkbox.checked = cache.groups.some(item => item.value === name);
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) cache.groups.push({item_id: crypto.randomUUID(), value: name});
+          else cache.groups = cache.groups.filter(item => item.value !== name);
+          cache.dirty = true;
+        });
+        label.append(checkbox, el('span', name)); groupSection.append(label);
+      }
+    } else {
+      groupSection.append(el('p', 'Справочник товарных групп недоступен. Повторно откройте задачу.'));
+    }
+    form.append(groupSection);
+    form.append(el('p', 'БИК и расчётный счёт обязательны. Проверка: ' + (position.card.bank?.check || 'не выполнена'), 'hint'));
+    const save = el('button', 'Сохранить изменения', 'primary'); save.type = 'submit'; form.append(save);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      const changes = {};
+      const rateFields = new Set(['terms.source_rate','terms.final_rate','terms.markup_pp']);
+      const decimal = new Set(['terms.source_rate','terms.final_rate','terms.markup_pp','terms.amount','terms.minimum','terms.delivery_days_min','terms.delivery_days_max','invoice.amount']);
+      for (const [key] of fields) {
+        let value = cache.values[key] || null;
+        if (rateFields.has(key) && value != null) value = value.trim() || null;
+        if (decimal.has(key) && value != null) value = value.replace(',', '.');
+        const original = getValue(position, key) || null;
+        const alreadyCleared = (position.card.provenance || []).some(item => item.field === key && item.value === null && item.source?.type === 'user');
+        if (value === original && !(value === null && cache.rateClears[key] && !alreadyCleared)) continue;
+        if (key === 'client_text') changes.client_text = value;
+        else {
+          const [group, field] = key.split('.');
+          (changes[group] ||= {})[field] = value;
+        }
+      }
+      if (cache.kind !== (position.card.kind || '')) changes.kind = cache.kind || null;
+      const initialGroups = (position.card.group_items || []).map(item => item.item_id).sort();
+      const currentGroups = cache.groups.map(item => item.item_id).sort();
+      if (JSON.stringify(initialGroups) !== JSON.stringify(currentGroups)) {
+        (changes.terms ||= {}).groups = cache.groups.map(item => item.value);
+        changes.group_items = cache.groups.map(item => ({...item}));
+      }
+      if (!Object.keys(changes).length) { notify('Изменений нет'); return; }
+      if (Object.keys(changes).some(key => key !== 'client_text')) changes.provenance = Object.values(cache.claims).filter(claim => { const [group, field] = claim.name.split('.'); return changes[group]?.[field] === claim.value; });
+      if (changes.invoice) {
+        const reason = cache.values['invoice.link_reason']?.trim();
+        if (!reason) { notify('Укажите основание связи счёта'); return; }
+        changes.invoice.link_reason = reason;
+      }
+      const submittedForm = JSON.stringify([cache.values, cache.groups, cache.kind, cache.rateClears]);
+      const submittedClears = {...cache.rateClears};
+      const submittedTask = task.id, submittedRevision = cache.revision, expectedGeneration = generation + 1;
+      save.disabled = true;
+      try {
+        const response = await submit(positionPath(position), { expected_revision: submittedRevision, changes, reason: 'Уточнение оператора' }, 'PATCH');
+        const current = task?.id === submittedTask && generation === expectedGeneration && draftValues.get(position.position_id) === cache && cache.revision === submittedRevision;
+        const changedDuringSave = submittedForm !== JSON.stringify([cache.values, cache.groups, cache.kind, cache.rateClears]);
+        if (current) for (const [key, sequence] of Object.entries(submittedClears)) if (cache.rateClears[key] === sequence) delete cache.rateClears[key];
+        if (current && !changedDuringSave) draftValues.delete(position.position_id);
+        else if (current && response.draft?.position_id === position.position_id && response.draft.revision) cache.revision = response.draft.revision;
+        await refresh();
+        notify(changedDuringSave ? 'Сохранена прежняя версия формы; новые изменения ещё не сохранены.' : 'Изменения сохранены');
+      } catch (error) { notify(error); }
+      finally { if (save.isConnected) save.disabled = false; }
+    });
+    container.append(form);
+  };
+
+  const bankReview = (position, container) => {
+    const bank = position.card.bank;
+    if (!bank || !['invalid','unsupported'].includes(bank.check)) return;
+    const panel = el('section', null, 'bank-review');
+    panel.append(el('h3', 'Ручная проверка счёта'));
+    panel.append(el('p', (bank.check === 'invalid' ? 'Контрольный ключ не совпадает.' : 'Тип счёта не поддерживается проверкой ключа.') + ' БИК: ' + bank.bik + ' · счёт: ' + bank.account));
+    panel.append(el('p', 'Решение не подтверждает принадлежность или существование счёта.'));
+    if (bank.decision) panel.append(el('p', 'Сохранённое решение: ' + bank.decision.reason + ' · источник: ' + bank.decision.source));
+    let saved = bankReviews.get(position.position_id);
+    if (!saved) { saved = {reason:'',source:''}; bankReviews.set(position.position_id, saved); }
+    const reasonLabel = el('label', 'Причина решения'); const reason = el('textarea'); reason.value = saved.reason;
+    reason.addEventListener('input', () => { saved.reason = reason.value; saved.decision = null; }); reasonLabel.append(reason);
+    const sourceLabel = el('label', 'Источник проверки'); const source = el('input'); source.value = saved.source;
+    source.addEventListener('input', () => { saved.source = source.value; saved.decision = null; }); sourceLabel.append(source);
+    panel.append(reasonLabel, sourceLabel, button('Сохранить решение по счёту', async () => {
+      if (draftValues.get(position.position_id)?.dirty) { notify('Сначала сохраните изменения формы'); return; }
+      if (!saved.reason.trim() || !saved.source.trim()) { notify('Укажите причину и источник проверки'); return; }
+      const decision = saved.decision || {kind:bank.check === 'invalid' ? 'mismatch_reviewed' : 'unsupported_reviewed',bik:bank.bik,account:bank.account,actor_ref:'local-operator',reason:saved.reason.trim(),source:saved.source.trim(),decided_at:new Date().toISOString()};
+      saved.decision = decision;
+      await submit(positionPath(position), {expected_revision:position.revision,changes:{bank:{decision},provenance:[]},reason:decision.reason}, 'PATCH');
+      bankReviews.delete(position.position_id); await refresh(); notify('Решение по счёту сохранено');
+    }));
+    container.append(panel);
+  };
+
+  const evidencePanel = (position, container) => {
+    const panel = el('details', null, 'candidates');
+    panel.open = true;
+    panel.append(el('summary', 'Распознанные значения'));
+    if (!position.raw_claims?.length) panel.append(el('p', 'Предложенных значений пока нет.'));
+    for (const claim of position.raw_claims || []) {
+      const field = fields.find(([name]) => name === claim.name);
+      const line = el('div', null, 'candidate');
+      const source = claim.source_type === 'file' ? 'файл' : claim.source_type === 'message' ? 'сообщение' : claim.source_type === 'user' ? 'уточнение' : 'источник неизвестен';
+      line.append(el('span', (field?.[1] || claim.name) + ': ' + (claim.value ?? 'не указано') + ' · ' + source + (claim.page ? ', стр. ' + claim.page : '') + (claim.uncertain ? ' · требует уточнения' : '')));
+      line.append(el('p', 'Ссылка: ' + (claim.reference_id || 'неизвестна')));
+      if (claim.excerpt) line.append(el('p', 'Фрагмент кандидата: ' + claim.excerpt));
+      if (claim.source_type === 'message') {
+        const message = materials.find(m => m.source_version_id === claim.reference_id);
+        if (message) line.append(el('pre', 'Сообщение ' + (message.author || '') + ' ' + (message.sent_at || '') + ':\n' + (message.text || 'Без текста')));
+      } else if (claim.source_type === 'file') {
+        const file = materials.flatMap(m => m.attachments || []).find(f => f.version_id === claim.reference_id);
+        if (file) {
+          line.append(el('p', 'Файл: ' + (file.name || 'без имени')));
+          if (file.received === 'saved') {
+            const link = el('a', 'Открыть оригинал' + (claim.page ? ', страница ' + claim.page : ''));
+            link.href = '/local/v1/files/' + encodeURIComponent(file.id) + '/preview?version_id=' + encodeURIComponent(file.version_id) + (claim.page ? '#page=' + encodeURIComponent(claim.page) : '');
+            link.target = '_blank'; link.rel = 'noopener noreferrer'; line.append(link);
+          }
+        }
+      }
+      if (field && claim.value != null) line.append(button('Внести в форму', async () => {
+        const cache = getInputs(position); cache.values[field[0]] = claim.value;
+        if (field[0] === 'terms.final_rate') { cache.automaticFinal = false; cache.finalCleared = false; }
+        if (['message','file'].includes(claim.source_type) && !['company.kpp','company.ogrn'].includes(field[0])) cache.claims[field[0]] = claim; else delete cache.claims[field[0]];
+        cache.dirty = true;
+        render();
+      }));
+      panel.append(line);
+    }
+    container.append(panel);
+  };
+
+  const linkStatus = existing => {
+    const select = el('select');
+    select.setAttribute('aria-label', 'Состояние невыбранной связи');
+    for (const [value, label] of [['none','Не выбрана'],['reject','Отклонить'],['unknown','Не знаю']]) {
+      const option = el('option', label); option.value = value; select.append(option);
+    }
+    select.value = existing?.decision === 'reject' || existing?.decision === 'unknown' ? existing.decision : 'none';
+    return select;
+  };
+  const linksPanel = (position, container) => {
+    const panel = el('details', null, 'links-panel');
+    panel.open = true;
+    panel.append(el('summary', 'Связи с заявкой'));
+    panel.append(el('p', 'Укажите, какие сообщения и файлы относятся к этой заявке.'));
+    if (detail.link_candidates_truncated) panel.append(el('p', 'Показана только часть подсказок о связях. Проверьте все сообщения и файлы вручную.', 'warning'));
+    if (detail.source_changed) panel.append(el('p', 'Исходные материалы изменились или недоступны. Подсказки и решения о связях относятся к выбранным версиям; проверьте их после обновления.', 'warning'));
+    const choices = [];
+    const selected = (source, file) => detail.links.find(x => x.position_id === position.position_id && x.source_version_id === source && x.attachment_version_id === file);
+    const hint = (source, file, existing) => {
+      const candidate = (detail.link_candidates || []).find(x => x.position_id === position.position_id && x.source_version_id === source && x.attachment_version_id === file);
+      if (!candidate) return null;
+      const origin = candidate.origin === 'model' ? 'Предложение модели' : 'Кандидат, происхождение неизвестно';
+      const basis = candidate.reason ? 'Основание: ' + candidate.reason : 'Основание неизвестно';
+      const decision = existing ? ' · Есть решение оператора для этой версии' : ' · Требует решения оператора';
+      return el('span', origin + ' · ' + basis + decision, 'link-hint');
+    };
+    for (const source of task.message_versions) {
+      const item = materials.find(x => x.source_version_id === source);
+      const existing = selected(source, null);
+      const label = el('label', null, 'link-choice');
+      const checkbox = el('input'); checkbox.type = 'checkbox'; checkbox.checked = existing?.decision === 'confirm';
+      label.append(checkbox, el('span', item?.text || item?.author || 'Сообщение'));
+      const role = el('select');
+      for (const [value, name] of [['primary','Основное'],['supporting','Дополнительное']]) { const option = el('option', name); option.value = value; role.append(option); }
+      role.value = existing?.role || (choices.length ? 'supporting' : 'primary');
+      const mode = linkStatus(existing);
+      label.append(role, mode); const sourceHint = hint(source, null, existing); if (sourceHint) label.append(sourceHint); panel.append(label);
+      choices.push({checkbox, role, mode, source, file: null, existing});
+      for (const file of item?.attachments || []) {
+        if (!task.file_versions.includes(file.version_id)) continue;
+        const previous = selected(source, file.version_id);
+        const fileLabel = el('label', null, 'link-choice');
+        const flag = el('input'); flag.type = 'checkbox'; flag.checked = previous?.decision === 'confirm';
+        const fileRole = el('select');
+        for (const [value, name] of [['company','Документ компании'],['invoice','Документ счёта'],['supporting','Дополнительный']]) { const option = el('option', name); option.value = value; fileRole.append(option); }
+        fileRole.value = previous?.role || (position.card.kind === 'invoice' ? 'invoice' : 'company');
+        const mode = linkStatus(previous);
+        fileLabel.append(flag, el('span', file.name || 'Файл'), fileRole, mode); const fileHint = hint(source, file.version_id, previous); if (fileHint) fileLabel.append(fileHint); panel.append(fileLabel);
+        choices.push({checkbox: flag, role: fileRole, mode, source, file: file.version_id, existing: previous});
+      }
+    }
+    panel.append(button('Сохранить связи', async () => {
+      const changes = [];
+      for (const choice of choices) {
+        const desired = choice.checkbox.checked ? 'confirm' : choice.mode.value;
+        const previous = choice.existing?.decision || 'none';
+        if (desired === previous && (desired === 'none' || choice.existing.role === choice.role.value)) continue;
+        if (desired === 'none' && !choice.existing) continue;
+        const action = desired === 'none' ? 'unlink' : desired;
+        changes.push({
+          link_id: choice.existing?.link_id || null,
+          expected_link_revision: choice.existing?.revision || null,
+          position_id: position.position_id,
+          source_version_id: choice.source,
+          attachment_version_id: choice.file,
+          action,
+          basis: 'user', reason: action === 'unlink' ? 'Связь снята оператором' : action === 'reject' ? 'Связь отклонена оператором' : null,
+          role: choice.role.value,
+        });
+      }
+      if (!changes.length) { notify('Связи не изменились'); return; }
+      const revision = task.revision;
+      const preview = await submit(path() + '/links/preview', { expected_revision: revision, changes });
+      panel.querySelector('.link-preview')?.remove();
+      const review = el('section', null, 'link-preview');
+      review.append(el('h4', 'Проверьте изменения связей'));
+      for (const change of changes) {
+        const message = materials.find(item => item.source_version_id === change.source_version_id);
+        const file = message?.attachments?.find(item => item.version_id === change.attachment_version_id);
+        const label = file?.name || message?.text || message?.author || 'Сообщение';
+        const outcome = {confirm:'Подтвердить',unlink:'Снять',reject:'Отклонить',unknown:'Не знаю'}[change.action];
+        review.append(el('p', outcome + ' · ' + label + ' · ' + change.role));
+      }
+      review.append(button('Подтвердить связи', async () => {
+        await submit(path() + '/links/apply', { expected_revision: revision, preview_id: preview.preview_id, preview_hash: preview.preview_hash });
+        review.remove();
+        await refresh();
+        notify('Связи сохранены');
+      }, 'primary'));
+      review.append(button('Отменить изменения связей', async () => { review.remove(); }));
+      panel.append(review);
+    }));
+    for (const link of detail.links.filter(x => x.position_id === position.position_id && x.attachment_version_id && x.decision === 'confirm')) {
+      const row = el('div', null, 'file-actions');
+      const file = materials.flatMap(m => m.attachments || []).find(f => f.version_id === link.attachment_version_id);
+      const use = file?.uses?.find(u => u.position_id === position.position_id);
+      row.append(el('span', (file?.name || 'Файл') + ' · просмотр: ' + (use?.human_review || 'не отмечен') + ' · вложение: ' + (use?.attachment || 'не выбрано')));
+      row.append(button('Файл проверен', async () => {
+        await submit(path() + '/files/' + encodeURIComponent(link.attachment_version_id) + '/review', {position_id: position.position_id, expected_revision: task.revision, action: 'reviewed'});
+        await refresh();
+      }));
+      row.append(button('Прикрепить к карточке', async () => {
+        await submit(path() + '/files/' + encodeURIComponent(link.attachment_version_id) + '/attachment', {position_id: position.position_id, expected_revision: task.revision, action: 'select'});
+        await refresh();
+      }));
+      row.append(button('Не прикреплять', async () => {
+        await submit(path() + '/files/' + encodeURIComponent(link.attachment_version_id) + '/attachment', {position_id: position.position_id, expected_revision: task.revision, action: 'deselect'});
+        await refresh();
+      }));
+      panel.append(row);
+    }
+    container.append(panel);
+  };
+
+  const companyPanel = (position, container) => {
+    const panel = el('details', null, 'company-panel');
+    panel.append(el('summary', 'Проверка и выбор компании'));
+    const companyInfo = (identity, target) => {
+      const result = el('div', null, 'company-details-result');
+      const status = el('p', null, 'company-details-status');
+      let sequence = 0;
+      const show = (response, storedAt) => {
+        if (response.state !== 'ok') {
+          const messages = {authentication:'не настроен ключ DaData', forbidden:'нет доступа',
+            rate_limited:'превышен лимит запросов', timeout:'превышено время ожидания',
+            network:'сервис недоступен', upstream:'ошибка сервиса', invalid_response:'ошибка ответа сервиса',
+            result_too_large:'ответ слишком большой. Уточните КПП филиала и повторите запрос'};
+          const message = response.state === 'not_found' ? 'Сведения не найдены.'
+            : 'Не удалось получить сведения DaData: ' + (messages[response.error_code] || 'ошибка сервиса') + '.';
+          status.textContent = message;
+          if (response.possibly_truncated) result.append(el('p', 'Список филиалов может быть неполным. Уточните КПП и повторите запрос.', 'warning'));
+          return;
+        }
+        status.textContent = '';
+        const details = el('details', null, 'company-details');
+        details.open = true;
+        const checkedAt = new Date(response.checked_at);
+        const checkedLabel = Number.isNaN(checkedAt.getTime()) ? response.checked_at : checkedAt.toLocaleString('ru-RU');
+        details.append(el('summary', 'Сведения DaData · получены ' + checkedLabel));
+        if (storedAt) {
+          const savedAt = new Date(storedAt);
+          const savedLabel = Number.isNaN(savedAt.getTime()) ? storedAt : savedAt.toLocaleString('ru-RU');
+          details.append(el('p', 'Сохранённые сведения · сохранены ' + savedLabel, 'company-details-meta'));
+        } else {
+          details.append(el('p', 'Сведения получены из DaData', 'company-details-meta'));
+        }
+        if (response.possibly_truncated) details.append(el('p', 'Список филиалов может быть неполным. Уточните КПП и повторите запрос.', 'warning'));
+        for (const candidate of response.candidates) {
+          const branch = {MAIN:'Головная организация', BRANCH:'Филиал'}[candidate.data.branch_type];
+          const card = el('details', null, 'company-details-candidate');
+          card.open = response.candidates.length === 1;
+          card.append(el('summary', [candidate.name || 'Организация', branch, candidate.inn, candidate.kpp].filter(Boolean).join(' · ')));
+          card.append(renderCompanyData(candidate.data, candidate.provider_fields));
+          details.append(card);
+        }
+        result.append(details);
+      };
+      const load = async update => {
+        if (!identity.inn && !identity.ogrn) {
+          notify('Для сведений DaData укажите ИНН или ОГРН');
+          return;
+        }
+        const requestSequence = ++sequence;
+        const requestGeneration = generation;
+        const requestTask = task.id;
+        const ids = {inn:identity.inn || null, kpp:identity.kpp || null, ogrn:identity.ogrn || null};
+        status.textContent = update ? 'Обновляем сведения DaData…' : 'Открываем сохранённые сведения…';
+        let response;
+        try {
+          response = await api(positionPath(position) + '/company-details' + (update ? '' : '/saved'), {
+            method:'POST', body:{expected_revision:position.revision, identifiers:ids},
+          });
+        } catch (error) {
+          if (requestSequence === sequence && result.isConnected && task?.id === requestTask && generation === requestGeneration) {
+            status.textContent = update ? 'Не удалось обновить сведения DaData. Повторите запрос.' : 'Не удалось открыть сохранённые сведения.';
+          }
+          return;
+        }
+        if (requestSequence !== sequence || !result.isConnected || task?.id !== requestTask || generation !== requestGeneration) return;
+        if (!update && !response.items.length) {
+          result.replaceChildren();
+          status.textContent = 'Сохранённых сведений нет. Получите их из DaData.';
+          return;
+        }
+        if (update && response.state !== 'ok' && result.children.length) {
+          const messages = {authentication:'не настроен ключ DaData', forbidden:'нет доступа',
+            rate_limited:'превышен лимит запросов', timeout:'превышено время ожидания',
+            network:'сервис недоступен', upstream:'ошибка сервиса', invalid_response:'ошибка ответа сервиса',
+            result_too_large:'ответ слишком большой. Уточните КПП филиала и повторите запрос'};
+          status.textContent = response.state === 'not_found' ? 'Сведения не найдены. Ранее сохранённые данные остаются на экране.'
+            : 'Не удалось обновить сведения DaData: ' + (messages[response.error_code] || 'ошибка сервиса') + '. Ранее сохранённые данные остаются на экране.';
+          if (response.possibly_truncated) status.textContent += ' Список филиалов может быть неполным. Уточните КПП и повторите запрос.';
+          return;
+        }
+        if (update && response.state === 'ok') {
+          try {
+            const saved = await api(positionPath(position) + '/company-details/saved', {
+              method:'POST', body:{expected_revision:position.revision, identifiers:ids},
+            });
+            if (requestSequence !== sequence || !result.isConnected || task?.id !== requestTask || generation !== requestGeneration) return;
+            result.replaceChildren();
+            if (saved.items.length) {
+              for (const item of saved.items) show(item.snapshot, item.stored_at);
+              status.textContent = response.possibly_truncated
+                ? 'Получен неполный ответ. Показаны сохранённые сведения.'
+                : 'Показаны сохранённые сведения.';
+            } else {
+              show(response, null);
+              status.textContent = 'Сведения получены, сохранённой записи нет.';
+            }
+          } catch (error) {
+            if (requestSequence === sequence && result.isConnected && task?.id === requestTask && generation === requestGeneration) {
+              status.textContent = 'Сведения получены, но прочитать сохранённую запись не удалось.';
+            }
+          }
+          return;
+        }
+        result.replaceChildren();
+        if (update) show(response, null);
+        else for (const item of response.items) show(item.snapshot, item.stored_at);
+      };
+      target.append(button('Сведения DaData', () => load(false)),
+        button('Обновить из DaData', () => load(true)), status, result);
+    };
+    const assessment = position.dadata_assessment;
+    const statuses = {match:'совпадение',mismatch:'расхождение',ambiguous:'неоднозначно',not_found:'не найдено',unavailable:'недоступно',error:'ошибка',pending:'ожидается'};
+    const freshness = {current:'актуальна',stale:'устарела',unknown:'неизвестна',not_applicable:'нет оценки'};
+    panel.append(el('p', assessment ? 'DaData: ' + (statuses[assessment.status] || 'ошибка контракта') + ' · ' + (assessment.checked_at || 'дата неизвестна') + ' · актуальность: ' + (freshness[position.dadata_assessment_freshness] || 'ошибка контракта') : 'DaData: не проверено'));
+    if (assessment?.status === 'not_found') panel.append(el('p', 'Отсутствие результата не доказывает отсутствие компании.'));
+    if (assessment?.candidates?.length) {
+      for (const candidate of assessment.candidates) {
+        const item = el('div', null, 'company-result');
+        item.append(el('p', [candidate.name, candidate.inn, candidate.kpp, candidate.ogrn].filter(Boolean).join(' · ')));
+        companyInfo(candidate, item);
+        panel.append(item);
+      }
+    }
+    panel.append(el('p', 'Проверка передаёт ИНН и другие указанные реквизиты через сервер в DaData.'));
+    panel.append(button('Проверить через DaData', async () => {
+      await submit(positionPath(position) + '/company-check', {expected_revision: position.revision});
+      await refresh();
+    }));
+    companyInfo(position.company_identity, panel);
+    const search = el('input');
+    search.placeholder = 'ИНН, ОГРН / ОГРНИП или название';
+    search.value = position.company_identity.inn || position.company_identity.ogrn || position.company_identity.name || '';
+    const suggestions = el('div');
+    const searchGuard = suggestSearchGuard();
+    search.addEventListener('input', () => { searchGuard.invalidate(); suggestions.replaceChildren(); });
+    panel.append(search, button('Найти в DaData', async () => {
+      if (!search.value.trim()) { notify('Введите ИНН, ОГРН / ОГРНИП или название'); return; }
+      const query = search.value.trim();
+      const current = searchGuard.start(query);
+      suggestions.replaceChildren();
+      let response;
+      try {
+        response = await api(positionPath(position) + '/company-suggest', {method:'POST', body:{expected_revision:position.revision, query}});
+      } catch (error) {
+        if (!current(search.value)) return;
+        throw error;
+      }
+      if (!current(search.value)) return;
+      suggestions.replaceChildren();
+      if (response.state !== 'ok') {
+        suggestions.append(el('p', response.state === 'not_found' ? 'Компании не найдены' : 'Поиск DaData недоступен: ' + (response.error_code || response.state)));
+        return;
+      }
+      for (const candidate of response.candidates) {
+        const row = el('div', null, 'company-result');
+        row.append(el('span', [candidate.name || 'Без названия', candidate.inn, candidate.kpp, candidate.ogrn].filter(Boolean).join(' · ')));
+        companyInfo(candidate, row);
+        const selection = suggestSelection(position.company_identity, candidate);
+        if (selection.nameDiff) row.append(el('p', 'Название отличается от указанного в форме; прежнее название сохранится. Сверьте его вручную.'));
+        row.append(button('Выбрать реквизиты', async () => {
+          if (draftValues.get(position.position_id)?.dirty) { notify('Сначала сохраните изменения формы'); return; }
+          if (selection.conflict) { notify('Реквизиты различаются: «' + ({inn:'ИНН',kpp:'КПП',ogrn:'ОГРН'}[selection.conflict]) + '». Сверьте и исправьте поле вручную в форме.'); return; }
+          const company = selection.company;
+          if (!Object.keys(company).length) { notify('Новых реквизитов для заполнения нет'); return; }
+          await submit(positionPath(position), {expected_revision:position.revision,changes:{company,provenance:[]},reason:'Реквизиты выбраны оператором из DaData'}, 'PATCH');
+          draftValues.delete(position.position_id);
+          await refresh();
+          notify(selection.nameDiff ? 'Реквизиты добавлены, прежнее название сохранено. Сверьте название и выполните проверку компании.' : 'Реквизиты добавлены; выполните отдельную сверку компании');
+        }));
+        suggestions.append(row);
+      }
+    }), suggestions);
+    panel.append(button('Создать новую компанию', async () => {
+      await submit(positionPath(position), { expected_revision: position.revision,
+        changes: {company: {existing_id: null, expected_version: null}, provenance: []}, reason: 'Создать новую компанию' }, 'PATCH');
+      await refresh();
+      notify('Выбрано создание новой компании');
+    }));
+    const results = el('div');
+    panel.append(button('Найти в приложении', async () => {
+      let cursor = null; const items = []; const seen = new Set();
+      do {
+        const response = await api(positionPath(position) + '/existing-companies', {method:'POST', body:{expected_revision:position.revision,cursor,limit:100}});
+        items.push(...response.items); cursor = response.next_cursor;
+        if (cursor && seen.has(cursor)) throw new Error('Не удалось прочитать все страницы компаний');
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      results.replaceChildren();
+      if (!items.length) results.append(el('p', 'Совпадений не найдено'));
+      for (const item of items) {
+        const row = el('div', null, 'company-result');
+        row.append(el('span', [item.name || 'Без названия', item.inn, item.kpp, item.ogrn].filter(Boolean).join(' · ')));
+        row.append(button('Выбрать', async () => {
+          if (draftValues.get(position.position_id)?.dirty) {
+            notify('Сначала сохраните изменения формы');
+            return;
+          }
+          const company = {existing_id:item.company_id, expected_version:item.company_revision};
+          for (const field of ['name','inn','kpp','ogrn']) {
+            const current = position.company_identity[field];
+            const candidate = item[field];
+            if (current && candidate && current !== candidate) {
+              notify('Выбранная компания отличается по полю «' + ({name:'название',inn:'ИНН',kpp:'КПП',ogrn:'ОГРН'}[field]) + '». Сверьте данные в форме.');
+              return;
+            }
+            if (!current && candidate) company[field] = candidate;
+          }
+          await submit(positionPath(position), {expected_revision:position.revision, changes:{company,provenance:[]},reason:'Выбрана оператором'}, 'PATCH');
+          draftValues.delete(position.position_id);
+          await refresh();
+        }));
+        results.append(row);
+      }
+    }));
+    panel.append(results);
+    container.append(panel);
+  };
+  const priorCards = (position, container) => {
+    const panel = el('details', null, 'prior-cards');
+    const decide = async body => {
+      try { await submit(positionPath(position) + '/prior-cards/decision', body); }
+      catch (error) {
+        if (error.status === 409) { await refresh(); notify('Данные изменились. Проверьте карточку и повторите решение; причина сохранена.'); return false; }
+        throw error;
+      }
+      await refresh(); return true;
+    };
+    panel.append(el('summary', 'Сопоставить с прежней карточкой'));
+    if (position.prior_card_review_required) {
+      panel.open = true;
+      const reason = {context_changed:'изменился контекст',reopened:'проверка открыта снова',lost_position_id:'черновик восстановлен после утраты UUID'};
+      panel.append(el('p', 'Требуется решение по прежней карточке: ' + (reason[position.prior_card_review_reason] || 'проверьте сопоставление'), 'warning'));
+    }
+    const reasonInput = el('textarea'); reasonInput.placeholder = 'Причина решения'; reasonInput.value = priorReasons.get(position.position_id) || '';
+    reasonInput.addEventListener('input', () => { priorReasons.set(position.position_id, reasonInput.value); });
+    panel.append(reasonInput);
+    if (position.prior_card_decision) {
+      const d = position.prior_card_decision;
+      panel.append(el('p', d.outcome === 'already_accounted' ? 'Уже учтена · карточка ' + d.candidate?.ref?.term_id + ' · ' + d.reason : 'Отдельная позиция · ' + d.reason));
+      panel.append(button('Вернуть к проверке', async () => {
+        if (!reasonInput.value.trim()) { notify('Укажите причину решения'); return; }
+        await decide({expected_revision:position.revision,scope:null,outcome:'reopen',reason:reasonInput.value.trim(),candidate:null});
+      }));
+    }
+    const epoch = ++priorEpoch;
+    let searchSequence = 0;
+    const date = new Date();
+    let criteria = priorCriteria.get(position.position_id);
+    if (!criteria) {
+      criteria = {kind:'by_text', q:'', term:'', to:date.toISOString().slice(0,10), from:new Date(date.getTime()-30*86400000).toISOString().slice(0,10)};
+      priorCriteria.set(position.position_id, criteria);
+    }
+    const mode = el('select'); mode.setAttribute('aria-label','Режим поиска');
+    for (const [value,label] of [['by_text','По тексту'],['by_term','По ID варианта']]) { const option=el('option',label); option.value=value; mode.append(option); }
+    mode.value=criteria.kind; mode.addEventListener('change',()=>{ criteria.kind=mode.value; searchSequence += 1; });
+    const search = el('input'); search.placeholder = 'Название, ИНН или номер счёта'; search.value=criteria.q;
+    const term = el('input'); term.placeholder = 'ID варианта'; term.value=criteria.term;
+    const from = el('input'); from.type = 'date'; from.value=criteria.from;
+    const to = el('input'); to.type = 'date'; to.value=criteria.to;
+    for (const [input,key] of [[search,'q'],[term,'term'],[from,'from'],[to,'to']]) input.addEventListener('input',()=>{criteria[key]=input.value; searchSequence += 1;});
+    const results = el('div');
+    panel.append(mode, search, term, from, to, button('Найти карточку', async () => {
+      const sequence = ++searchSequence;
+      const requestedTask = task.id, requestedRevision = position.revision, requestedScope = JSON.stringify(position.prior_card_scope);
+      const valid = () => task?.id === requestedTask && active === position.position_id && priorEpoch === epoch && searchSequence === sequence && detail.positions.some(p => p.position_id === position.position_id && p.revision === requestedRevision && JSON.stringify(p.prior_card_scope) === requestedScope);
+      const chosen = {...criteria};
+      if (chosen.kind === 'by_term' && (!/^[1-9][0-9]*$/.test(chosen.term) || !Number.isSafeInteger(Number(chosen.term)))) { notify('Укажите положительный ID варианта'); return; }
+      let cursor = null; let scope = null; const items = []; const seen = new Set();
+      do {
+        const filter = chosen.kind === 'by_term' ? {kind:'by_term',term_id:Number(chosen.term)} : {kind:'by_text',from:chosen.from,to:chosen.to,q:chosen.q,cursor,limit:100};
+        const response = await api(positionPath(position) + '/prior-cards/search', {method:'POST',body:{expected_revision:requestedRevision,filter}});
+        if (!valid()) return;
+        if (JSON.stringify(response.scope) !== requestedScope || (scope && JSON.stringify(scope) !== JSON.stringify(response.scope))) throw new Error('Контекст поиска изменился. Повторите поиск.');
+        scope = response.scope; items.push(...response.result.items); cursor = response.result.next_cursor;
+        if (cursor && seen.has(cursor)) throw new Error('Не удалось прочитать все страницы карточек');
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      results.replaceChildren();
+      if (!items.length) results.append(el('p','Карточки не найдены; полнота истории не подтверждена'));
+      for (const item of items) {
+        const row = el('div', null, 'prior-result');
+        row.append(el('span', ['Экземпляр: '+scope.target_instance_ref, 'Чат: '+scope.chat_id, 'ID варианта: '+item.ref.term_id, 'ID предложения: '+item.ref.offer_id, 'ID сообщения: '+item.ref.message_id, 'Статус: '+item.state, 'Ставка: '+(item.source_rate ?? 'не указана')+' ('+item.source_rate_status+')', item.date,item.company_name,item.inn,item.invoice_number,item.subject].filter(Boolean).join(' · ')));
+        row.append(button('Уже учтена', async () => {
+          if (!valid()) return;
+          const reason = reasonInput.value.trim();
+          if (!reason) { notify('Укажите причину решения'); return; }
+          await decide({expected_revision:position.revision,scope,outcome:'already_accounted',reason,candidate:{ref:item.ref,revision:item.revision}});
+        }));
+        results.append(row);
+      }
+    }), results);
+    panel.append(button('Отдельная позиция', async () => {
+      const reason = reasonInput.value.trim();
+      if (!reason) { notify('Укажите причину решения'); return; }
+      await decide({expected_revision:position.revision,scope:position.prior_card_scope,outcome:'separate',reason,candidate:null});
+    }));
+    container.append(panel);
+  };
+  const dialogue = (position, container) => {
+    const panel = el('section', null, 'dialogue');
+    panel.append(el('h3', 'Вопросы и уточнения'));
+    const positionChecks = new Map();
+    const scope = el('fieldset'); scope.append(el('legend', 'Область реплики'));
+    scope.append(el('p', 'Без выбранных позиций реплика относится к контексту задачи.'));
+    if (!dialoguePositions) dialoguePositions = new Set(position ? [position.position_id] : []);
+    detail.positions.forEach((p, index) => {
+      const label = el('label'); const check = el('input'); check.type = 'checkbox';
+      check.checked = dialoguePositions.has(p.position_id);
+      check.addEventListener('change', () => { if (check.checked) dialoguePositions.add(p.position_id); else dialoguePositions.delete(p.position_id); });
+      label.append(check, el('span', p.card.company?.name || 'Заявка ' + (index + 1)));
+      scope.append(label); positionChecks.set(p.position_id, check);
+    });
+    panel.append(scope);
+    const selectedQuestions = [];
+    for (const question of detail.questions) {
+      const row = el('div', null, 'question'); const label = el('label');
+      const checkbox = el('input'); checkbox.type = 'checkbox'; checkbox.disabled = question.state !== 'open';
+      checkbox.checked = !checkbox.disabled && dialogueQuestions.has(question.id);
+      checkbox.addEventListener('change', () => { if (checkbox.checked) dialogueQuestions.add(question.id); else dialogueQuestions.delete(question.id); });
+      const names = question.position_ids.map(id => {
+        const index = detail.positions.findIndex(p => p.position_id === id);
+        return index < 0 ? 'неизвестная позиция' : (detail.positions[index].card.company?.name || 'Заявка ' + (index + 1));
+      });
+      const sourceNames = (question.source_refs || []).map(id => materials.find(m => m.source_version_id === id)?.text || 'Исходное сообщение');
+      label.append(checkbox, el('span', question.text + ' · ' + (names.join(', ') || (sourceNames.length ? 'источники: ' + sourceNames.join('; ') : 'контекст задачи')) + (question.blocking ? ' · блокирует запись' : '') + (question.state === 'answered' ? ' · отвечен' : '')));
+      row.append(label); selectedQuestions.push({question, checkbox});
+      if (question.blocking && question.position_ids.length && question.blocking_issue?.description) {
+        row.append(el('p', 'Причина блокировки: ' + question.blocking_issue.description, 'warning'));
+        row.append(el('p', 'Проверьте указанные данные и при необходимости выполните независимую проверку, например БИК и счёта или банка. Отметка ответа сама по себе не исправляет данные.'));
+      }
+      row.append(button(question.state === 'open' ? 'Отметить отвеченным' : 'Вернуть вопрос', async () => {
+        try {
+          await submit(path() + '/questions/' + encodeURIComponent(question.id) + '/transition', {expected_revision:task.revision,position_ids:question.position_ids,action:question.state === 'open' ? 'answer' : 'reopen',reason:null});
+          await refresh();
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          await refresh();
+          try {
+            let cursor = null; const seen = new Set();
+            do {
+              const history = await api(path() + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+              cursor = history.next_cursor;
+              if (cursor && seen.has(cursor)) throw new Error('Повтор курсора');
+              if (cursor) seen.add(cursor);
+            } while (cursor);
+            notify('Вопрос изменился. Задача и история перечитаны; проверьте состояние и повторите действие.');
+          } catch { notify('Вопрос изменился. Задача перечитана, но история недоступна; повторите чтение.'); }
+        }
+      }));
+      panel.append(row);
+    }
+    const input = el('textarea'); input.placeholder = 'Уточнение'; input.value = dialogueDraft;
+    input.addEventListener('input', () => { dialogueDraft = input.value; });
+    panel.append(input);
+    panel.append(button('Отправить уточнение', async () => {
+      if (!input.value.trim()) return;
+      const selected = selectedQuestions.filter(x => x.checkbox.checked).map(x => x.question);
+      const positions = [...positionChecks].filter(([,check]) => check.checked).map(([id]) => id);
+      if (selected.some(q => q.position_ids.some(id => !positions.includes(id)))) {
+        notify('Выберите все позиции отмеченных вопросов в области реплики'); return;
+      }
+      const response = await submit(path() + '/messages', {expected_revision:task.revision,text:input.value,position_ids:positions,question_ids:selected.map(q => q.id)});
+      dialogueDraft = ''; input.value = ''; dialogueQuestions.clear();
+      await refresh();
+      if (response.run_id) await poll(response.run_id);
+    }));
+    panel.append(button('Показать историю диалога', async () => {
+      const box = el('div', null, 'dialogue-history');
+      panel.querySelector('.dialogue-history')?.remove(); panel.append(box);
+      let cursor = null; const seen = new Set(); const entries = [];
+      try {
+        do {
+          const history = await api(path() + '/messages' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+          entries.push(...history.items); cursor = history.next_cursor;
+          if (cursor && seen.has(cursor)) throw new Error('Повтор курсора');
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+      } catch {
+        box.append(el('p', 'История загружена не полностью. Повторите чтение.', 'warning'));
+      }
+      for (const entry of entries) {
+        const names = entry.position_ids.map(id => { const index = detail.positions.findIndex(p => p.position_id === id); return index < 0 ? 'неизвестная позиция' : (detail.positions[index].card.company?.name || 'Заявка ' + (index + 1)); });
+        box.append(el('p', (entry.role === 'agent' ? 'Агент: ' : 'Оператор: ') + entry.text + '\nОбласть: ' + (names.join(', ') || 'контекст задачи') + (entry.question_ids.length ? ' · вопросы: ' + entry.question_ids.map(id => detail.questions.find(q => q.id === id)?.text || 'недоступен').join('; ') : '')));
+      }
+    }));
+    container.append(panel);
+  };
+  const render = () => {
+    element.replaceChildren();
+    if (!task || !detail) return;
+    const header = el('header', null, 'editor-header');
+    header.append(el('h2', task.title || 'Разбор заявки'));
+    header.append(el('p', 'Тип: ' + ({company:'компания',invoice:'счёт'}[task.kind] || 'не определён') +
+      ' · входящая ставка: ' + (task.source_rate ?? 'не указана') +
+      ' · исходящая ставка: ' + (task.final_rate ?? 'не указана')));
+    if (task.instruction) header.append(el('p', task.instruction));
+    if (detail.source_changed) header.append(el('p', 'Исходные сообщения или файлы изменились. Обновите выбор перед записью.', 'warning'));
+    for (const edit of detail.source_edits || []) {
+      const edited = edit.edited_at && new Date(edit.edited_at).toLocaleString('ru-RU');
+      header.append(el('p', 'Исходное сообщение отредактировано' + (edited ? ' · ' + edited : '') + '.', 'warning'));
+      header.append(el('p', edit.current_text == null ? 'Актуальный текст недоступен.' : 'Актуальный текст: ' + edit.current_text));
+    }
+    if (!materialsComplete) header.append(el('p', 'Не удалось полностью прочитать ленту. Показаны последние полученные материалы.', 'warning'));
+    if (task.state !== 'completed') header.append(button(task.state === 'deferred' ? 'Вернуть задачу в работу' : 'Отложить задачу', async () => {
+      const action = task.state === 'deferred' ? 'resume' : 'defer';
+      try {
+        await submit(path() + '/disposition', {expected_revision:task.revision,position_ids:[],messages:[],action,reason:null});
+      } catch (error) {
+        if (error?.status >= 400 && error?.status < 500) pending.delete(JSON.stringify(['POST', path() + '/disposition', {expected_revision:task.revision,position_ids:[],messages:[],action,reason:null}]));
+        throw error;
+      }
+      await refresh();
+      notify(action === 'defer' ? 'Задача отложена.' : 'Задача возвращена в работу.');
+    }));
+    element.append(header);
+    reselectSources(element);
+    displayMaterials(element);
+    claimComposition(element);
+    const controls = el('div', null, 'editor-actions');
+    const sourceChoice = el('select');
+    sourceChoice.setAttribute('aria-label', 'Исходное сообщение для новой заявки');
+    for (const sourceId of task.message_versions) {
+      const item = materials.find(m => m.source_version_id === sourceId);
+      const option = el('option', (item?.text || item?.author || 'Сообщение без текста').slice(0, 120));
+      option.value = sourceId;
+      sourceChoice.append(option);
+    }
+    controls.append(sourceChoice, button('Добавить пустую заявку', () => makeDraft(sourceChoice.value)));
+    controls.append(button('Разобрать выбранное', async () => {
+      const consent = window.confirm('Сообщения, извлечённый текст и изображения выбранных файлов будут переданы в OpenRouter для анализа. Продолжить?');
+      if (consent) await startAnalysis();
+    }, 'primary'));
+    if (!['deferred','completed'].includes(task.state)) element.append(controls);
+    showRun(element);
+    renderOcr(element);
+    if (!detail.positions.length) { element.append(el('p', 'Создайте заявку вручную или запустите разбор.')); dialogue(null, element); return; }
+    const tabs = el('nav', null, 'position-tabs'); tabs.setAttribute('aria-label','Заявки в задаче');
+    detail.positions.forEach((position, index) => {
+      const label = (position.card.company?.name || 'Заявка ' + (index + 1)) + ' · ' + (stateLabel[position.status] || position.status);
+      const item = button(label, async () => { active = position.position_id; render(); }, position.position_id === active ? 'active' : '');
+      item.setAttribute('aria-current', position.position_id === active ? 'true' : 'false');
+      tabs.append(item);
+    });
+    element.append(tabs);
+    const position = detail.positions.find(p => p.position_id === active);
+    if (!position) return;
+    evidencePanel(position, element);
+    buildForm(position, element);
+    bankReview(position, element);
+    companyPanel(position, element);
+    linksPanel(position, element);
+    priorCards(position, element);
+    dialogue(position, element);
+    const action = button('Подготовить к записи', async () => {
+      const cache = draftValues.get(position.position_id);
+      if (cache?.dirty) { notify('Сначала сохраните изменения формы'); return; }
+      await onPrepare(task, [position.position_id], materials);
+    }, 'primary');
+    if (['deferred','completed'].includes(task.state) || !materialsComplete || detail.source_changed || position.prior_card_review_required || (task.run_id && (!ocrSnapshotKnown || lastRun?.freshness === 'unknown')) || ['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) action.disabled = true;
+    prepareAction = action;
+    element.append(action);
+  };
+  const hasUnsaved = () => Boolean(dialogueDraft.trim()) || Array.from(draftValues.values()).some(value => value.dirty);
+  return {element, load, refresh, stop, hasUnsaved};
+}

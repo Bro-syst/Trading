@@ -20,10 +20,12 @@
       "format": "uuid"
     },
     "task_revision": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 256
     },
     "reply": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 50000
     },
     "positions": {
       "type": "array",
@@ -63,7 +65,8 @@
               "type": "string",
               "format": "uuid"
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 100
           },
           "file_ids": {
             "type": "array",
@@ -71,7 +74,8 @@
               "type": "string",
               "format": "uuid"
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 100
           },
           "fields": {
             "type": "array",
@@ -85,7 +89,8 @@
                 "reference_id",
                 "excerpt",
                 "page",
-                "uncertain"
+                "uncertain",
+                "dialogue_ids"
               ],
               "properties": {
                 "name": {
@@ -129,7 +134,8 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "maxLength": 50000
                 },
                 "source_type": {
                   "enum": [
@@ -154,7 +160,8 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "maxLength": 50000
                 },
                 "page": {
                   "type": [
@@ -164,9 +171,20 @@
                 },
                 "uncertain": {
                   "type": "boolean"
+                },
+                "dialogue_ids": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "Реплики снимка, на которых основано утверждение; не Evidence."
                 }
               }
-            }
+            },
+            "maxItems": 500
           },
           "draft_ref": {
             "type": "string",
@@ -174,7 +192,8 @@
             "maxLength": 128
           }
         }
-      }
+      },
+      "maxItems": 100
     },
     "questions": {
       "type": "array",
@@ -190,7 +209,8 @@
         ],
         "properties": {
           "text": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 50000
           },
           "position_ids": {
             "type": "array",
@@ -198,7 +218,8 @@
               "type": "string",
               "format": "uuid"
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 100
           },
           "source_ids": {
             "type": "array",
@@ -206,7 +227,8 @@
               "type": "string",
               "format": "uuid"
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 100
           },
           "file_ids": {
             "type": "array",
@@ -214,7 +236,8 @@
               "type": "string",
               "format": "uuid"
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 100
           },
           "draft_refs": {
             "type": "array",
@@ -223,10 +246,12 @@
               "minLength": 1,
               "maxLength": 128
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 100
           }
         }
-      }
+      },
+      "maxItems": 100
     }
   },
   "$id": "urn:trading:analysis-response:v3"

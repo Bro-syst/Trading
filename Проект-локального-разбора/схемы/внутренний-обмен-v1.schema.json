@@ -313,17 +313,6 @@
     "DialogueEntry": {
       "type": "object",
       "properties": {
-        "decision_id": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "role": {
           "enum": [
             "user",
@@ -332,12 +321,34 @@
         },
         "text": {
           "type": "string"
+        },
+        "question_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        },
+        "dialogue_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
         }
       },
       "required": [
-        "decision_id",
+        "dialogue_id",
         "role",
-        "text"
+        "text",
+        "question_ids",
+        "position_ids"
       ],
       "additionalProperties": false
     },
@@ -345,15 +356,8 @@
       "type": "object",
       "properties": {
         "position_id": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string",
+          "format": "uuid"
         },
         "field": {
           "type": "string",
@@ -368,13 +372,25 @@
         "decision_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "item_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "position_id",
         "field",
         "value",
-        "decision_id"
+        "decision_id",
+        "item_id"
       ],
       "additionalProperties": false
     },
@@ -419,6 +435,18 @@
           "items": {
             "$ref": "#/$defs/ManualValue"
           }
+        },
+        "selected_positions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SelectedPosition"
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:trading:local-api:v3#/$defs/Question"
+          }
         }
       },
       "required": [
@@ -429,7 +457,9 @@
         "file_versions",
         "parameters",
         "dialogue",
-        "manual_values"
+        "manual_values",
+        "selected_positions",
+        "questions"
       ],
       "additionalProperties": false
     },
@@ -527,7 +557,12 @@
             "upstream",
             "cancelled",
             "incomplete_response",
-            "invalid_references"
+            "invalid_references",
+            "encrypted_file",
+            "file_too_large",
+            "time_limit",
+            "memory_limit",
+            "budget_exceeded"
           ]
         },
         "message": {
@@ -619,6 +654,60 @@
               "type": "null"
             }
           ]
+        },
+        "ocr_required_page_numbers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Внутренний набор страниц, требующих OCR; L1 проверяет его соответствие выбранным страницам и подтверждённой обработке."
+        },
+        "page_ocr_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file_version_id",
+              "page_number",
+              "inspection",
+              "images",
+              "text_layer_completeness"
+            ],
+            "properties": {
+              "file_version_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "page_number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "inspection": {
+                "enum": [
+                  "complete",
+                  "unknown"
+                ]
+              },
+              "images": {
+                "enum": [
+                  "present",
+                  "none",
+                  "unknown"
+                ]
+              },
+              "text_layer_completeness": {
+                "enum": [
+                  "complete",
+                  "incomplete",
+                  "unknown"
+                ]
+              }
+            }
+          },
+          "description": "Постраничные сведения проверенной обработки; L1 проверяет идентичность, уникальность, согласованность и допустимость исключения."
         }
       },
       "required": [
@@ -630,7 +719,9 @@
         "document",
         "prepared_pages",
         "usage",
-        "error"
+        "error",
+        "ocr_required_page_numbers",
+        "page_ocr_evidence"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -1756,6 +1847,82 @@
         "issues"
       ],
       "additionalProperties": false
+    },
+    "SelectedPosition": {
+      "type": "object",
+      "properties": {
+        "position_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "company",
+            "invoice",
+            null
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        },
+        "file_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "position_id",
+        "position_revision",
+        "kind",
+        "summary",
+        "source_ids",
+        "file_ids"
+      ],
+      "additionalProperties": false
+    },
+    "DialogueApplicationJournal": {
+      "description": "Связь результата запуска с сохранённой репликой и выбранными вопросами; не является решением или доказательством поля.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "dialogue_id",
+        "question_ids"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "question_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        },
+        "dialogue_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
     }
   },
   "required": [
