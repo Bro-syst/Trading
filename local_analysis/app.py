@@ -68,7 +68,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     message_cursor_secret = secrets.token_bytes(32)
     assets = {
         f'/assets/{name}': 'text/javascript' if name.endswith('.mjs') else 'text/css'
-        for name in ('workspace.mjs', 'feed.mjs', 'intake.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
+        for name in ('workspace.mjs', 'feed.mjs', 'intake.mjs', 'prefill.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
     }
     static = Path(__file__).with_name('static')
     ui_routes = re.compile(rb'/|/chats/[0-9a-fA-F-]{36}(?:/tasks/[0-9a-fA-F-]{36})?')

@@ -210,6 +210,7 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
                        'Return only a JSON object conforming to AnalysisResponseV3, without markdown fences or other text; all extracted facts are unconfirmed candidates. '
                        'Use only the field names listed in the schema; put anything else (for example a correspondent account or a bank name) into the reply text instead of inventing a field. '
                        'Every field value must be a string or null; keep amounts and rates as written in the source. '
+                       'One message about one payment or one company is one position: for an invoice return a single position of kind invoice that holds the company, bank and invoice fields together, do not split the company into a second position. '
                        'Preserve provenance, uncertainty, conflicts and leading zeros. Use dialogue_ids for every field relying on user dialogue; do not infer its scope. Schema: ' + json.dumps(schema, ensure_ascii=False, separators=(',', ':')))
         if len(instruction) + len(text) > 200000: return fail('resource_limit')
         payload = {'model':MODEL, 'provider':{'order':[PROVIDER], 'allow_fallbacks':False}, 'messages':[{'role':'system','content':instruction}, {'role':'user','content':[{'type':'text','text':text}] + images}]}

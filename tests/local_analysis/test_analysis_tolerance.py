@@ -104,6 +104,14 @@ class ToleranceTest(unittest.TestCase):
         self.assertEqual(result['error']['code'], 'incomplete_response')
         self.assertIn('finish_reason=length', result['error']['detail'])
 
+    def test_instruction_asks_for_one_position_per_payment(self):
+        sent = []
+        def transport(body, key, timeout):
+            sent.append(json.loads(body)['messages'][0]['content'])
+            return 200, [json.dumps({'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(self.answer(self.good))}}]}).encode()]
+        run_analysis(self.context, {}, Cancellation(), api_key='x', validate_snapshot=lambda _: True, transport=transport)
+        self.assertIn('single position of kind invoice that holds the company, bank and invoice fields together', sent[0])
+
     def test_broken_installation_is_not_reported_as_a_bad_answer(self):
         # A package built for another Python is found but cannot be loaded; the model's answer was fine.
         from unittest.mock import patch
