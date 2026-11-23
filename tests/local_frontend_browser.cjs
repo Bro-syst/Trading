@@ -116,6 +116,20 @@ async function main() {
     await page.getByText('Изменения сохранены', {exact:true}).waitFor({state:'visible'});
 
     await page.locator('details.company-panel > summary').click();
+    if (process.env.TRADING_DADATA_SMOKE === '1') {
+      const companyPanel = page.locator('details.company-panel');
+      await companyPanel.locator('input[placeholder="ИНН, ОГРН / ОГРНИП или название"]').fill('7707083893');
+      const search = await operation(companyPanel.getByRole('button', {name:'Найти в DaData', exact:true}), 'POST', '/company-suggest');
+      assert.equal(search.state, 'ok', 'DaData search');
+      const candidate = companyPanel.locator('.company-result').filter({hasText:'773601001'}).first();
+      await candidate.waitFor({state:'visible'});
+      const reply = await operation(candidate.getByRole('button', {name:'Обновить из DaData', exact:true}), 'POST', '/company-details');
+      assert.equal(reply.state, 'ok', 'DaData details');
+      await candidate.locator('.company-details-table').first().waitFor({state:'visible'});
+      const cached = await operation(candidate.getByRole('button', {name:'Сведения DaData', exact:true}), 'POST', '/company-details/saved');
+      assert.ok(cached.items.length, 'DaData details saved');
+      await candidate.locator('.company-details-meta').first().waitFor({state:'visible'});
+    }
     await operation(page.getByRole('button', {name:'Создать новую компанию', exact:true}), 'PATCH', '/drafts/');
     await page.getByText('Выбрано создание новой компании', {exact:true}).waitFor({state:'visible'});
 

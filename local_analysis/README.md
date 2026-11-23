@@ -116,11 +116,13 @@ node local_analysis/build-response-validators.cjs --check
 
 После изменения JSON-схем соберите браузерные валидаторы командой `node local_analysis/build-response-validators.cjs`. Для сборки требуется Ajv из пакета схем. Готовые браузерные модули работают локально без загрузки библиотеки при запуске.
 
-Чтобы выполнить тот же сценарий с OpenRouter, задайте `OPENROUTER_API_KEY` в окружении процесса. В OpenRouter уйдут только вымышленные сообщения и реквизиты из тестового PDF. Тест проверяет оба реквизита и ссылку на страницу PDF в черновике, затем подтверждение и обратное чтение карточки в одноразовой PostgreSQL. DaData в этом сценарии возвращает тестовый ответ.
+Для сквозной приёмки с реальными сервисами загрузите ключи в окружение процесса и используйте отдельную одноразовую PostgreSQL. В OpenRouter передаются только тестовые сообщения и вымышленный PDF. DaData получает публичные идентификаторы организации для поиска, чтения и проверки сведений. Сквозной тест проверяет извлечение БИК и расчётного счёта, сохранённые сведения о компании, запись карточки и чтение файла после сохранения.
 
 ```sh
-TRADING_OPENROUTER_SMOKE=1 .venv/bin/python -m unittest \
+TRADING_OPENROUTER_SMOKE=1 TRADING_DADATA_SMOKE=1 .venv/bin/python -m unittest \
   tests.test_local_publication_postgres.PublicationTest.test_local_http_prepare_submit_and_readback
 ```
+
+Если указан только `TRADING_OPENROUTER_SMOKE=1`, DaData остаётся в тестовом режиме. При отсутствии обоих флагов тест работает без внешних запросов. Для проверки DaData в Chromium добавьте `TRADING_DADATA_SMOKE=1` к команде браузерного теста ниже. Ключ использует сервер. Браузер обращается к локальному приложению и проверяет поиск, показ таблицы, чтение сохранённых сведений и запись отдельной вымышленной карточки.
 
 Для браузерной проверки используйте отдельный PostgreSQL и установленный Playwright с Chromium. Задайте `LOCAL_BROWSER_NODE_PATH` на каталог `node_modules` с Playwright и запустите `.venv/bin/python -m unittest tests.test_local_frontend_browser.FrontendBrowserTest.test_browser_writes_card_and_file_without_model`. Тест сам создаёт временные архив, состояние и PostgreSQL-схему, запускает оба API на свободных портах localhost и заполняет карточку вручную через браузер.
