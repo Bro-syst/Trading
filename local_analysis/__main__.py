@@ -11,6 +11,7 @@ def main():
     p=argparse.ArgumentParser(description='Local analysis API; working Markdown is unchanged.')
     p.add_argument('--archive',required=True,help='Read-only collector archive')
     p.add_argument('--state',required=True,help='Separate local SQLite state file')
+    p.add_argument('--manual',help='Directory for messages added by hand (WhatsApp); default: next to the state file')
     p.add_argument('--namespace',required=True,help='Stable UUID for this archive')
     p.add_argument('--port',type=int,default=8769)
     p.add_argument('--enable-analysis',action='store_true',help='Explicitly enable OpenRouter analysis')
@@ -32,7 +33,7 @@ def main():
     try: target_client=from_environment(os.environ)
     except ValueError as exc: p.error(str(exc))
     if target_client and not args.ledger: p.error('--ledger is required for configured agent target')
-    app=create_app(args.archive,args.state,namespace=args.namespace,password=password,origin=f'http://127.0.0.1:{args.port}',analysis_hook=analysis_hook,ledger_path=args.ledger,target_client=target_client)
+    app=create_app(args.archive,args.state,namespace=args.namespace,password=password,origin=f'http://127.0.0.1:{args.port}',analysis_hook=analysis_hook,ledger_path=args.ledger,target_client=target_client,manual_path=args.manual)
 
     uvicorn.run(app,host='127.0.0.1',port=args.port,access_log=False,log_level='warning',server_header=False)
 

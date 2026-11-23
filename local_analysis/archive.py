@@ -11,42 +11,48 @@ class ArchiveUnavailable(Exception):
     pass
 
 class Archive:
-    def __init__(self, root, namespace):
+    def __init__(self, root, namespace, extra_roots=()):
         self.root = Path(root).expanduser().resolve()
         self.namespace = uuid.UUID(str(namespace))
         self.order_resolver = None
+        # Further roots in the same layout (messages added by hand); the collector root stays untouched.
+        self.extra_roots = [Path(r).expanduser().resolve() for r in extra_roots]
+
+    def roots(self):
+        return [self.root] + [r for r in self.extra_roots if (r / '_события').is_dir()]
 
     def ident(self, kind, value):
         return str(uuid.uuid5(self.namespace, f'{kind}:{value}'))
 
     def read(self):
-        directory = self.root / '_события'
-        if not directory.is_dir() or directory.is_symlink():
-            raise ArchiveUnavailable()
         records = {}
         seen_updates = set()
         try:
-            for path in sorted(directory.glob('*.json')):
-                if path.is_symlink():
+            for root in self.roots():
+                directory = root / '_события'
+                if not directory.is_dir() or directory.is_symlink():
                     raise ArchiveUnavailable()
-                envelope = json.loads(path.read_text(encoding='utf-8'))
-                update = envelope['update']
-                kind = next((k for k in KINDS if isinstance(update.get(k), dict)), None)
-                if not kind:
-                    continue
-                msg = update[kind]
-                chat, message, uid = msg['chat']['id'], msg['message_id'], update['update_id']
-                if any(not isinstance(x, int) or isinstance(x, bool) for x in (chat,message,uid)):
-                    raise ValueError('invalid identity')
-                if uid in seen_updates: raise ValueError('duplicate update')
-                seen_updates.add(uid)
-                key = (chat, message)
-                raw = json.dumps(update, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
-                file_state = self.file_state(uid, msg)
-                version = {'file': file_state, 'id': self.ident('version', uid), 'update_id': uid, 'kind': kind,
-                           'message': msg, 'received_at': envelope.get('received_at') or None,
-                           'raw': raw, 'sha256': hashlib.sha256(raw.encode()).hexdigest()}
-                records.setdefault(key, []).append(version)
+                for path in sorted(directory.glob('*.json')):
+                    if path.is_symlink():
+                        raise ArchiveUnavailable()
+                    envelope = json.loads(path.read_text(encoding='utf-8'))
+                    update = envelope['update']
+                    kind = next((k for k in KINDS if isinstance(update.get(k), dict)), None)
+                    if not kind:
+                        continue
+                    msg = update[kind]
+                    chat, message, uid = msg['chat']['id'], msg['message_id'], update['update_id']
+                    if any(not isinstance(x, int) or isinstance(x, bool) for x in (chat,message,uid)):
+                        raise ValueError('invalid identity')
+                    if uid in seen_updates: raise ValueError('duplicate update')
+                    seen_updates.add(uid)
+                    key = (chat, message)
+                    raw = json.dumps(update, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+                    file_state = self.file_state(uid, msg, root)
+                    version = {'file': file_state, 'id': self.ident('version', uid), 'update_id': uid, 'kind': kind,
+                               'message': msg, 'received_at': envelope.get('received_at') or None,
+                               'raw': raw, 'sha256': hashlib.sha256(raw.encode()).hexdigest()}
+                    records.setdefault(key, []).append(version)
             for versions in records.values():
                 def edit_time(version):
                     return version['message']['edit_date'] if edited_at(version) else 0
@@ -71,13 +77,14 @@ class Archive:
             raise ArchiveUnavailable() from exc
 
 
-    def file_state(self, uid, msg):
+    def file_state(self, uid, msg, root=None):
+        
         media = next((msg.get(k) for k in ('document','photo','video','audio','voice','video_note','animation','sticker') if msg.get(k)), None)
         if not media:
             return None
         if isinstance(media, list): media = media[-1] if media else {}
         if not isinstance(media, dict): media = {}
-        state_path = self.root / '_состояние' / 'файлы' / f'{uid}.json'
+        state_path = root / '_состояние' / 'файлы' / f'{uid}.json'
         state = {}
         if state_path.exists():
             if state_path.is_symlink(): raise ArchiveUnavailable()
@@ -89,14 +96,14 @@ class Archive:
             if not isinstance(name, str): received = 'corrupt'
             else:
                 relative = Path(name)
-                candidate = self.root / relative
+                candidate = root / relative
                 target = candidate.resolve()
                 parts_safe = not relative.is_absolute() and all(part not in ('..','.') for part in relative.parts)
-                cursor = self.root
+                cursor = root
                 for part in relative.parts:
                     cursor = cursor / part
                     if cursor.is_symlink(): parts_safe = False
-                if self.root not in target.parents or not parts_safe or not target.is_file(): received = 'corrupt'
+                if root not in target.parents or not parts_safe or not target.is_file(): received = 'corrupt'
                 else:
                     data = target.read_bytes() if target.stat().st_size <= 20 * 1024 * 1024 else b''
                     if not data or len(data) > 20 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != state.get('sha256') or (isinstance(state.get('expected_size'), int) and len(data) != state['expected_size']): received = 'corrupt'

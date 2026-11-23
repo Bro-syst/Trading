@@ -206,3 +206,34 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
 .sync-status[data-tone=warn] { color: #7a4d00; background: #fff3d6; border: 1px solid #efce80; border-radius: 999px; padding: 2px 6px 2px 12px; }
 .steps { margin: 0 0 .65rem; padding-left: 1.2rem; color: var(--ink); }
 .steps li { margin-bottom: .4rem; }
+
+/* Task form: short groups in a grid; rare fields folded away. */
+.card-form .form-group { display: grid; gap: 10px 14px; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fafcfd; }
+.card-form .form-group.grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.card-form .form-group > legend { padding: 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.card-form .form-group > .hint, .card-form .form-group > .warning, .card-form .form-group > button { grid-column: 1 / -1; margin: 0; }
+.card-form .form-group > .field:has(textarea) { grid-column: 1 / -1; }
+.card-form .form-group[hidden] { display: none; }
+.form-extra { border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 8px 12px; }
+.form-extra > summary { color: var(--muted); font-weight: 600; font-size: .9rem; }
+.form-extra .form-group { margin-top: 10px; background: transparent; border: 0; padding: 0; }
+
+/* Manual intake: WhatsApp files and text. */
+.feed-main { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.intake-toggle { width: 100%; margin: 0 0 10px; justify-content: center; }
+.intake { display: grid; gap: 10px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.intake[hidden] { display: none; }
+.intake h3 { margin: 0; font-size: 1.05rem; }
+.intake > p { margin: 0; font-size: .88rem; }
+.intake-drop { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 16px 12px; border: 2px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--base); cursor: pointer; }
+.intake-drop:hover, .intake-drop:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.intake-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.intake-files:empty { display: none; }
+.intake-files li { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.intake-files li .muted { white-space: nowrap; }
+.intake-file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.intake-status { margin: 0; min-height: 1.2em; color: var(--danger); font-size: .88rem; }
+.intake-actions { display: flex; gap: 8px; }
+/* The whole feed reacts while files are dragged over it. */
+.feed-root { position: relative; }
+.feed-root.dropping::after { content: 'Отпустите, чтобы добавить файлы'; position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; color: var(--accent-strong); background: rgba(229, 245, 241, .88); border: 2px dashed var(--accent); border-radius: var(--radius); pointer-events: none; }

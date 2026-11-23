@@ -11,7 +11,7 @@ import json
 import re
 import uuid
 from zoneinfo import ZoneInfo
-from .claims import _collector
+from .claims import archive_snapshot
 from .store import Fault
 from platform_pg_position_validation import validate_rates
 
@@ -75,7 +75,7 @@ def build_snapshot(db,store,task,position_ids,target):
     _require(mapped['revision']==target['mapping_revision'] and mapped['target_chat_id']==target['target_chat_id'] and scope['target_instance_ref']==target['instance_ref'])
     row=db.execute('SELECT state,data FROM claim_checks WHERE task_id=?',(task['id'],)).fetchone();_require(bool(row) and row['state']=='current')
     checks=json.loads(row['data']);_require(checks['task_revision']==task['revision'] and isinstance(checks.get('zone'),str))
-    try: records,warnings=_collector.snapshot(store.archive.root,ZoneInfo(checks['zone']))
+    try: records,warnings=archive_snapshot(store.archive,ZoneInfo(checks['zone']))
     except Exception: raise Fault(503,'archive_unavailable')
     if warnings: raise Fault(503,'archive_unavailable')
     component_by_member={}

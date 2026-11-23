@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from .archive import Archive, ArchiveUnavailable, edited_at, source_edits
+from .manual_source import ManualSource
 from .store import Fault, LocalStore
 from .routes import task_event
 
@@ -50,12 +51,14 @@ def validate_scope(db,task_id,scope,versions):
             if not db.execute('SELECT 1 FROM drafts WHERE task_id=? AND id=?',(task_id,position)).fetchone(): fault('invalid_input')
     else: fault('invalid_input')
 
-def create_app(archive_path, state_path, *, namespace, password, origin, analysis_hook=None, submission_hook=None, target_chats_hook=None, ledger_path=None, company_lookup_hook=None, company_search_hook=None, submission_target=None, prior_card_hook=None, company_dadata_hook=None, company_suggest_hook=None, company_details_hook=None, target_client=None):
+def create_app(archive_path, state_path, *, namespace, password, origin, analysis_hook=None, submission_hook=None, target_chats_hook=None, ledger_path=None, company_lookup_hook=None, company_search_hook=None, submission_target=None, prior_card_hook=None, company_dadata_hook=None, company_suggest_hook=None, company_details_hook=None, target_client=None, manual_path=None):
     parsed = urlsplit(origin)
     if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1','localhost','::1') or parsed.path or parsed.query or parsed.fragment or not password:
         raise ValueError('loopback origin and nonempty password required')
     host = parsed.netloc
-    archive = Archive(archive_path, namespace)
+    # Messages added by hand live beside the local state, never inside the collector archive.
+    manual = ManualSource(manual_path or f'{Path(state_path).expanduser()}.manual')
+    archive = Archive(archive_path, namespace, extra_roots=[manual.root])
     store = LocalStore(state_path, archive)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.archive = store, archive
@@ -63,7 +66,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     message_cursor_secret = secrets.token_bytes(32)
     assets = {
         f'/assets/{name}': 'text/javascript' if name.endswith('.mjs') else 'text/css'
-        for name in ('workspace.mjs', 'feed.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
+        for name in ('workspace.mjs', 'feed.mjs', 'intake.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
     }
     static = Path(__file__).with_name('static')
     ui_routes = re.compile(rb'/|/chats/[0-9a-fA-F-]{36}(?:/tasks/[0-9a-fA-F-]{36})?')
@@ -139,7 +142,8 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
             if request.method in ('POST','PATCH'):
                 if request.headers.get('origin') != origin: raise Fault(403,'forbidden')
                 if path != '/local/v1/login' and (not session or not hmac.compare_digest(request.headers.get('x-csrf-token',''),session['csrf'])): raise Fault(403,'forbidden')
-                if int(request.headers.get('content-length','0')) > 1000000: raise Fault(413,'result_too_large')
+                limit = 21*1024*1024 if path == '/local/v1/manual/uploads' else 1000000
+                if int(request.headers.get('content-length','0')) > limit: raise Fault(413,'file_too_large' if limit > 1000000 else 'result_too_large')
             response = await call_next(request)
         except Fault as e:
             response = JSONResponse({'code':e.code,'request_id':uid(),'fields':e.fields},status_code=e.status)
@@ -706,6 +710,8 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                 })
                 return {'instance_ref': instance, 'chat_id': chat, 'result': result}
 
+    from .manual_routes import register_manual
+    register_manual(app,archive,manual,mutation)
     from .routes import register
     register(app,store,archive,mutation,target_chats_hook,company_lookup_hook,company_search_hook,body,target_client)
     from .dadata import register_dadata

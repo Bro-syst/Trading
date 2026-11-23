@@ -278,7 +278,6 @@ export function createEditor({ api, onPrepare, notify }) {
     ['invoice.subject','Предмет счёта'],
     ['invoice.vat','НДС счёта'],
     ['invoice.description','Описание счёта'],
-    ['invoice.link_reason','Основание связи счёта'],
     ['client_text','Текст для клиента'],
   ];
   const stateLabel = {
@@ -562,7 +561,8 @@ export function createEditor({ api, onPrepare, notify }) {
       const option = el('option', label); option.value = value; kind.append(option);
     }
     kind.value = cache.kind;
-    kind.addEventListener('change', () => { cache.kind = kind.value; cache.dirty = true; });
+    let syncKind = () => {};
+    kind.addEventListener('change', () => { cache.kind = kind.value; cache.dirty = true; syncKind(); });
     kindLabel.append(kind); form.append(kindLabel);
     const inputs = {};
     const rateWarning = el('p', '', 'warning');
@@ -587,15 +587,28 @@ export function createEditor({ api, onPrepare, notify }) {
       rateSuggestion.textContent = current.calculated !== undefined ? 'Расчёт по входящей ставке и наценке: ' + current.calculated + ' %' : '';
       applyRate.disabled = current.calculated === undefined || (!cache.finalCleared && cache.automaticFinal);
     };
-    for (const [key, label] of fields) {
+    const labels = new Map(fields);
+    // Fixed vocabularies are choices, not free text: the server accepts only these values.
+    const choices = {
+      'terms.color': [['', 'не указан'], ['green', 'зелёный'], ['yellow', 'жёлтый']],
+      'terms.delivery_day_type': [['', 'не указан'], ['working', 'рабочие'], ['calendar', 'календарные'], ['unspecified', 'не уточнено']],
+    };
+    const makeRow = key => {
+      const label = labels.get(key);
       const row = el('label', null, 'field');
       row.append(el('span', label));
       const multiline = ['terms.conditions','terms.payment_purpose','terms.restrictions','invoice.description','client_text'].includes(key);
-      const input = el(multiline ? 'textarea' : 'input');
+      const input = el(choices[key] ? 'select' : multiline ? 'textarea' : 'input');
+      if (choices[key]) {
+        const known = new Set(choices[key].map(([value]) => value));
+        for (const [value, text] of choices[key]) { const option = el('option', text); option.value = value; input.append(option); }
+        // A value that is not in the list stays visible instead of being lost.
+        if (cache.values[key] && !known.has(cache.values[key])) { const option = el('option', cache.values[key]); option.value = cache.values[key]; input.append(option); }
+      }
       input.name = key; input.value = cache.values[key] ?? '';
       input.autocomplete = 'off';
       if (key === 'bank.bik' || key === 'bank.account' || key === 'company.inn') input.inputMode = 'numeric';
-      input.addEventListener('input', () => {
+      const onEdit = () => {
         const isRate = ['terms.source_rate','terms.markup_pp','terms.final_rate'].includes(key);
         if (isRate) {
           if (!input.value.trim() && cache.values[key]?.trim()) cache.rateClears[key] = ++cache.rateEditSequence;
@@ -604,7 +617,9 @@ export function createEditor({ api, onPrepare, notify }) {
         cache.values[key] = input.value; delete cache.claims[key]; cache.dirty = true;
         if (key === 'terms.final_rate') { cache.automaticFinal = false; cache.finalCleared = !input.value.trim(); }
         if (isRate) updateRates();
-      });
+      };
+      input.addEventListener('input', onEdit);
+      if (choices[key]) input.addEventListener('change', onEdit);
       inputs[key] = input; row.append(input);
       const evidence = (position.card.provenance || []).filter(x => x.field === key);
       if (evidence.length) row.append(el('small', 'Источник: ' + evidence.map(x => x.source?.type === 'user' ? 'подтверждено оператором' : x.source?.type === 'file' ? 'файл' : 'сообщение').join(', ')));
@@ -612,10 +627,40 @@ export function createEditor({ api, onPrepare, notify }) {
         const claim = acceptedClaims.get(assertion.source?.decision_id);
         if (claim) row.append(el('small', 'Принятый кандидат: ' + claim.source_type + ' · ' + claim.reference_id + (claim.page ? ' · стр. ' + claim.page : '') + (claim.excerpt ? ' · фрагмент: ' + claim.excerpt : '')));
       }
-      form.append(row);
-    }
-    updateRates(); form.append(rateWarning, rateSuggestion, applyRate);
-    form.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
+      return row;
+    };
+    const group = (title, keys, cls = '') => {
+      const box = el('fieldset', null, 'form-group ' + cls);
+      box.append(el('legend', title));
+      for (const key of keys) box.append(makeRow(key));
+      form.append(box);
+      return box;
+    };
+    // What the client sees and what the server needs first; everything rare is folded below.
+    group('Компания', ['company.name', 'company.inn', 'company.kpp', 'company.ogrn'], 'grid');
+    const bank = group('Реквизиты для оплаты', ['bank.bik', 'bank.account'], 'grid');
+    bank.append(el('p', 'БИК и расчётный счёт обязательны. Проверка ключа: ' + ({unchecked: 'не выполнена', valid: 'ключ совпадает', invalid: 'ключ не совпадает', unsupported: 'тип счёта не поддерживается'}[position.card.bank?.check] || 'не выполнена') + '.', 'hint'));
+    const terms = group('Цена и условия для клиента', ['terms.source_rate', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color'], 'grid');
+    updateRates(); terms.append(rateWarning, rateSuggestion, applyRate);
+    terms.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
+    const invoiceBox = group('Счёт', ['invoice.number', 'invoice.amount'], 'grid');
+    invoiceBox.hidden = cache.kind !== 'invoice';
+    group('Текст для клиента', ['client_text']);
+    const extraKeys = ['terms.source_rate_original', 'terms.payment_purpose', 'terms.delivery_days_min', 'terms.delivery_days_max', 'terms.delivery_day_type',
+      'terms.restrictions', 'terms.conditions', 'terms.amount', 'terms.minimum', 'terms.currency'];
+    const extraInvoiceKeys = ['invoice.date', 'invoice.due_date', 'invoice.currency', 'invoice.subject', 'invoice.vat', 'invoice.description'];
+    // Rarely used fields stay closed unless they already hold a value, so nothing filled is ever hidden.
+    const extra = el('details', null, 'form-extra');
+    extra.open = [...extraKeys, ...extraInvoiceKeys].some(key => String(cache.values[key] ?? '').trim());
+    extra.append(el('summary', 'Дополнительные поля'));
+    const extraGrid = el('div', null, 'form-group grid');
+    for (const key of extraKeys) extraGrid.append(makeRow(key));
+    const extraInvoice = el('div', null, 'form-group grid');
+    for (const key of extraInvoiceKeys) extraInvoice.append(makeRow(key));
+    extraInvoice.hidden = cache.kind !== 'invoice';
+    extra.append(extraGrid, extraInvoice);
+    form.append(extra);
+    syncKind = () => { invoiceBox.hidden = kind.value !== 'invoice'; extraInvoice.hidden = kind.value !== 'invoice'; };
     const groupSection = el('fieldset', null, 'groups');
     groupSection.append(el('legend', 'Товарные группы'));
     if (productGroups) {
@@ -634,7 +679,6 @@ export function createEditor({ api, onPrepare, notify }) {
       groupSection.append(el('p', 'Справочник товарных групп недоступен. Повторно откройте задачу.'));
     }
     form.append(groupSection);
-    form.append(el('p', 'БИК и расчётный счёт обязательны. Проверка: ' + (position.card.bank?.check || 'не выполнена'), 'hint'));
     const save = el('button', 'Сохранить изменения', 'primary'); save.type = 'submit'; form.append(save);
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -665,9 +709,8 @@ export function createEditor({ api, onPrepare, notify }) {
       if (!Object.keys(changes).length) { notify('Изменений нет'); return; }
       if (Object.keys(changes).some(key => key !== 'client_text')) changes.provenance = Object.values(cache.claims).filter(claim => { const [group, field] = claim.name.split('.'); return changes[group]?.[field] === claim.value; });
       if (changes.invoice) {
-        const reason = cache.values['invoice.link_reason']?.trim();
-        if (!reason) { notify('Укажите основание связи счёта'); return; }
-        changes.invoice.link_reason = reason;
+        // The server requires a reason for linking an invoice; it is an audit note, not a question for the operator.
+        changes.invoice.link_reason = position.card.invoice?.link_reason || 'Счёт указан оператором при ручном вводе';
       }
       const submittedForm = JSON.stringify([cache.values, cache.groups, cache.kind, cache.rateClears]);
       const submittedClears = {...cache.rateClears};

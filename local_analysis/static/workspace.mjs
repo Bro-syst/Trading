@@ -20,6 +20,9 @@ const names = {
   result_too_large: 'Ответ превышает допустимый размер.',
   rate_limited: 'Слишком много попыток. Повторите позже.',
   invalid_input: 'Проверьте заполненные поля.',
+  empty_input: 'Добавьте текст или файл.',
+  file_too_large: 'Файл больше 20 МБ.',
+  file_type_unsupported: 'Поддерживаются только PDF, PNG и JPEG.',
 };
 const byId = id => document.getElementById(id);
 const workspace = byId('workspace');
@@ -45,15 +48,21 @@ class LocalError extends Error {
   }
 }
 
-async function api(path, {method = 'GET', body, key} = {}) {
+// `raw` sends one file as the request body; `validate: false` is for the intake routes, which are
+// an extension outside the generated contract and are checked by their own module.
+async function api(path, {method = 'GET', body, key, raw, name, validate = true} = {}) {
   const headers = {'Accept': 'application/json'};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw !== undefined) {
+    headers['Content-Type'] = 'application/octet-stream';
+    headers['X-File-Name'] = encodeURIComponent(name || 'file');
+  }
   if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
   if (key) headers['Idempotency-Key'] = key;
   let reply;
   try {
     reply = await fetch('/local/v1' + path, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     });
   } catch {
@@ -61,7 +70,7 @@ async function api(path, {method = 'GET', body, key} = {}) {
   }
   const value = await reply.json().catch(() => null);
   if (!reply.ok && reply.status === 401 && path !== '/login') showSignIn();
-  if (!validateResponse(method, path, value, reply.ok)) {
+  if (!reply.ok ? !validateResponse(method, path, value, false) : validate && !validateResponse(method, path, value, true)) {
     throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
   }
   if (!reply.ok) throw new LocalError(reply.status, value);

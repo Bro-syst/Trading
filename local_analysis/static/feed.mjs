@@ -1,4 +1,5 @@
 import {checkRates} from './rates.mjs';
+import {createIntake, isManualChat, manualName} from './intake.mjs';
 /* Chat and message selection for the local review application. */
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -132,11 +133,21 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   const chatTools = element('div', 'chat-tools');
   chatTools.append(chatSearch, chatSort);
   const chatList = element('div', 'chat-list');
-  sidebar.append(sidebarTitle, sidebarHint, chatTools, chatList);
   const panel = element('section', 'feed-panel');
   const undoBar = element('div', 'toast');
   undoBar.hidden = true;
-  layout.append(sidebar, panel);
+  // The intake form lives outside the rebuilt panel, so a half-typed text survives every refresh.
+  const intake = createIntake({
+    api, notify, toast: text => showToast(text), chats: () => state.chats, active: () => activeChat(),
+    onAdded: result => added(result),
+  });
+  const intakeButton = element('button', 'button-secondary intake-toggle', '＋ Добавить из WhatsApp');
+  intakeButton.type = 'button';
+  intakeButton.addEventListener('click', () => { intake.toggle(); });
+  sidebar.append(sidebarTitle, sidebarHint, chatTools, intakeButton, chatList);
+  const main = element('div', 'feed-main');
+  main.append(intake.element, panel);
+  layout.append(sidebar, main);
   root.append(dayBar, layout, undoBar);
   const state = {
     chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
@@ -154,6 +165,14 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     if (undoTimer) clearTimeout(undoTimer);
     state.undo = {text, handler};
     undoTimer = setTimeout(() => { state.undo = null; undoTimer = null; render(); }, 10000);
+    undoTimer.unref?.();
+    render();
+  };
+  // A message without an action: progress and results of the quick intake.
+  const showToast = text => {
+    if (undoTimer) clearTimeout(undoTimer);
+    state.undo = {text, handler: null};
+    undoTimer = setTimeout(() => { state.undo = null; undoTimer = null; render(); }, 6000);
     undoTimer.unref?.();
     render();
   };
@@ -196,8 +215,9 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   let generation = 0;
   let timer = null;
   const invalidate = () => { generation++; state.fresh = false; };
-  const stop = () => { invalidate(); if (timer) clearInterval(timer); timer = null; if (retryTimer) clearTimeout(retryTimer); retryTimer = null; dismissUndo(); render(); };
+  const stop = () => { document.removeEventListener?.('paste', onPaste); invalidate(); if (timer) clearInterval(timer); timer = null; if (retryTimer) clearTimeout(retryTimer); retryTimer = null; dismissUndo(); render(); };
   const start = () => {
+    document.addEventListener?.('paste', onPaste);
     if (!timer) {
       timer = setInterval(() => {
         // While the data is unconfirmed the operator cannot act on it, so refreshing wins over keeping the focus.
@@ -206,6 +226,43 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       timer.unref?.();
     }
   };
+  // New manual messages are made "now"; make sure the chat shows today, then open the chat.
+  const added = async result => {
+    const chatId = result.chat.id;
+    const shown = effective(chatId);
+    if (shown.mode === 'day' && shown.day !== localDay(now())) state.overrides.set(chatId, {mode: 'today'});
+    const count = result.messages.length;
+    onNavigate(chatId);
+    await navigate(chatId);
+    showToast(`Добавлено сообщений: ${count}. Чат: ${manualName(result.chat)}.`);
+  };
+  const editable = target => ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable === true;
+  const hasFiles = event => [...(event.dataTransfer?.types || [])].includes('Files');
+  // A paste outside any text field becomes a message, but only into an open WhatsApp chat.
+  const onPaste = event => {
+    if (editable(event.target) || !isManualChat(activeChat()) || state.busy) return;
+    const data = event.clipboardData;
+    const files = [...(data?.files || [])];
+    const text = data?.getData?.('text/plain') || '';
+    if (!files.length && !text.trim()) return;
+    event.preventDefault?.();
+    intake.quick({files, text}).catch(safeNotify);
+  };
+  let dragDepth = 0;
+  const dragState = on => { root.classList.toggle?.('dropping', on); };
+  root.addEventListener('dragenter', event => { if (hasFiles(event)) { dragDepth++; dragState(true); } });
+  root.addEventListener('dragover', event => { if (hasFiles(event)) event.preventDefault?.(); });
+  root.addEventListener('dragleave', event => { if (hasFiles(event) && --dragDepth <= 0) { dragDepth = 0; dragState(false); } });
+  root.addEventListener('drop', event => {
+    dragDepth = 0; dragState(false);
+    const files = [...(event.dataTransfer?.files || [])];
+    const text = files.length ? '' : (event.dataTransfer?.getData?.('text/plain') || '');
+    // A file dropped outside a handler would make the browser leave the page.
+    if (files.length) event.preventDefault?.();
+    else if (editable(event.target) || !text.trim()) return;
+    else event.preventDefault?.();
+    intake.take({files, text}).catch(safeNotify);
+  });
   const save = async (path, body) => {
     const fingerprint = JSON.stringify([path, body]);
     if (!pending.has(fingerprint)) pending.set(fingerprint, crypto.randomUUID());
@@ -1010,7 +1067,9 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const heading = element('div', 'feed-heading');
     const title = element('div');
     title.append(element('h2', '', chat.name || 'Чат без названия'));
-    title.append(element('span', 'muted chat-id-label', chat.telegram_chat_id ? 'ID чата Telegram: ' + chat.telegram_chat_id : ''));
+    title.append(element('span', 'muted chat-id-label', isManualChat(chat)
+      ? 'Чат WhatsApp: сообщения добавлены вручную. Перетащите сюда файлы или вставьте текст (⌘V).'
+      : chat.telegram_chat_id ? 'ID чата Telegram: ' + chat.telegram_chat_id : ''));
     const reloadButton = action(state.refreshing && !state.fresh ? 'Обновление…' : 'Обновить', () => run(refresh), 'button-secondary');
     reloadButton.disabled = state.refreshing && !state.fresh;
     const updated = state.updatedAt && state.fresh ? element('span', 'muted updated-at', 'Обновлено ' + state.updatedAt.toLocaleTimeString('ru-RU')) : null;
@@ -1108,7 +1167,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     undoBar.hidden = !state.undo;
     if (!state.undo) return;
     const {text, handler} = state.undo;
-    undoBar.append(element('span', '', text), action('Вернуть', () => { dismissUndo(); render(); handler(); }, 'button-text'));
+    undoBar.append(element('span', '', text));
+    if (handler) undoBar.append(action('Вернуть', () => { dismissUndo(); render(); handler(); }, 'button-text'));
   }
   function render() { renderDayBar(); renderChats(); renderPanel(); renderUndo(); }
   chatSearch.addEventListener('input', () => { state.chatQuery = chatSearch.value; renderChats(); });

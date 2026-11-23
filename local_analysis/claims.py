@@ -21,6 +21,18 @@ _spec = importlib.util.spec_from_file_location('_trading_collector_analysis', _c
 _collector = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_collector)
 
+
+def archive_snapshot(archive, zone):
+    """The collector's snapshot of every root; manual and collected messages never share a context."""
+    records, warnings = {}, []
+    for root in archive.roots():
+        part, notes = _collector.snapshot(root, zone)
+        if records.keys() & part.keys():
+            raise ValueError('duplicate message key')
+        records.update(part)
+        warnings.extend(notes)
+    return records, warnings
+
 class ClaimCoordinator:
     def __init__(self, store, ledger_path, *, zone='Europe/Podgorica'):
         self.store=store
@@ -51,7 +63,7 @@ class ClaimCoordinator:
             index=self.archive.index()
             version=index.get(source_id)
             if not version or not version['current'] or source_hashes.get(source_id)!=version['sha256']: raise Fault(409,'snapshot_changed')
-            records,warnings=_collector.snapshot(self.archive.root,self.zone)
+            records,warnings=archive_snapshot(self.archive,self.zone)
             if warnings: raise Fault(503,'archive_unavailable')
             key=(int(version['telegram_chat_id']),version['telegram_message_id'])
             record=records.get(key)
@@ -78,7 +90,7 @@ class ClaimCoordinator:
                     'parent_telegram_message_id':str(parent[1]) if parent else None,
                     'attachment_update_id':str(update) if update is not None else None,'attachment_state':state})
             # A changed archive cannot be safely joined to the first read.
-            reread,warnings=_collector.snapshot(self.archive.root,self.zone)
+            reread,warnings=archive_snapshot(self.archive,self.zone)
             if warnings or not reread.get(key): raise Fault(503,'archive_unavailable')
             if reread[key]['fingerprint']!=fingerprint: raise Fault(409,'snapshot_changed')
             refreshed=self.archive.index()
@@ -110,7 +122,7 @@ class ClaimCoordinator:
     def _composition(self, task):
         index=self.archive.index()
         try:
-            records,warnings=_collector.snapshot(self.archive.root,self.zone)
+            records,warnings=archive_snapshot(self.archive,self.zone)
         except Exception as exc:
             raise Fault(503,'archive_unavailable') from exc
         if warnings: raise Fault(503,'archive_unavailable')
