@@ -1274,7 +1274,7 @@ class PostgreSQLHTTPParity(unittest.IsolatedAsyncioTestCase):
                 result = await platform_pg_agent_operations.execute(sessions, 'chat', payload, key)
 
             statements = (
-                'SELECT * FROM chats ORDER BY id',
+                'SELECT id,name,recipient FROM chats ORDER BY id',
                 'SELECT * FROM history ORDER BY id',
                 'SELECT * FROM operations ORDER BY key',
             )

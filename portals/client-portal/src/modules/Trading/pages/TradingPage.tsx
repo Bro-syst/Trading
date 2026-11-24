@@ -1,3 +1,8 @@
+import { TelegramDeliveryHistory } from '../ui/TelegramDeliveryHistory'
+import { TelegramComposer, type ComposeSeed } from '../ui/TelegramComposer'
+import { TelegramArchive } from '../ui/TelegramArchive'
+import { TelegramConnections } from '../ui/TelegramConnections'
+import { TelegramSettings } from '../ui/TelegramSettings'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -85,6 +90,8 @@ const filterUnknown = new Set(['group', 'category', 'color', 'duration', 'rate',
 const formatDate = (iso: string) => iso.split('-').reverse().join('.')
 export function TradingPage() {
   const { user } = useAuth()
+  const [deliveryOperation, setDeliveryOperation] = useState<{ owner: string; id: string } | null>(null)
+  const [composeSeed, setComposeSeed] = useState<ComposeSeed | null>(null)
   const client = useQueryClient()
   const pendingOperation = user && sessionStorage.getItem(createStorageKeys(user.clientAccountId, user.userId).pending)
   const [lifecycleCard, setLifecycleCard] = useState<{ owner: string; card: Card } | null>(null)
@@ -394,6 +401,41 @@ export function TradingPage() {
           <input type="date" required value={draft.date} onChange={(e) => changeDate(e.target.value)} />
         </label>
       </div>
+      <TelegramSettings />
+      <TelegramArchive />
+      <TelegramComposer
+        key={user ? `compose:${storageOwner(user.clientAccountId, user.userId)}` : 'compose'}
+        owner={user ? storageOwner(user.clientAccountId, user.userId) : null}
+        seed={composeSeed}
+        onOpenOperation={(id) => {
+          if (user) setDeliveryOperation({ owner: storageOwner(user.clientAccountId, user.userId), id })
+        }}
+      />
+      {user && (
+        <TelegramDeliveryHistory
+          key={`history:${storageOwner(user.clientAccountId, user.userId)}`}
+          owner={storageOwner(user.clientAccountId, user.userId)}
+          selectedId={
+            deliveryOperation?.owner === storageOwner(user.clientAccountId, user.userId) ? deliveryOperation.id : null
+          }
+          onSelect={(id) =>
+            setDeliveryOperation(id ? { owner: storageOwner(user.clientAccountId, user.userId), id } : null)
+          }
+        />
+      )}
+      <TelegramConnections
+        key={user ? `connections:${storageOwner(user.clientAccountId, user.userId)}` : 'connections'}
+        owner={user ? storageOwner(user.clientAccountId, user.userId) : null}
+        onCompose={(sourceId, recipientIds) => {
+          if (user)
+            setComposeSeed({
+              owner: storageOwner(user.clientAccountId, user.userId),
+              nonce: crypto.randomUUID(),
+              sourceId,
+              recipientIds,
+            })
+        }}
+      />
       <div className="context-note">
         <strong>История загружена не полностью.</strong> Наличие записей не подтверждает актуальность предложений.
         Готовность к передаче проверяется отдельно; текст и файлы отправляются вручную.

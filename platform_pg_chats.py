@@ -33,7 +33,7 @@ async def setup_schema(connection):
 async def _chat(session, chat_id, lock=False):
     t.require(type(chat_id) is int, 'chats id required')
     t.require(-(2**63) <= chat_id < 2**63, f'chats {chat_id} not found')
-    row = (await session.execute(text('SELECT * FROM chats WHERE id=:id' + (' FOR UPDATE' if lock else '')), {'id': chat_id})).mappings().first()
+    row = (await session.execute(text('SELECT id,name,recipient FROM chats WHERE id=:id' + (' FOR UPDATE' if lock else '')), {'id': chat_id})).mappings().first()
     t.require(row is not None, f'chats {chat_id} not found')
     return dict(row)
 

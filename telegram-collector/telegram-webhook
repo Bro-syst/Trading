@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Operator interface for managed webhook; no credentials in argv or output."""
+import argparse
+import json
+import sys
+
+import collector
+import managed_webhook
+
+
+def api(token, method, params):
+    payload = dict(params)
+    if method == 'setWebhook':
+        payload['allowed_updates'] = json.dumps(payload['allowed_updates'], separators=(',', ':'))
+        payload['drop_pending_updates'] = 'false'
+    return collector.Telegram(token).api(method, payload)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Managed Telegram webhook')
+    parser.add_argument('operation', choices=('apply', 'status', 'review-restore'))
+    parser.add_argument('--config', required=True)
+    parser.add_argument('--owner-stopped', action='store_true')
+    parser.add_argument('--evidence-file')
+    args = parser.parse_args()
+    try:
+        if (args.operation == 'status' and (args.owner_stopped or args.evidence_file)) or (args.operation == 'apply' and args.evidence_file):
+            raise managed_webhook.GuardError('invalid arguments')
+        config = managed_webhook.load_config(args.config)
+        if args.operation == 'status':
+            result = managed_webhook.status(config)
+        elif args.operation == 'review-restore':
+            if args.owner_stopped or not args.evidence_file:
+                raise managed_webhook.GuardError('protected evidence required')
+            result = managed_webhook.review_restore(config, args.evidence_file)
+        else:
+            print('Warning: applying this configuration replaces the bot webhook.', file=sys.stderr)
+            result = managed_webhook.apply(config, api, owner_stopped=args.owner_stopped)
+        print(json.dumps(result, separators=(',', ':')))
+        return 0
+    except Exception:
+        print('Managed webhook operation failed; check protected configuration and operator state.', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
