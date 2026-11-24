@@ -153,6 +153,10 @@ def create_app(root, port, sessions=None, *, pg_sessions=None, source_root=None,
 
         register_agent_routes(app, pg_sessions, source_root=source_root)
 
+        if portal_auth:
+            from fastapi_pg_telegram import pg_telegram
+            app.include_router(pg_telegram(pg_sessions, client_access, Path(source_root).expanduser().resolve() if source_root is not None else None))
+
         pg_source_root = Path(source_root).expanduser().resolve() if source_root is not None else None
         access_options = (None, client_access) if portal_auth else (None,)
         for access in access_options:

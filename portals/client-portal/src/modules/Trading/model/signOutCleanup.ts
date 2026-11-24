@@ -1,3 +1,5 @@
+import { routeOwnerPrefix, readRouteDraft } from './telegramRouteState'
+import { connectionsKey, readConnectionsState } from './telegramConnectionsState'
 import {
   cardDraftOwnerPrefix,
   commonTextKey,
@@ -33,6 +35,9 @@ function isUnsentDraft(value: string | null) {
 export function clearDraftsOnSignOut(accountId: string, userId: string) {
   try {
     const owner = storageOwner(accountId, userId)
+    const connections = readConnectionsState(owner)
+    if (connections && connections !== 'damaged' && connections.intent === null)
+      sessionStorage.removeItem(connectionsKey(owner))
     // TradingPage gives `trading-create-draft-v2:OWNER` as the owner of the history (its correction and repeat
     // confirmation); the queue and the cards use OWNER. Both forms can hold keys.
     const owners = [owner, createStorageKeys(accountId, userId).draft]
@@ -54,7 +59,12 @@ export function clearDraftsOnSignOut(accountId: string, userId: string) {
       if (name !== null) names.push(name)
     }
     for (const name of names) {
+      const routePrefix = routeOwnerPrefix(owner)
+      const routeSuffix = name.startsWith(routePrefix) ? name.slice(routePrefix.length) : ''
+      const routeId = /^\d+$/.test(routeSuffix) ? Number(routeSuffix) : 0
+      const routeDraft = routeId > 0 && Number.isSafeInteger(routeId) ? readRouteDraft(owner, routeId) : null
       const remove =
+        (!!routeDraft && routeDraft !== 'damaged' && routeDraft.pending === null) ||
         exact.has(name) ||
         (checked.some((prefix) => name.startsWith(prefix)) && isUnsentDraft(sessionStorage.getItem(name))) ||
         confirmPrefixes.some((prefix) => name.startsWith(prefix) && /^[^:]*:draft$/.test(name.slice(prefix.length))) ||
