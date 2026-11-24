@@ -8,6 +8,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from starlette.datastructures import QueryParams
 
 import collector
@@ -15,6 +16,8 @@ import platform_pg_telegram as telegram
 import platform_pg_telegram_archive as archive
 import platform_pg_telegram_bindings as bindings
 import platform_pg_telegram_operations as operations
+import platform_pg_telegram_files as files
+import platform_pg_telegram_routes as routes
 import platform_pg_telegram_preview as preview
 import platform_pg_telegram_roles as roles
 import platform_pg_telegram_worker as worker
@@ -22,7 +25,16 @@ import test_telegram_stage3_roles as previous
 import test_telegram_stage6_preview as stage6
 
 
-@unittest.skipUnless(previous.URL.endswith('/telegram_stage1_synthetic_20261123'), 'requires explicitly named isolated database')
+def _safe_database():
+    try:
+        url = make_url(previous.URL)
+        return (url.drivername == 'postgresql+asyncpg' and url.host in ('127.0.0.1', 'localhost', '::1')
+                and url.database in ('telegram_stage1_synthetic_20261123', 'telegram_f26b_synthetic_20261125'))
+    except Exception:
+        return False
+
+
+@unittest.skipUnless(_safe_database(), 'requires explicitly named isolated local database')
 class StageEightSwitch(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = previous.StageThree.asyncSetUp
     asyncTearDown = previous.StageThree.asyncTearDown
@@ -54,9 +66,25 @@ class StageEightSwitch(unittest.IsolatedAsyncioTestCase):
         configure('A')
         write_event(archive_a, old_ns, '42', 1, -55)
         with patch.dict(os.environ, {'TRADING_TELEGRAM_ARCHIVE_REGISTRY': str(registry)}):
-            async def enqueue(binding_ids):
-                saved = await preview.preview(self.sessions, root, {'binding_ids': binding_ids, 'text': 'hello', 'file_ids': [],
+            route = await routes.get_route(self.sessions, 1)
+            route_body = {'recipient_ids': [2], 'expected_revision': route['revision']}
+            async def save_route(db): return await routes.update_route(db, 1, route_body, 'operator')
+            self.assertEqual((await roles.execute(self.sessions, key, str(uuid4()), 'PUT:routes:1', route_body, save_route))[0], 200)
+            file_bytes = b'synthetic file for switched bot'
+            file_key = str(uuid4())
+            async def upload(db): return await files.save_bytes(db, root, file_key, 'synthetic.txt', 'text/plain', file_bytes)
+            uploaded = await roles.execute(self.sessions, key, file_key, 'POST:file', {'name': 'synthetic.txt'}, upload, success_status=201)
+            self.assertEqual(uploaded[0], 201)
+            file_id = uploaded[1]['file']['file_id']
+            async def enqueue(binding_ids, file_ids=()):
+                saved = await preview.preview(self.sessions, root, {'binding_ids': binding_ids, 'text': 'hello', 'file_ids': list(file_ids),
                     'delivery_mode': 'separate', 'caption_file_id': None})
+                for recipient in saved['recipients']:
+                    parts = recipient['parts']
+                    self.assertEqual(parts[0]['text'], 'hello')
+                    if file_ids:
+                        self.assertEqual([part['kind'] for part in parts], ['text', 'file'])
+                        self.assertEqual(parts[1]['file']['file_id'], file_id)
                 body, key_id = {'preview_id': saved['preview_id'], 'expected_revision': saved['revision']}, str(uuid4())
                 async def create(db): return await operations.create(db, root, key_id, body)
                 result = await roles.execute(self.sessions, key, key_id, 'POST:send', body, create, success_status=202)
@@ -67,7 +95,7 @@ class StageEightSwitch(unittest.IsolatedAsyncioTestCase):
                 calls = []
                 async def check(self, token, chat): return True
                 async def send(self, token, chat, part, attachment):
-                    self.calls.append((token, chat))
+                    self.calls.append((token, chat, part['kind'], attachment))
                     if token == 'fake:token': return {'trusted': True, 'body': {'ok': True, 'result': {'message_id': 0}}}
                     return {'trusted': True, 'body': {'ok': True, 'result': {'message_id': 100}}}
             fake = Fake()
@@ -102,22 +130,27 @@ class StageEightSwitch(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result[0], 200, result)
                 return candidate['binding_id']
             same, independent = await bind('-55', 2), await bind('-66', 3)
-            new_op = await enqueue([same, independent])
+            self.assertEqual((await routes.get_route(self.sessions, 1))['recipient_ids'], [2])
+            new_op = await enqueue([same, independent], [file_id])
             runner = worker.Worker(self.engine, root, fake)
             self.assertTrue(await runner.start())
             async with self.sessions.begin() as db:
                 await db.execute(text("UPDATE telegram_delivery_rate SET next_at='-infinity'"))
                 await db.execute(text("UPDATE telegram_delivery_chat_rate SET next_at='-infinity'"))
             self.assertTrue(await runner.run_once())
-            self.assertEqual(fake.calls, [('fake:token', '-55'), ('fake:new', '-66')])
+            self.assertEqual(fake.calls, [('fake:token', '-55', 'text', None), ('fake:new', '-66', 'text', None)])
+            async with self.sessions.begin() as db:
+                await db.execute(text("UPDATE telegram_delivery_rate SET next_at='-infinity'"))
+                await db.execute(text("UPDATE telegram_delivery_chat_rate SET next_at='-infinity'"))
+            self.assertTrue(await runner.run_once())
+            self.assertEqual(fake.calls[-1], ('fake:new', '-66', 'file', file_bytes))
             async with self.sessions.begin() as db:
                 await db.execute(text("UPDATE telegram_delivery_rate SET next_at='-infinity'"))
                 await db.execute(text("UPDATE telegram_delivery_chat_rate SET next_at='-infinity'"))
             self.assertFalse(await runner.run_once())
-            self.assertEqual(fake.calls, [('fake:token', '-55'), ('fake:new', '-66')])
             await worker.observe_late(self.sessions, old_part['attempts'][0]['attempt_id'], 'accepted', '123')
             self.assertFalse(await runner.run_once())
-            self.assertEqual(fake.calls, [('fake:token', '-55'), ('fake:new', '-66')])
+            self.assertEqual(len(fake.calls), 3)
             old = (await operations.get(self.sessions, operation_id=old_op))['operation']
             decision = {'action': 'confirm_sent', 'part_id': old_part['part_id'], 'binding_id': None,
                         'attempt_id': old_part['attempts'][0]['attempt_id'], 'resolution': None, 'observation_ids': [],
@@ -128,8 +161,16 @@ class StageEightSwitch(unittest.IsolatedAsyncioTestCase):
                 await db.execute(text("UPDATE telegram_delivery_rate SET next_at='-infinity'"))
                 await db.execute(text("UPDATE telegram_delivery_chat_rate SET next_at='-infinity'"))
             self.assertTrue(await runner.run_once())
-            self.assertEqual(fake.calls[-1], ('fake:new', '-55'))
-            self.assertEqual((await operations.get(self.sessions, operation_id=new_op))['operation']['status'], 'completed')
+            self.assertEqual(fake.calls[-1], ('fake:new', '-55', 'text', None))
+            async with self.sessions.begin() as db:
+                await db.execute(text("UPDATE telegram_delivery_rate SET next_at='-infinity'"))
+                await db.execute(text("UPDATE telegram_delivery_chat_rate SET next_at='-infinity'"))
+            self.assertTrue(await runner.run_once())
+            self.assertEqual(fake.calls[-1], ('fake:new', '-55', 'file', file_bytes))
+            delivered = (await operations.get(self.sessions, operation_id=new_op))['operation']
+            self.assertEqual(delivered['status'], 'completed')
+            self.assertTrue(all([part['status'] for part in recipient['parts']] == ['accepted', 'accepted']
+                                for recipient in delivered['recipients']))
             async with self.sessions() as db:
                 old_row = (await db.execute(text('SELECT lifecycle,bot_id FROM telegram_bindings WHERE binding_id=CAST(:id AS uuid)'), {'id': old_binding})).one()
                 self.assertEqual((old_row.lifecycle, old_row.bot_id), ('historical', '42'))
