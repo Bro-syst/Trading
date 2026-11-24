@@ -107,6 +107,27 @@ class ApiTest(ServerCase):
         self.assertEqual((status, backup[:15]), (200, b'SQLite format 3'))
         self.assertEqual(sqlite3.connect(self.db).execute('SELECT COUNT(*) FROM offers').fetchone()[0], 1)
 
+    def test_request_type_over_http(self):
+        status, meta = self.json('GET', '/api/meta')
+        self.assertEqual(meta['request_types'], {'receive_payment': 'Получить оплату', 'send_payment': 'Отправить оплату'})
+        status, offer = self.json('POST', '/api/offers', {'date': '2026-11-23', 'chat_name': 'Чат типа', 'company_name': 'ООО Тип запроса'})
+        self.assertEqual((status, offer['request_type']), (201, 'receive_payment'))
+        status, sent = self.json('POST', '/api/offers', {'date': '2026-11-23', 'chat_name': 'Чат типа', 'company_name': 'ООО Отправка типа', 'request_type': 'send_payment'})
+        self.assertEqual((status, sent['request_type']), (201, 'send_payment'))
+        self.assertEqual(self.json('POST', '/api/offers', {'date': '2026-11-23', 'chat_name': 'Чат типа', 'company_name': 'X', 'request_type': 'pay'})[0], 400)
+        self.assertEqual(self.json('PATCH', f"/api/offers/{offer['id']}", {'request_type': 'send_payment'})[1]['request_type'], 'send_payment')
+        status, found = self.json('GET', '/api/offers?request_type=send_payment&include_archived=1')
+        self.assertEqual({o['company']['name'] for o in found['items']} >= {'ООО Тип запроса', 'ООО Отправка типа'}, True)
+        self.assertEqual(self.json('GET', '/api/offers?request_type=receive_payment&q=' + quote('Тип запроса'))[1]['total'], 0)
+        self.assertEqual(self.json('GET', '/api/offers?request_type=bad')[0], 400)
+        status, headers, payload = self.call('GET', '/api/export.csv?q=' + quote('Отправка типа'))
+        text = payload.decode('utf-8-sig')
+        self.assertIn('тип запроса', text.splitlines()[0])
+        self.assertIn('Отправить оплату', text.splitlines()[1])
+        self.assertNotIn('Отправить оплату', sent['client_text'])
+        status, exported = self.json('GET', '/api/export.json')
+        self.assertIn('send_payment', {o['request_type'] for o in exported['offers']})
+
     def test_requests_from_other_sites_and_hosts_are_refused(self):
         self.assertEqual(self.call('GET', '/api/health', host='evil.example')[0], 403)
         self.assertEqual(self.call('POST', '/api/chats', {'name': 'X'}, headers={'X-Requested-With': ''})[0], 403)

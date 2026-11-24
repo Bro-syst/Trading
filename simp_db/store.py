@@ -11,11 +11,15 @@ import sqlite3
 import uuid
 from pathlib import Path
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 EXPORT_FORMAT = 'market-base-export'
 EXPORT_VERSION = 1
 COLORS = ('green', 'yellow', 'red', 'unknown')
 STATUSES = ('actual', 'check', 'archive')
+# «Тип запроса» — внутренняя пометка карточки (значения те же, что в основной системе). В текст для получателя она не попадает.
+REQUEST_TYPES = ('receive_payment', 'send_payment')
+DEFAULT_REQUEST_TYPE = 'receive_payment'
+REQUEST_TYPE_LABEL = {'receive_payment': 'Получить оплату', 'send_payment': 'Отправить оплату'}
 PLATFORMS = ('telegram', 'whatsapp', 'other')
 MAX_LIMIT = 1000
 # Условия НДС совпадают со списком основной системы (web_core.VAT_VALUES). Пустое значение означает «не указан».
@@ -111,7 +115,8 @@ CREATE TABLE group_aliases (
 CREATE TABLE offers (
     id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE,
     chat_id INTEGER NOT NULL REFERENCES chats(id), company_id INTEGER NOT NULL REFERENCES companies(id),
-    date TEXT NOT NULL, vat TEXT NOT NULL DEFAULT '', min_amount TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL, request_type TEXT NOT NULL DEFAULT 'receive_payment' CHECK (request_type IN ('receive_payment','send_payment')),
+    vat TEXT NOT NULL DEFAULT '', min_amount TEXT NOT NULL DEFAULT '',
     payment_terms TEXT NOT NULL DEFAULT '',
     color TEXT NOT NULL DEFAULT 'unknown' CHECK (color IN ('green','yellow','red','unknown')),
     status TEXT NOT NULL DEFAULT 'check' CHECK (status IN ('actual','check','archive')),
@@ -303,7 +308,21 @@ def _migrate_3_to_4(path, report):
         conn.close()
 
 
-MIGRATIONS = {2: _migrate_2_to_3, 3: _migrate_3_to_4}
+def _migrate_4_to_5(path, report):
+    """Схема 5: «Тип запроса» (получить или отправить оплату). Все прежние карточки получают значение по умолчанию «Получить оплату»."""
+    _backup(path, 'v5', report)
+    conn = connect(path)
+    try:
+        with transaction(conn):
+            if 'request_type' not in [row['name'] for row in conn.execute('PRAGMA table_info(offers)')]:
+                conn.execute("ALTER TABLE offers ADD COLUMN request_type TEXT NOT NULL DEFAULT 'receive_payment' "
+                             "CHECK (request_type IN ('receive_payment','send_payment'))")
+            conn.execute('PRAGMA user_version=5')
+    finally:
+        conn.close()
+
+
+MIGRATIONS = {2: _migrate_2_to_3, 3: _migrate_3_to_4, 4: _migrate_4_to_5}
 
 
 def import_legacy(conn, rows):
@@ -616,6 +635,11 @@ def clean_offer(conn, payload, partial_from=None, lenient_vat=False):
         raise ValidationError('Дата в формате ГГГГ-ММ-ДД')
     color = get('color', 'unknown')
     status = get('status', 'check')
+    request_type = get('request_type', DEFAULT_REQUEST_TYPE)
+    if request_type in (None, ''):  # необязательное поле: пустое значение — значение по умолчанию
+        request_type = DEFAULT_REQUEST_TYPE
+    if request_type not in REQUEST_TYPES:
+        raise ValidationError('Тип запроса: receive_payment (получить оплату) или send_payment (отправить оплату)')
     if color not in COLORS:
         raise ValidationError('Светофор: green, yellow, red или unknown')
     if status not in STATUSES:
@@ -654,7 +678,7 @@ def clean_offer(conn, payload, partial_from=None, lenient_vat=False):
         else:
             raise ValidationError('Группа: номер или название')
     return {
-        'date': date, 'chat_id': chat_id, 'company_id': company_id, 'groups': list(dict.fromkeys(group_ids)),
+        'date': date, 'request_type': request_type, 'chat_id': chat_id, 'company_id': company_id, 'groups': list(dict.fromkeys(group_ids)),
         'rates': _clean_rates(payload.get('rates', base.get('rates'))),
         'vat': _clean_vat(get('vat'), base.get('vat'), lenient_vat), 'min_amount': _text(get('min_amount'), 'минимальная сумма', 200),
         'payment_terms': _text(get('payment_terms'), 'условия приёма оплат', 5000), 'color': color, 'status': status,
@@ -729,7 +753,7 @@ def save_offer(conn, payload, offer_id=None, supersedes_id=None, actor='ui', len
             data = clean_offer(conn, payload, lenient_vat=lenient_vat)
         stamp = now()
         checked_at = stamp if data['status'] == 'actual' else (before['checked_at'] if before and data['status'] != 'check' else None)
-        columns = ('chat_id', 'company_id', 'date', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'raw_text', 'note')
+        columns = ('chat_id', 'company_id', 'date', 'request_type', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'raw_text', 'note')
         if offer_id is None:
             offer_id = conn.execute(
                 f"INSERT INTO offers(uid,{','.join(columns)},supersedes_id,checked_at,created_at,updated_at) VALUES (?,{','.join('?' * len(columns))},?,?,?,?)",
@@ -751,7 +775,7 @@ def save_offer(conn, payload, offer_id=None, supersedes_id=None, actor='ui', len
                 conn.execute('UPDATE offer_days SET day=? WHERE offer_id=? AND day=?', (data['date'], offer_id, before['date']))
         conn.execute('UPDATE offers SET search_text=? WHERE id=?', (_search_text(conn, offer_id), offer_id))
         if action == 'update':
-            audit(conn, 'offer', offer_id, 'update', {'actor': actor, 'before': {k: before[k] for k in ('date', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'raw_text', 'note')},
+            audit(conn, 'offer', offer_id, 'update', {'actor': actor, 'before': {k: before[k] for k in ('date', 'request_type', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'raw_text', 'note')},
                                                      'before_rates': before['rates'], 'before_groups': [g['name'] for g in before['groups']]})
         else:
             audit(conn, 'offer', offer_id, 'create', {'actor': actor, 'supersedes_id': supersedes_id})
@@ -788,7 +812,7 @@ def _hydrate(conn, rows):
     for r in conn.execute(f'SELECT offer_id, percent, delivery FROM offer_rates WHERE offer_id IN ({marks}) ORDER BY offer_id, position', ids):
         rates.setdefault(r['offer_id'], []).append({'percent': r['percent'], 'delivery': r['delivery']})
     items = [{
-        'id': r['id'], 'uid': r['uid'], 'date': r['date'],
+        'id': r['id'], 'uid': r['uid'], 'date': r['date'], 'request_type': r['request_type'],
         'chat': {'id': r['chat_id'], 'name': r['chat_name'], 'platform': r['chat_platform']},
         'company': {'id': r['company_id'], 'name': r['company_name'], 'inn': r['inn']},
         'groups': groups.get(r['id'], []), 'rates': rates.get(r['id'], []), 'files': files.get(r['id'], []), 'days': days.get(r['id'], []),
@@ -989,6 +1013,11 @@ def list_offers(conn, filters):
                 raise ValidationError(f'Недопустимое значение «{key}»')
             where.append(f'o.{key}=?')
             args.append(filters[key])
+    if filters.get('request_type'):
+        if filters['request_type'] not in REQUEST_TYPES:
+            raise ValidationError('Недопустимое значение «request_type»')
+        where.append('o.request_type=?')
+        args.append(filters['request_type'])
     if not filters.get('status') and filters.get('include_archived') not in ('1', 'true', True):
         where.append("o.status<>'archive'")
     if filters.get('date_from'):
@@ -1112,7 +1141,7 @@ def export_all(conn):
             'uid': r['uid'], 'chat_uid': r['chat_uid'], 'company_uid': r['company_uid'], 'date': r['date'],
             'group_uids': [g[0] for g in conn.execute('SELECT g.uid FROM offer_groups og JOIN groups g ON g.id=og.group_id WHERE og.offer_id=? ORDER BY g.id', (r['id'],))],
             'rates': [{'percent': x['percent'], 'delivery': x['delivery']} for x in conn.execute('SELECT percent,delivery FROM offer_rates WHERE offer_id=? ORDER BY position', (r['id'],))],
-            'vat': r['vat'], 'min_amount': r['min_amount'], 'payment_terms': r['payment_terms'], 'color': r['color'], 'status': r['status'],
+            'request_type': r['request_type'], 'vat': r['vat'], 'min_amount': r['min_amount'], 'payment_terms': r['payment_terms'], 'color': r['color'], 'status': r['status'],
             'source_ref': r['source_ref'], 'raw_text': r['raw_text'], 'note': r['note'], 'supersedes_uid': r['supersedes_uid'],
             'checked_at': r['checked_at'], 'created_at': r['created_at'], 'updated_at': r['updated_at'],
             'days': [d[0] for d in conn.execute('SELECT day FROM offer_days WHERE offer_id=? ORDER BY day', (r['id'],))],
@@ -1172,13 +1201,13 @@ def import_all(conn, data, dry_run=True):
             if item.get('chat_uid') not in maps['chats'] or item.get('company_uid') not in maps['companies']:
                 report['skipped'].append({'uid': item['uid'], 'reason': 'нет чата или компании в файле'})
                 continue
-            payload = {k: item.get(k) for k in ('date', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'raw_text', 'note')}
+            payload = {k: item.get(k) for k in ('date', 'request_type', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'raw_text', 'note')}
             payload.update(chat_id=maps['chats'][item['chat_uid']], company_id=maps['companies'][item['company_uid']],
                            groups=[maps['groups'][g] for g in item.get('group_uids') or [] if g in maps['groups']], rates=item.get('rates') or [])
             data_clean = clean_offer(conn, {k: v for k, v in payload.items() if v is not None}, lenient_vat=True)
             offer_id = conn.execute(
-                'INSERT INTO offers(uid,chat_id,company_id,date,vat,min_amount,payment_terms,color,status,source_ref,raw_text,note,checked_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (item['uid'], data_clean['chat_id'], data_clean['company_id'], data_clean['date'], data_clean['vat'], data_clean['min_amount'], data_clean['payment_terms'],
+                'INSERT INTO offers(uid,chat_id,company_id,date,request_type,vat,min_amount,payment_terms,color,status,source_ref,raw_text,note,checked_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (item['uid'], data_clean['chat_id'], data_clean['company_id'], data_clean['date'], data_clean['request_type'], data_clean['vat'], data_clean['min_amount'], data_clean['payment_terms'],
                  data_clean['color'], data_clean['status'], data_clean['source_ref'], data_clean['raw_text'], data_clean['note'], item.get('checked_at'),
                  item.get('created_at') or now(), item.get('updated_at') or now())).lastrowid
             _write_children(conn, offer_id, data_clean)

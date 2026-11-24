@@ -85,7 +85,7 @@ class Api:
             if path == '/api/health':
                 return 200, {'ok': True}
             if path == '/api/meta':
-                return 200, {**store.stats(conn), 'files_dir': str(self.files_root), 'project_dir': str(ROOT), 'max_file_mb': attachments.MAX_FILE // (1024 * 1024), 'vat_values': list(store.VAT_VALUES), 'colors': list(store.COLORS), 'statuses': list(store.STATUSES), 'platforms': list(store.PLATFORMS),
+                return 200, {**store.stats(conn), 'files_dir': str(self.files_root), 'project_dir': str(ROOT), 'max_file_mb': attachments.MAX_FILE // (1024 * 1024), 'vat_values': list(store.VAT_VALUES), 'colors': list(store.COLORS), 'statuses': list(store.STATUSES), 'request_types': store.REQUEST_TYPE_LABEL, 'platforms': list(store.PLATFORMS),
                              'export_format': store.EXPORT_FORMAT, 'export_version': store.EXPORT_VERSION}
             if path == '/api/agent-prompt' and method == 'GET':
                 if q.get('kind') == 'launch':  # готовый текст для вставки агенту: изучить, запустить, стать оператором
@@ -201,11 +201,11 @@ def offers_csv(conn, filters):
     """Плоская таблица отбора для Excel: разделитель «;», UTF-8 с BOM."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=';', lineterminator='\r\n')
-    writer.writerow(['id', 'дата', 'чат', 'платформа', 'компания', 'ИНН', 'группы', 'ставки', 'НДС', 'минимальная сумма',
+    writer.writerow(['id', 'дата', 'тип запроса', 'чат', 'платформа', 'компания', 'ИНН', 'группы', 'ставки', 'НДС', 'минимальная сумма',
                      'условия приёма оплат', 'светофор', 'статус', 'источник', 'исходный текст', 'примечание', 'текст карточки', 'файлы', 'дни актуальности'])
     for o in iter_offers(conn, filters):
         rates = '; '.join(' | '.join(str(x) for x in (r['percent'] if r['percent'] is not None else '', r['delivery'])) for r in o['rates'])
-        writer.writerow([_safe_cell(v) for v in [o['id'], o['date'], o['chat']['name'], o['chat']['platform'], o['company']['name'], o['company']['inn'],
+        writer.writerow([_safe_cell(v) for v in [o['id'], o['date'], store.REQUEST_TYPE_LABEL[o['request_type']], o['chat']['name'], o['chat']['platform'], o['company']['name'], o['company']['inn'],
                          '; '.join(g['name'] for g in o['groups']), rates, o['vat'], o['min_amount'], o['payment_terms'], o['color'], o['status'],
                          o['source_ref'], o['raw_text'], o['note'], o['client_text'], '; '.join(f['name'] for f in o['files']), '; '.join(reversed(o['days']))]])
     return ('﻿' + out.getvalue()).encode('utf-8')

@@ -66,10 +66,10 @@
           <div class="panel"><div class="row"><b>Рабочий день</b><span class="btn">◀</span><span class="btn">24.11.2026</span><span class="btn">▶</span><span class="btn">Сегодня</span><span class="badge-n">1</span></div>
             <div class="row"><b>В дне вт, 24.11: 12 карточек</b><span class="seg"><span class="on">В этом дне</span><span>Не в этом дне</span><span>Все дни</span></span><span class="btn">Перенести из другого дня…</span><span class="badge-n">2</span></div></div>
           <div class="panel"><div class="row"><span class="btn">🔎 Поиск: компания, ИНН, чат, текст или вид работ</span><span class="badge-n">3</span></div>
-            <div class="row"><span class="btn">Чат</span><span class="btn">Группа</span><span class="btn">Светофор</span><span class="btn">Статус</span><span class="btn">Даты</span><span class="btn">Ставка от/до</span><span class="badge-n">4</span></div>
+            <div class="row"><span class="btn">Чат</span><span class="btn">Группа</span><span class="btn">Светофор</span><span class="btn">Тип запроса</span><span class="btn">Статус</span><span class="btn">Даты</span><span class="btn">Ставка от/до</span><span class="badge-n">4</span></div>
             <div class="row"><span class="btn pri">＋ Добавить предложение</span><span class="btn">Копировать отбор</span><span class="btn">Экспорт HTML</span><span class="btn">TXT</span><span class="btn">CSV</span><span class="badge-n">5</span></div></div>
           <div class="mock-card lit">
-            <div class="mock-head"><b>🟢 ООО СТРОЙ-ПОТЕНЦИАЛ <span class="badge-n">6</span></b><div><span class="chip">2026-11-23</span><span class="chip">📎 1</span><span class="chip">а4а5 · Telegram</span><span class="chip st">требует проверки</span></div></div>
+            <div class="mock-head"><b>🟢 ООО СТРОЙ-ПОТЕНЦИАЛ <span class="badge-n">6</span></b><div><span class="chip req">Получить оплату</span><span class="chip">2026-11-23</span><span class="chip">📎 1</span><span class="chip">а4а5 · Telegram</span><span class="chip st">требует проверки</span></div></div>
             <div class="note" data-n="7">Актуально в днях: <span class="chip day cur">вт, 24.11</span><span class="chip day">пн, 23.11</span></div>
             <div class="bubble">ООО СТРОЙ-ПОТЕНЦИАЛ — ИНН 7705926523
 НДС: 22%
@@ -88,7 +88,7 @@
           <p class="note" data-n="3"><b>Поиск.</b> Одна строка для компании, ИНН, чата, текста и даже вида работ («строительные работы»).</p>
           <p class="note" data-n="4"><b>Фильтры.</b> Работают вместе, сужают отбор.</p></div>
         <div><p class="note" data-n="5"><b>Действия с отбором.</b> «Копировать отбор», HTML, TXT и CSV берут ровно то, что сейчас на экране.</p>
-          <p class="note" data-n="6"><b>Заголовок карточки.</b> Компания, светофор (цвет заголовка), дата, чат и статус проверки. Зелёная рамка — карточка актуальна в рабочем дне.</p>
+          <p class="note" data-n="6"><b>Заголовок карточки.</b> Компания, светофор (цвет заголовка), тип запроса («Получить оплату» или «Отправить оплату»), дата, чат и статус проверки. Зелёная рамка — карточка актуальна в рабочем дне.</p>
           <p class="note" data-n="7"><b>Актуально в днях.</b> В какие дни карточка актуальна; рабочий день подсвечен.</p>
           <p class="note" data-n="8"><b>Текст и файлы.</b> Готовый текст с кнопкой «Копировать», под ним файлы и действия с карточкой.</p></div>
       </div>
@@ -168,6 +168,7 @@
         <tr><th>Фильтр</th><th>Что делает</th></tr>
         <tr><td>Чат, Группа</td><td>Оставляет карточки из выбранного чата или группы</td></tr>
         <tr><td>Светофор</td><td>🟢 зелёный, 🟡 жёлтый, 🔴 красный, ⚪ не определён</td></tr>
+        <tr><td>Тип запроса</td><td>«Получить оплату» или «Отправить оплату»</td></tr>
         <tr><td>Статус</td><td>«актуально», «требует проверки», «архив». Без выбора архив скрыт</td></tr>
         <tr><td>Дата предложения с / по</td><td>Дата самой записи (не рабочий день). Нужна для истории</td></tr>
         <tr><td>Ставка от / до, %</td><td>Подходят карточки, у которых хотя бы одна ставка попала в диапазон</td></tr>
@@ -190,6 +191,7 @@
       <p class="lead">Кнопка <span class="btn pri">＋ Добавить предложение</span> открывает форму. Обязательны только дата, чат и компания.</p>
       <div class="tablewrap"><table>
         <tr><th>Поле</th><th>Как заполнять</th></tr>
+        <tr><td>Тип запроса</td><td>Первое поле формы: «Получить оплату» (по умолчанию) или «Отправить оплату». Необязательное, это внутренняя пометка для вас: в текст, который вы копируете и рассылаете, она не попадает</td></tr>
         <tr><td>Дата</td><td>По умолчанию — рабочий день. Карточка сразу будет действовать в этом дне</td></tr>
         <tr><td>Чат</td><td>Выберите из списка или «Новый чат…» и впишите название с платформой — он создастся сам</td></tr>
         <tr><td>Компания и ИНН</td><td>Начните вводить название: подскажет известные. ИНН — 10 или 12 цифр или пусто. Нет ИНН — не подставляйте, оставьте пустым</td></tr>

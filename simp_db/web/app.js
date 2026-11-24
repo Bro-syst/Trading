@@ -4,7 +4,10 @@ const $ = id => document.getElementById(id);
 const ICONS = {green: '🟢', yellow: '🟡', red: '🔴', unknown: '⚪'};
 const STATUS = {actual: 'актуально', check: 'требует проверки', archive: 'архив'};
 const PLATFORM = {telegram: 'Telegram', whatsapp: 'WhatsApp', other: 'другое'};
-const state = {meta: {vat_values: []}, days: [], day: null, scope: 'in', transfer: null, tab: 'offers', chats: [], groups: [], companies: [], offers: {items: [], total: 0}, filters: {q: '', chat_id: '', group_id: '', color: '', status: '', date_from: '', date_to: '', rate_min: '', rate_max: '', include_archived: ''}, offset: 0};
+// «Тип запроса» — внутренняя пометка карточки; в текст для получателя она не попадает.
+const REQUEST_TYPE = {receive_payment: 'Получить оплату', send_payment: 'Отправить оплату'};
+const DEFAULT_REQUEST_TYPE = 'receive_payment';
+const state = {meta: {vat_values: []}, days: [], day: null, scope: 'in', transfer: null, tab: 'offers', chats: [], groups: [], companies: [], offers: {items: [], total: 0}, filters: {q: '', chat_id: '', group_id: '', color: '', status: '', request_type: '', date_from: '', date_to: '', rate_min: '', rate_max: '', include_archived: ''}, offset: 0};
 
 function h(tag, attrs, ...children) {
   const node = document.createElement(tag);
@@ -195,6 +198,7 @@ function renderOffersShell() {
         field('Чат', bind(select('f-chat', state.chats.map(c => [c.id, c.name]), f.chat_id, 'Все'), 'chat_id')),
         field('Группа', bind(select('f-group', state.groups.map(g => [g.id, g.name]), f.group_id, 'Все'), 'group_id')),
         field('Светофор', bind(select('f-color', Object.entries(ICONS).map(([k, v]) => [k, `${v} ${k === 'unknown' ? 'не определён' : k === 'green' ? 'зелёный' : k === 'yellow' ? 'жёлтый' : 'красный'}`]), f.color, 'Все'), 'color')),
+        field('Тип запроса', bind(select('f-request-type', Object.entries(REQUEST_TYPE), f.request_type, 'Все'), 'request_type')),
         field('Статус', bind(select('f-status', Object.entries(STATUS), f.status, 'Все, кроме архива'), 'status')),
         field('Дата предложения с', bind(h('input', {type: 'date', value: f.date_from}), 'date_from')),
         field('Дата предложения по', bind(h('input', {type: 'date', value: f.date_to}), 'date_to')),
@@ -304,6 +308,7 @@ function offerCardBody(o) {
     h('header', {class: 'card-top'},
       h('div', {class: 'title'}, pick, h('span', {class: 'light', title: ({green: 'зелёный', yellow: 'жёлтый', red: 'красный', unknown: 'светофор не определён'})[o.color]}, ICONS[o.color] || '⚪'), h('h3', null, o.company.name)),
       h('div', {class: 'meta'},
+        h('span', {class: 'chip request-type ' + (o.request_type || DEFAULT_REQUEST_TYPE), title: 'Тип запроса (внутренняя пометка, в текст не попадает)'}, REQUEST_TYPE[o.request_type] || REQUEST_TYPE[DEFAULT_REQUEST_TYPE]),
         h('span', {class: 'chip'}, o.date), o.files.length ? h('span', {class: 'chip'}, '📎 ' + o.files.length) : null,
         h('span', {class: 'chip'}, `${o.chat.name} · ${PLATFORM[o.chat.platform] || ''}`),
         h('span', {class: 'chip status-' + o.status}, STATUS[o.status]))),
@@ -361,6 +366,8 @@ function openOffer(source, mode = 'new') {
   (o.rates?.length ? o.rates : [{}]).forEach(addRate);
   const text = (value, rows = 3) => h('textarea', {rows}, value ?? '');
   const raw = text(o.raw_text, 5), note = text(o.note, 2), payment = text(o.payment_terms, 2);
+  const requestType = h('select', {'aria-label': 'Тип запроса'}, Object.entries(REQUEST_TYPE).map(([key, label]) => h('option', {value: key}, label)));
+  requestType.value = mode === 'new' ? DEFAULT_REQUEST_TYPE : (o.request_type || DEFAULT_REQUEST_TYPE);
   const date = h('input', {type: 'date', required: true, value: mode === 'repeat' || mode === 'new' ? state.day : o.date});
   const vatKnown = state.meta.vat_values.includes(o.vat ?? '');
   const vat = h('select', null, h('option', {value: ''}, 'не указан'), state.meta.vat_values.map(v => h('option', {value: v}, v)),
@@ -385,6 +392,7 @@ function openOffer(source, mode = 'new') {
   const form = h('form', {method: 'dialog'},
     h('h2', null, title),
     h('div', {class: 'form'},
+      f('Тип запроса', requestType, true),
       f('Дата *', date), f('Чат *', chatSelect),
       newRow,
       f('Компания *', company), f('ИНН', inn),
@@ -400,7 +408,7 @@ function openOffer(source, mode = 'new') {
     event.preventDefault();
     const groups = [...picks.querySelectorAll('input:checked')].map(i => Number(i.value)).concat(extraGroups.value.split(',').map(s => s.trim()).filter(Boolean));
     const body = {
-      date: date.value, company_name: company.value.trim(), inn: inn.value.trim(), groups,
+      request_type: requestType.value, date: date.value, company_name: company.value.trim(), inn: inn.value.trim(), groups,
       rates: [...rates.querySelectorAll('.rate-row')].map(row => { const [p, d] = row.querySelectorAll('input'); return {percent: p.value.trim(), delivery: d.value.trim()}; }).filter(r => r.percent || r.delivery),
       vat: vat.value, min_amount: minimum.value, payment_terms: payment.value, color: form.querySelector('input[name=color]:checked').value,
       status: statusSelect.value, source_ref: source_ref.value, raw_text: raw.value, note: note.value,

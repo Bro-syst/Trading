@@ -82,6 +82,7 @@ tr:last-child td { border-bottom: 0; }
 .mock-head b { font-size: 1rem; }
 .chip { display: inline-block; padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, .8); color: #33444f; font-size: .78rem; margin-right: 4px; }
 .chip.day { background: #eef1f5; }
+.chip.req { background: #e3effa; color: #174a7a; font-weight: 600; }
 .chip.cur { background: var(--accent); color: #fff; font-weight: 600; }
 .chip.st { background: var(--warn-soft); color: var(--warn); }
 .bubble { margin: 10px 14px; padding: 10px 14px; background: #f7faf9; border: 1px solid #d5e5e1; border-radius: 4px 12px 12px 12px; white-space: pre-line; font-size: .92rem; position: relative; color: #17262e; }
