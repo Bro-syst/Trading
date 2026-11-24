@@ -28,9 +28,15 @@ const row = (i, sentAt) => ({id: `m${i}`, source_version_id: `v${i}`, chat_id: '
 const rows = [row(1, at(11, 22, 12)), row(2, at(11, 23, 0, 30)), row(3, at(11, 23, 10)), row(4, at(11, 24, 9))];
 let clock = new Date(2026, 10, 23, 12);
 const messagePaths = [];
+const chatPaths = [];
 const notices = [];
 const api = async path => {
-  if (path === '/chats?refresh=force') return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '-1004386628221'}]};
+  if (path.startsWith('/chats?refresh=force')) {
+    chatPaths.push(path);
+    // The counters depend on the window the browser asked for.
+    const counted = new URL(path, 'http://local').searchParams.has('from');
+    return {items: [{id: 'chat', name: 'Источник', telegram_chat_id: '-1004386628221', mapping: {archive_chat_id: 'chat', target_chat_id: 7, target_name: 'Портал', revision: '1'}, unanalysed: counted ? 2 : 7, unseen: counted ? 1 : 4}]};
+  }
   if (path.startsWith('/chats/chat/messages')) { messagePaths.push(path); return {items: rows}; }
   if (path === '/chats/chat/tasks') return {items: []};
   throw Error(`unexpected ${path}`);
@@ -45,7 +51,14 @@ await feed.load('chat');
 assert.equal(messagePaths.at(-1), '/chats/chat/messages?from=2026-11-22&to=2026-11-24');
 assert.deepEqual(visible(feed), ['v2', 'v3']);
 assert.ok(has(feed.element, n => n.textContent === 'ID чата Telegram: -1004386628221'));
-assert.ok(has(feed.element, n => n.textContent === 'ID -1004386628221'));
+assert.ok(!has(feed.element, n => n.className === 'chat-id'));
+// The chat counters follow the day: the browser sends the exact local day as a UTC interval.
+const dayWindow = (year, month, date) => `from=${encodeURIComponent(new Date(year, month, date).toISOString())}&to=${encodeURIComponent(new Date(year, month, date + 1).toISOString())}`;
+assert.equal(chatPaths.at(-1), '/chats?refresh=force&' + dayWindow(2026, 10, 23));
+const pillOf = () => find(feed.element, n => n.tagName === 'button' && n.className.includes('chat-item')).children[1].children.map(n => `${n.dataset.kind}:${n.textContent}`);
+assert.deepEqual(pillOf(), ['new:2']);
+assert.ok(has(feed.element, n => n.className === 'chat-scope' && n.textContent === 'Счётчики: за 23.11.2026'));
+assert.match(find(feed.element, n => n.tagName === 'button' && n.className.includes('chat-item')).title, /Необработано за 23\.11\.2026: 2 · .*Непросмотрено за 23\.11\.2026: 1/);
 assert.ok(button(feed, 'Сегодня').className.includes('active'));
 
 // A selection does not survive a change of day.
@@ -54,6 +67,9 @@ check.checked = true; check.fire('change');
 await button(feed, 'Все дни').fire('click'); await sleep();
 assert.equal(messagePaths.at(-1), '/chats/chat/messages');
 assert.deepEqual(visible(feed), ['v1', 'v2', 'v3', 'v4']);
+assert.equal(chatPaths.at(-1), '/chats?refresh=force');
+assert.deepEqual(pillOf(), ['new:7']);
+assert.ok(has(feed.element, n => n.className === 'chat-scope' && n.textContent === 'Счётчики: за все дни'));
 assert.match(notices.at(-1), /Выбор сброшен/);
 assert.equal(find(feed.element, n => n.className === 'selection-count').textContent, 'Выбрано: 0 файлов · 0 сообщений');
 
@@ -69,14 +85,18 @@ assert.deepEqual(visible(feed), ['v2', 'v3']);
 let select = settingsSelect(feed);
 select.value = 'all'; select.fire('change'); await sleep();
 assert.deepEqual(visible(feed), ['v1', 'v2', 'v3', 'v4']);
-assert.ok(has(feed.element, n => n.textContent === 'Свой день: все дни'));
+// The chat with its own day is counted for that day while the others keep the shared one.
+assert.deepEqual(pillOf().slice(0, 1), ['new:7']);
+assert.ok(chatPaths.slice(-2).includes('/chats?refresh=force'));
+assert.ok(has(feed.element, n => n.className === 'chat-scope' && n.textContent === 'Счётчики: за 23.11.2026 · свой день у чатов: 1'));
+assert.ok(has(feed.element, n => n.className === 'chat-own-day' && n.title === 'Свой день: все дни'));
 assert.ok(has(feed.element, n => n.tagName === 'summary' && n.textContent === 'Настройки чата · все дни (свой день)'));
 select = settingsSelect(feed);
 select.value = 'day'; select.fire('change'); await sleep();
 assert.equal(messagePaths.at(-1), '/chats/chat/messages?from=2026-11-22&to=2026-11-24');
 select = settingsSelect(feed);
 select.value = 'inherit'; select.fire('change'); await sleep();
-assert.ok(!has(feed.element, n => typeof n.textContent === 'string' && n.textContent.startsWith('Свой день:')));
+assert.ok(!has(feed.element, n => n.className === 'chat-own-day'));
 assert.deepEqual(visible(feed), ['v2', 'v3']);
 
 // "Today" follows the calendar: the next refresh after midnight moves to the new day.
@@ -90,7 +110,7 @@ feed.stop();
 const paths = [];
 const pagedApi = async path => {
   paths.push(path);
-  if (path === '/chats?refresh=force') return {items: [{id: 'chat', name: 'Источник'}]};
+  if (path.startsWith('/chats?refresh=force')) return {items: [{id: 'chat', name: 'Источник'}]};
   if (path === '/chats/chat/messages?from=2026-11-22&to=2026-11-24') return {items: [rows[2]], next_cursor: 'page2='};
   if (path === '/chats/chat/messages?from=2026-11-22&to=2026-11-24&cursor=page2%3D') return {items: [rows[1]], next_cursor: null};
   if (path === '/chats/chat/tasks') return {items: []};

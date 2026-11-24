@@ -180,7 +180,9 @@ class HttpTest(unittest.TestCase):
                 capture=coordinator.capture(task_id,current['revision']);self.assertEqual(coordinator.apply(task_id,current['revision'],capture,lambda db,task:None)[1],'current')
                 with app.state.store.transaction() as db:result=build_snapshot(db,app.state.store,app.state.store.task(db,task_id),[draft_a['position_id']],target)
                 self.assertEqual(result['snapshot']['positions'][0]['enrichment']['company_resolution']['action'],'use_existing')
-                self.assertEqual(result['blocking'],[])
+                # The INN and the incoming rate are required; without them the position is not ready.
+                self.assertEqual([x['code'] for x in result['blocking']],['missing_inn','missing_source_rate'])  # unit-tested in test_required_fields
+                self.assertEqual(result['blocking'][0]['code'],'missing_inn')
                 # Preparation must preserve the draft exactly and block missing,
                 # conflicting or negative totals before confirmation.
                 with app.state.store.transaction() as db:

@@ -20,6 +20,10 @@ const names = {
   result_too_large: 'Ответ превышает допустимый размер.',
   rate_limited: 'Слишком много попыток. Повторите позже.',
   invalid_input: 'Проверьте заполненные поля.',
+  target_platform_unsupported: 'Для записи нужен чат приложения на платформе Telegram. Выберите другой чат.',
+  empty_input: 'Добавьте текст или файл.',
+  file_too_large: 'Файл больше 20 МБ.',
+  file_type_unsupported: 'Поддерживаются только PDF, PNG и JPEG.',
 };
 const byId = id => document.getElementById(id);
 const workspace = byId('workspace');
@@ -45,15 +49,21 @@ class LocalError extends Error {
   }
 }
 
-async function api(path, {method = 'GET', body, key} = {}) {
+// `raw` sends one file as the request body; `validate: false` is for the intake routes, which are
+// an extension outside the generated contract and are checked by their own module.
+async function api(path, {method = 'GET', body, key, raw, name, validate = true} = {}) {
   const headers = {'Accept': 'application/json'};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw !== undefined) {
+    headers['Content-Type'] = 'application/octet-stream';
+    headers['X-File-Name'] = encodeURIComponent(name || 'file');
+  }
   if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
   if (key) headers['Idempotency-Key'] = key;
   let reply;
   try {
     reply = await fetch('/local/v1' + path, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     });
   } catch {
@@ -61,7 +71,7 @@ async function api(path, {method = 'GET', body, key} = {}) {
   }
   const value = await reply.json().catch(() => null);
   if (!reply.ok && reply.status === 401 && path !== '/login') showSignIn();
-  if (!validateResponse(method, path, value, reply.ok)) {
+  if (!reply.ok ? !validateResponse(method, path, value, false) : validate && !validateResponse(method, path, value, true)) {
     throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
   }
   if (!reply.ok) throw new LocalError(reply.status, value);
@@ -78,6 +88,11 @@ const approval = createApproval({api, notify, onSaved: async () => {
   }
 }});
 byId('feed-slot').append(feed.element);
+// On a wide screen the selection bar stays in the right column while the feed scrolls; on a narrow one it sits under the feed.
+const wideScreen = matchMedia('(min-width: 1001px)');
+const placeSelection = () => { if (wideScreen.matches) byId('selection-slot').append(feed.selectionElement); else feed.dockSelection(); };
+placeSelection();
+wideScreen.addEventListener('change', placeSelection);
 byId('editor-slot').append(editor.element);
 byId('approval-slot').append(approval.element);
 
@@ -90,6 +105,7 @@ function showSignIn() {
   feed.stop?.();
   editor.stop?.();
   approval.stop?.();
+  stopCollectorLight();
   byId('password').focus();
 }
 
@@ -114,7 +130,7 @@ function openChat(chatId) {
   writeRoute('/chats/' + chatId);
 }
 
-async function onTask(task, materials = []) {
+async function onTask(task, materials = [], options = {}) {
   clearRecords();
   recordsTask = task;
   byId('records').hidden = false;
@@ -124,6 +140,9 @@ async function onTask(task, materials = []) {
   editor.element.hidden = false;
   try {
     await editor.load(task, materials);
+    // On a narrow screen the work area is below the feed: bring it into view once it has its content.
+    editor.element.scrollIntoView?.({block: 'start'});
+    if (options.analyze) await editor.analyze();
   } catch (error) {
     notify(error);
   }
@@ -145,12 +164,49 @@ async function openRoute() {
   await onTask(detail.task);
 }
 
+// The collector status light: one cheap read every 30 seconds while the page is visible.
+const collectorLight = byId('collector-status');
+const collectorText = {
+  available: ['Сборщик работает', 'Порт сборщика отвечает. Туннель, webhook и полнота архива не подтверждены.'],
+  unavailable: ['Сборщик не отвечает', 'Порт сборщика закрыт: процесс остановлен или порт указан неверно (параметр --collector-port).'],
+  unknown: ['Сборщик: неизвестно', 'Не удалось проверить порт сборщика.'],
+};
+let collectorTimer = null;
+function showCollector(state, observedAt) {
+  const [label, hint] = collectorText[state] ?? collectorText.unknown;
+  collectorLight.dataset.state = collectorText[state] ? state : 'unknown';
+  collectorLight.querySelector('em').textContent = label;
+  const time = observedAt ? new Date(observedAt).toLocaleTimeString('ru-RU') : null;
+  collectorLight.title = time ? `${hint} Проверено в ${time}.` : hint;
+  collectorLight.hidden = false;
+}
+async function refreshCollector() {
+  if (!csrf) return;
+  const session = csrf;
+  try {
+    const signals = await api('/diagnostics');
+    if (session === csrf) showCollector(signals.collector?.state, signals.collector?.observed_at);
+  } catch {
+    if (session === csrf) showCollector('unknown', null);
+  }
+}
+function startCollectorLight() {
+  refreshCollector();
+  if (!collectorTimer) collectorTimer = setInterval(() => { if (document.visibilityState !== 'hidden') refreshCollector(); }, 30000);
+}
+function stopCollectorLight() {
+  if (collectorTimer) clearInterval(collectorTimer);
+  collectorTimer = null;
+  collectorLight.hidden = true;
+}
+
 async function enter(session) {
   csrf = session.csrf_token;
   notify('');
   loginPanel.hidden = true;
   logout.hidden = false;
   workspace.hidden = false;
+  startCollectorLight();
   await openRoute();
 }
 
@@ -163,7 +219,8 @@ loginForm.addEventListener('submit', async event => {
     const session = await api('/login', {method: 'POST', body: {password: password.value}});
     await enter(session);
   } catch (error) {
-    notify(error);
+    // On the sign-in form a 401 means a wrong password, not an expired session.
+    notify(error?.status === 401 ? 'Неверный пароль. Пароль указан в credentials.txt каталога испытания; браузер мог подставить старый.' : error);
   } finally {
     password.value = '';
     button.disabled = false;
@@ -253,7 +310,7 @@ byId('refresh-diagnostics').addEventListener('click', refreshDiagnostics);
 
 window.addEventListener('popstate', () => { if (csrf) openRoute().catch(notify); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && csrf) feed.refresh().catch(notify);
+  if (document.visibilityState === 'visible' && csrf) { feed.refresh().catch(notify); refreshCollector(); }
 });
 
 editor.element.hidden = true;

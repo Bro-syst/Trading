@@ -11,7 +11,7 @@ import json
 import re
 import uuid
 from zoneinfo import ZoneInfo
-from .claims import _collector
+from .claims import archive_snapshot
 from .store import Fault
 from platform_pg_position_validation import validate_rates
 
@@ -58,6 +58,13 @@ def snapshot_hash(snapshot):
 def _issue(code,description,refs=()):
     return {'code':code,'description':description,'blocking':True,'source_refs':list(refs)}
 
+def required_issues(card):
+    """The company's INN and the incoming rate are required for every position, besides the name and the bank details."""
+    issues=[]
+    if not str(card['company'].get('inn') or '').strip():issues.append(_issue('missing_inn','Не указан ИНН компании'))
+    if not str(card['terms'].get('source_rate') or '').strip():issues.append(_issue('missing_source_rate','Не указана входящая ставка'))
+    return issues
+
 def build_snapshot(db,store,task,position_ids,target):
     """Return {snapshot, blocking, warnings}; caller holds one local transaction.
 
@@ -75,7 +82,7 @@ def build_snapshot(db,store,task,position_ids,target):
     _require(mapped['revision']==target['mapping_revision'] and mapped['target_chat_id']==target['target_chat_id'] and scope['target_instance_ref']==target['instance_ref'])
     row=db.execute('SELECT state,data FROM claim_checks WHERE task_id=?',(task['id'],)).fetchone();_require(bool(row) and row['state']=='current')
     checks=json.loads(row['data']);_require(checks['task_revision']==task['revision'] and isinstance(checks.get('zone'),str))
-    try: records,warnings=_collector.snapshot(store.archive.root,ZoneInfo(checks['zone']))
+    try: records,warnings=archive_snapshot(store.archive,ZoneInfo(checks['zone']))
     except Exception: raise Fault(503,'archive_unavailable')
     if warnings: raise Fault(503,'archive_unavailable')
     component_by_member={}
@@ -100,6 +107,7 @@ def build_snapshot(db,store,task,position_ids,target):
             blocking.append(_issue('invalid_rates','Проверьте ставки: итог должен совпадать с суммой входящей ставки и наценки и не быть отрицательным'))
         if draft['prior_card_review_required']:blocking.append(_issue('prior_card_review_required','Требуется проверка прежней карточки'))
         if not card['kind'] or not card['company']['name']:blocking.append(_issue('missing_company','Не указаны тип или название компании'))
+        blocking.extend(required_issues(card))
         from .question_checks import bank_issue
         issue = bank_issue(card)
         if issue: blocking.append(issue)

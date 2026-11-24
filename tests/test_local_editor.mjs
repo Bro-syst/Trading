@@ -102,7 +102,7 @@ assert.equal(find(priorPanel,n=>n.tagName==='select').value,'by_term');
 prior.stop();
 const file={id:'file-id',version_id:'file-v',name:'second.pdf',received:'saved'};
 const raw={name:'company.name',value:'Acme',source_type:'file',reference_id:'file-v',excerpt:'Acme fragment',page:2,uncertain:false,dialogue_ids:[]};
-detail.positions=[draft('A')]; detail.positions[0].raw_claims=[raw];
+detail.positions=[draft('A')]; detail.positions[0].raw_claims=[raw]; detail.positions[0].card.company.name=null;
 const evidenceApi=async(path,opts={})=>{
   if(path==='/chats/c/messages') return {items:[{id:'m',source_version_id:'s',text:'original message',attachments:[file]}]};
   return api(path,opts);
@@ -110,9 +110,11 @@ const evidenceApi=async(path,opts={})=>{
 const evidence=createEditor({api:evidenceApi,onPrepare(){},notify:e=>notices.push(String(e))}); await evidence.load(task);
 let candidate=find(evidence.element,n=>n.className==='candidate');
 assert.ok(all(candidate).some(n=>n.textContent.includes('Acme fragment')));
-assert.ok(all(candidate).some(n=>n.textContent==='Файл: second.pdf'));
+assert.ok(all(candidate).some(n=>n.textContent==='Открыть second.pdf, страница 2'));
+// The form is already filled from the recognised value, with its source noted, before anything is clicked.
+assert.equal(find(evidence.element,n=>n.name==='company.name').value,'Acme');
+assert.ok(all(evidence.element).some(n=>n.className==='prefill-note ok'&&n.textContent==='из текста · «Acme fragment»'));
 assert.equal(find(candidate,n=>n.tagName==='a').href,'/local/v1/files/file-id/preview?version_id=file-v#page=2');
-await find(candidate,n=>n.textContent==='Внести в форму').fire('click');
 await find(evidence.element,n=>n.className==='card-form').fire('submit');
 assert.deepEqual(calls.filter(c=>c.path==='/tasks/t/drafts/A'&&c.opts.method==='PATCH').at(-1).opts.body.changes.provenance,[raw]);
 evidence.stop();

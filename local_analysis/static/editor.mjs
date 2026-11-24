@@ -1,6 +1,7 @@
 import {checkRates} from './rates.mjs';
 /** Workspace for one task. All values returned by the service are rendered as text. */
 import {renderCompanyData} from './company-details.mjs';
+import {DELIVERY_VALUES, highlightParts, planPrefill, VAT_VALUES} from './prefill.mjs';
 
 export function suggestSelection(identity, candidate) {
   const company = {};
@@ -37,6 +38,15 @@ export function createEditor({ api, onPrepare, notify }) {
   let generation = 0;
   let draftValues = new Map();
   let lastRun = null;
+  // Why a failed run failed and what the model answered; read once per run from the local state.
+  const failures = new Map();
+  const loadFailure = runId => {
+    if (failures.has(runId)) return;
+    failures.set(runId, null);
+    api(path() + '/analysis-failure/' + encodeURIComponent(runId), {validate: false})
+      .then(result => { if (result?.failure) { failures.set(runId, result.failure); render(); } })
+      .catch(() => {});
+  };
   let ocrSnapshotKnown = true;
   let dialogueDraft = '';
   let sourceSelection = new Map();
@@ -50,6 +60,10 @@ export function createEditor({ api, onPrepare, notify }) {
   let dialogueQuestions = new Set();
   let refreshPromise = null;
   let prepareAction = null;
+  // Saves the open form; set while a form is on screen so that "prepare" can save first.
+  let saveForm = null;
+  // The full-screen window opens by itself once recognised drafts exist; the operator can fold it away.
+  let fullScreen = true;
   const taskStates = new Map();
   const pending = new Map();
 
@@ -161,16 +175,25 @@ export function createEditor({ api, onPrepare, notify }) {
     if (!active || !detail.positions.some(p => p.position_id === active)) active = detail.positions[0]?.position_id || null;
     return detail;
   };
-  const refresh = async () => {
+  // background: the periodic check keeps the screen as it is unless the data really changed, so it
+  // cannot collapse sections, drop the selection or flash a status text; the server re-checks on every write.
+  const refresh = async ({background = false} = {}) => {
     if (!task) return;
-    if (refreshPromise) return refreshPromise;
-    if (task.run_id) {
+    if (refreshPromise) {
+      // An explicit refresh must not be answered by a background one that may leave the screen untouched.
+      if (!background && refreshPromise.background) await refreshPromise.catch(() => {});
+      else return refreshPromise;
+    }
+    if (task.run_id && !background) {
       ocrSnapshotKnown = false;
       if (prepareAction) prepareAction.disabled = true;
       const status = element.querySelector('.run-state');
       if (status) status.textContent = 'Проверяется актуальность анализа…';
     }
-    const request = (async () => { if (await readDetail()) render(); })();
+    const request = (async () => {
+      if (await readDetail() && (!background || signature() !== lastSignature)) render();
+    })();
+    request.background = background;
     refreshPromise = request;
     try { await request; } finally { if (refreshPromise === request) refreshPromise = null; }
   };
@@ -180,6 +203,7 @@ export function createEditor({ api, onPrepare, notify }) {
     if (freshnessTimer) clearTimeout(freshnessTimer);
     timer = null; freshnessTimer = null;
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    document.body?.classList?.remove('editor-open');
   };
   const scheduleFreshness = () => {
     if (freshnessTimer) clearTimeout(freshnessTimer);
@@ -188,7 +212,7 @@ export function createEditor({ api, onPrepare, notify }) {
     freshnessTimer = setTimeout(async () => {
       try {
         if (!task || task.id !== id || document.hidden) return;
-        await refresh();
+        await refresh({background: true});
       } catch (error) { notify(error); }
       finally { if (task && task.id === id) scheduleFreshness(); }
     }, 15000);
@@ -200,7 +224,7 @@ export function createEditor({ api, onPrepare, notify }) {
       timer = null; freshnessTimer = null;
       return;
     }
-    refresh().then(() => {
+    refresh({background: true}).then(() => {
       scheduleFreshness();
       if (task?.run_id) return poll(task.run_id);
     }).catch(notify);
@@ -214,6 +238,7 @@ export function createEditor({ api, onPrepare, notify }) {
     task = next;
     materials = selected;
     active = null;
+    fullScreen = true;
     lastRun = null;
     chatMessages = [];
     materialsComplete = false;
@@ -269,7 +294,6 @@ export function createEditor({ api, onPrepare, notify }) {
     ['invoice.subject','Предмет счёта'],
     ['invoice.vat','НДС счёта'],
     ['invoice.description','Описание счёта'],
-    ['invoice.link_reason','Основание связи счёта'],
     ['client_text','Текст для клиента'],
   ];
   const stateLabel = {
@@ -282,6 +306,10 @@ export function createEditor({ api, onPrepare, notify }) {
     const [group, name] = key.split('.');
     return position.card[group]?.[name] ?? '';
   };
+  // Required before a position can be prepared for writing: the same fields the local service checks.
+  const requiredKeys = ['company.name', 'company.inn', 'terms.source_rate', 'bank.bik', 'bank.account'];
+  const fieldName = key => fields.find(([name]) => name === key)?.[1] || key;
+  const missingRequired = cache => requiredKeys.filter(key => !String(cache.values[key] ?? '').trim());
   const renderOcr = container => {
     const box = el('details', null, 'ocr-panel');
     box.append(el('summary', 'Распознавание файлов'));
@@ -320,7 +348,7 @@ export function createEditor({ api, onPrepare, notify }) {
     }
     container.append(box);
   };
-  const displayMaterials = container => {
+  const displayMaterials = (container, position = null) => {
     const box = el('details', null, 'materials');
     box.open = true;
     box.append(el('summary', 'Выбранные сообщения и файлы'));
@@ -329,7 +357,15 @@ export function createEditor({ api, onPrepare, notify }) {
       const source = el('article', null, 'material');
       source.append(el('strong', item?.author || 'Сообщение'));
       if (item?.sent_at) source.append(el('time', item.sent_at));
-      source.append(el('p', item?.text || 'Сообщение без текста'));
+      const body = el('p');
+      if (item?.text) {
+        // The recognised fragments of the open draft are marked in the one copy of the source text.
+        const fragments = (position?.raw_claims || []).filter(claim => claim.source_type === 'message' && claim.reference_id === sourceId).flatMap(claim => [claim.excerpt, claim.value]);
+        const parts = highlightParts(item.text, fragments);
+        if (parts.every(part => !part.mark)) body.textContent = item.text;
+        else for (const part of parts) body.append(el(part.mark ? 'mark' : 'span', part.text));
+      } else body.textContent = 'Сообщение без текста';
+      source.append(body);
       for (const file of item?.attachments || []) {
         if (!task.file_versions.includes(file.version_id)) continue;
         const line = el('p');
@@ -466,6 +502,7 @@ export function createEditor({ api, onPrepare, notify }) {
     if (!task.run_id) return;
     if (!ocrSnapshotKnown || !lastRun) {
       container.append(el('p', 'Состояние анализа и актуальность неизвестны. Обновите задачу.', 'warning'));
+      container.append(button('Проверить снова', async () => { await refresh(); await poll(task.run_id); }));
       return;
     }
     const states = {queued:'в очереди',running:'выполняется',cancel_requested:'отмена запрошена',cancelled:'отменён',completed:'завершён',failed:'ошибка',interrupted:'прерван'};
@@ -485,6 +522,18 @@ export function createEditor({ api, onPrepare, notify }) {
       container.append(el('p', (source?.name || 'Файл') + ': ' + safe(fileStates,file.state) + (file.error ? ' · ' + errorText(file.error) : '')));
     }
     if (lastRun.error) container.append(el('p', 'Ошибка анализа: ' + errorText(lastRun.error), 'warning'));
+    if (lastRun.error && task.run_id) {
+      loadFailure(task.run_id);
+      const failure = failures.get(task.run_id);
+      if (failure) {
+        container.append(el('p', 'Причина: ' + failure.detail + (failure.http_status ? ` (HTTP ${failure.http_status})` : ''), 'warning failure-detail'));
+        if (failure.content) {
+          const raw = el('details', null, 'failure-raw');
+          raw.append(el('summary', 'Ответ модели (не применён)'), el('pre', failure.content));
+          container.append(raw);
+        }
+      }
+    }
     if (['queued','running','cancel_requested'].includes(lastRun.state)) {
       container.append(button('Отменить анализ', async () => {
         await submit(path() + '/analysis/' + encodeURIComponent(task.run_id) + '/cancel', { expected_revision: task.revision });
@@ -492,21 +541,31 @@ export function createEditor({ api, onPrepare, notify }) {
       }));
     }
   };
-  const poll = async runId => {
+  // An active run is polled steadily; an unconfirmed state is retried with growing pauses and then
+  // left to the "Check again" button instead of reloading the screen forever.
+  const poll = async (runId, attempt = 0) => {
     if (timer) clearTimeout(timer);
     const expectedTask = task.id;
     const expectedGeneration = generation;
     try {
-      await refresh();
+      await refresh({background: true});
       if (!task || task.id !== expectedTask || generation !== expectedGeneration || task.run_id !== runId) return;
-      if ((!ocrSnapshotKnown || ['queued','running','cancel_requested'].includes(lastRun?.state)) && !document.hidden)
-        timer = setTimeout(() => poll(runId).catch(notify), 1500);
+      const active = ['queued', 'running', 'cancel_requested'].includes(lastRun?.state);
+      if (document.hidden || !(active || (!ocrSnapshotKnown && attempt < 5))) return;
+      const pause = active ? 1500 : Math.min(2000 * 2 ** attempt, 15000);
+      timer = setTimeout(() => poll(runId, active ? 0 : attempt + 1).catch(notify), pause);
     } catch (error) { notify(error); }
   };
   const startAnalysis = async () => {
     const result = await submit(path() + '/analysis', { expected_revision: task.revision });
     lastRun = { state: result.state };
     await poll(result.run_id);
+  };
+  // The one place that asks for consent before the selected data leaves the computer.
+  const analyze = async () => {
+    if (!task || ['queued', 'analyzing', 'completed', 'deferred'].includes(task.state)) return;
+    const consent = window.confirm('Сообщения, извлечённый текст и изображения выбранных файлов будут переданы в OpenRouter для анализа. Продолжить?');
+    if (consent) await startAnalysis();
   };
   const makeDraft = async sourceId => {
     if (!sourceId) throw new Error('Выберите сообщение для новой заявки.');
@@ -522,12 +581,21 @@ export function createEditor({ api, onPrepare, notify }) {
       for (const [field, parameter] of [['terms.source_rate','source_rate'], ['terms.final_rate','final_rate'], ['terms.markup_pp','markup_pp']]) {
         if (!values[field] && !explicitlyCleared(field) && task[parameter] != null) values[field] = task[parameter];
       }
+      // The model's candidates fill what is still empty; the operator corrects them and confirms.
+      const prefill = {}, attached = {};
+      for (const [key, item] of planPrefill(position.raw_claims, fields.map(([name]) => name))) {
+        if (String(values[key] ?? '').trim() || explicitlyCleared(key)) continue;
+        prefill[key] = item;
+        if (item.state === 'conflict') continue;
+        values[key] = item.value;
+        if (!item.changed && item.claim && ['message', 'file'].includes(item.claim.source_type) && !['company.kpp', 'company.ogrn'].includes(key)) attached[key] = item.claim;
+      }
       const rates = checkRates(values['terms.source_rate'], values['terms.markup_pp'], values['terms.final_rate']);
       const automaticFinal = !values['terms.final_rate'] && !explicitlyCleared('terms.final_rate') && rates.calculated !== undefined;
       if (automaticFinal) values['terms.final_rate'] = rates.calculated;
       const suggestedKind = position.card.kind || task.kind || '';
       const hasPrefill = (suggestedKind !== (position.card.kind || '')) || fields.some(([key]) => values[key] !== getValue(position, key));
-      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups: (position.card.group_items || []).map(item => ({...item})), claims: {}, kind: suggestedKind, dirty: hasPrefill };
+      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups: (position.card.group_items || []).map(item => ({...item})), claims: attached, prefill, kind: suggestedKind, dirty: hasPrefill };
       draftValues.set(position.position_id, cache);
     }
     return cache;
@@ -536,13 +604,30 @@ export function createEditor({ api, onPrepare, notify }) {
     const cache = getInputs(position);
     const form = el('form', null, 'card-form');
     form.append(el('h3', 'Данные заявки'));
+    {
+      const planned = Object.entries(cache.prefill || {});
+      const review = planned.filter(([, item]) => item.state !== 'ok').map(([key]) => fieldName(key));
+      const lackingRequired = missingRequired(cache).filter(key => cache.prefill?.[key]?.state !== 'conflict').map(fieldName);
+      const notFound = (cache.kind === 'invoice' ? ['invoice.number', 'invoice.amount'] : [])
+        .filter(key => !String(cache.values[key] ?? '').trim() && cache.prefill?.[key]?.state !== 'conflict').map(fieldName);
+      const noFinal = !String(cache.values['terms.final_rate'] ?? '').trim();
+      if (planned.length || lackingRequired.length || notFound.length || noFinal) {
+        const summary = el('p', null, 'prefill-summary');
+        summary.setAttribute('data-tone', review.length || lackingRequired.length ? 'attention' : 'ok');
+        summary.textContent = (planned.length ? `Из текста заполнено полей: ${planned.filter(([, item]) => item.state !== 'conflict').length}.` : '') +
+          (review.length ? ` Проверьте: ${review.join(', ')}.` : '') + (lackingRequired.length ? ` Обязательно заполнить: ${lackingRequired.join(', ')}.` : '') +
+          (notFound.length ? ` Не найдено в тексте: ${notFound.join(', ')}.` : '') + (noFinal ? ' Исходящая ставка не указана (желательно).' : '');
+        form.append(summary);
+      }
+    }
     const kindLabel = el('label', 'Тип заявки');
     const kind = el('select');
     for (const [value, label] of [['','Не выбран'],['company','Компания'],['invoice','Счёт']]) {
       const option = el('option', label); option.value = value; kind.append(option);
     }
     kind.value = cache.kind;
-    kind.addEventListener('change', () => { cache.kind = kind.value; cache.dirty = true; });
+    let syncKind = () => {};
+    kind.addEventListener('change', () => { cache.kind = kind.value; cache.dirty = true; syncKind(); });
     kindLabel.append(kind); form.append(kindLabel);
     const inputs = {};
     const rateWarning = el('p', '', 'warning');
@@ -567,35 +652,106 @@ export function createEditor({ api, onPrepare, notify }) {
       rateSuggestion.textContent = current.calculated !== undefined ? 'Расчёт по входящей ставке и наценке: ' + current.calculated + ' %' : '';
       applyRate.disabled = current.calculated === undefined || (!cache.finalCleared && cache.automaticFinal);
     };
-    for (const [key, label] of fields) {
-      const row = el('label', null, 'field');
-      row.append(el('span', label));
+    const labels = new Map(fields);
+    // Fixed vocabularies are choices, not free text: the server accepts only these values.
+    const choices = {
+      'terms.color': [['', 'не указан'], ['green', 'зелёный'], ['yellow', 'жёлтый']],
+      // The portal's own list; an empty choice leaves the VAT untouched.
+      'terms.vat_condition': [['', 'Не менять / не указан'], ...VAT_VALUES.map(value => [value, value])],
+      'terms.company_vat': [['', 'Не менять / не указан'], ...VAT_VALUES.map(value => [value, value])],
+      // The card's own list of delivery terms: the server takes exactly these values.
+      'terms.delivery_original': [['', 'Не указан'], ...DELIVERY_VALUES.map(value => [value, value])],
+      'terms.delivery_day_type': [['', 'не указан'], ['working', 'рабочие'], ['calendar', 'календарные'], ['unspecified', 'не уточнено']],
+    };
+    const makeRow = key => {
+      const label = labels.get(key);
+      const required = requiredKeys.includes(key);
+      const row = el('label', null, required ? 'field required' : 'field');
+      row.append(el('span', required ? label + ' *' : label));
       const multiline = ['terms.conditions','terms.payment_purpose','terms.restrictions','invoice.description','client_text'].includes(key);
-      const input = el(multiline ? 'textarea' : 'input');
+      let note = null;
+      const input = el(choices[key] ? 'select' : multiline ? 'textarea' : 'input');
+      if (choices[key]) {
+        const known = new Set(choices[key].map(([value]) => value));
+        for (const [value, text] of choices[key]) { const option = el('option', text); option.value = value; input.append(option); }
+        // A value that is not in the list stays visible instead of being lost.
+        if (cache.values[key] && !known.has(cache.values[key])) { const option = el('option', cache.values[key]); option.value = cache.values[key]; input.append(option); }
+      }
       input.name = key; input.value = cache.values[key] ?? '';
       input.autocomplete = 'off';
       if (key === 'bank.bik' || key === 'bank.account' || key === 'company.inn') input.inputMode = 'numeric';
-      input.addEventListener('input', () => {
+      const onEdit = () => {
         const isRate = ['terms.source_rate','terms.markup_pp','terms.final_rate'].includes(key);
         if (isRate) {
           if (!input.value.trim() && cache.values[key]?.trim()) cache.rateClears[key] = ++cache.rateEditSequence;
           else if (input.value.trim()) delete cache.rateClears[key];
         }
         cache.values[key] = input.value; delete cache.claims[key]; cache.dirty = true;
+        if (cache.prefill?.[key]) { delete cache.prefill[key]; if (note) note.hidden = true; }
         if (key === 'terms.final_rate') { cache.automaticFinal = false; cache.finalCleared = !input.value.trim(); }
         if (isRate) updateRates();
-      });
+      };
+      input.addEventListener('input', onEdit);
+      if (choices[key]) input.addEventListener('change', onEdit);
       inputs[key] = input; row.append(input);
+      const planned = cache.prefill?.[key];
+      if (planned) {
+        note = el('small', null, 'prefill-note ' + planned.state);
+        if (planned.state === 'conflict') {
+          note.append(el('span', 'Найдено несколько значений, выберите: '));
+          for (const option of planned.alternatives) {
+            note.append(button(option.value, async () => {
+              cache.values[key] = option.value; delete cache.prefill[key]; cache.dirty = true;
+              if (!option.changed && ['message', 'file'].includes(option.claim.source_type) && !['company.kpp', 'company.ogrn'].includes(key)) cache.claims[key] = option.claim;
+              render();
+            }, 'choice'));
+          }
+        } else {
+          note.textContent = {ok: 'из текста', uncertain: 'из текста · модель не уверена, проверьте', check: 'из текста · проверьте формат'}[planned.state] +
+            (planned.excerpt ? ' · «' + planned.excerpt + '»' : '');
+        }
+        row.append(note);
+      }
       const evidence = (position.card.provenance || []).filter(x => x.field === key);
       if (evidence.length) row.append(el('small', 'Источник: ' + evidence.map(x => x.source?.type === 'user' ? 'подтверждено оператором' : x.source?.type === 'file' ? 'файл' : 'сообщение').join(', ')));
       for (const assertion of evidence) {
         const claim = acceptedClaims.get(assertion.source?.decision_id);
         if (claim) row.append(el('small', 'Принятый кандидат: ' + claim.source_type + ' · ' + claim.reference_id + (claim.page ? ' · стр. ' + claim.page : '') + (claim.excerpt ? ' · фрагмент: ' + claim.excerpt : '')));
       }
-      form.append(row);
-    }
-    updateRates(); form.append(rateWarning, rateSuggestion, applyRate);
-    form.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
+      return row;
+    };
+    const group = (title, keys, cls = '') => {
+      const box = el('fieldset', null, 'form-group ' + cls);
+      box.append(el('legend', title));
+      for (const key of keys) box.append(makeRow(key));
+      form.append(box);
+      return box;
+    };
+    // What the client sees and what the server needs first; everything rare is folded below.
+    group('Компания', ['company.name', 'company.inn', 'company.kpp', 'company.ogrn'], 'grid');
+    const bank = group('Реквизиты для оплаты', ['bank.bik', 'bank.account'], 'grid');
+    bank.append(el('p', 'БИК и расчётный счёт обязательны. Проверка ключа: ' + ({unchecked: 'не выполнена', valid: 'ключ совпадает', invalid: 'ключ не совпадает', unsupported: 'тип счёта не поддерживается'}[position.card.bank?.check] || 'не выполнена') + '.', 'hint'));
+    const terms = group('Цена и условия для клиента', ['terms.source_rate', 'terms.source_rate_original', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color'], 'grid');
+    updateRates(); terms.append(rateWarning, rateSuggestion, applyRate);
+    terms.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
+    const invoiceBox = group('Счёт', ['invoice.number', 'invoice.amount'], 'grid');
+    invoiceBox.hidden = cache.kind !== 'invoice';
+    group('Текст для клиента', ['client_text']);
+    const extraKeys = ['terms.payment_purpose', 'terms.delivery_days_min', 'terms.delivery_days_max', 'terms.delivery_day_type',
+      'terms.restrictions', 'terms.conditions', 'terms.amount', 'terms.minimum', 'terms.currency'];
+    const extraInvoiceKeys = ['invoice.date', 'invoice.due_date', 'invoice.currency', 'invoice.subject', 'invoice.vat', 'invoice.description'];
+    // Rarely used fields stay closed unless they already hold a value, so nothing filled is ever hidden.
+    const extra = el('details', null, 'form-extra');
+    extra.open = [...extraKeys, ...extraInvoiceKeys].some(key => String(cache.values[key] ?? '').trim());
+    extra.append(el('summary', 'Дополнительные поля'));
+    const extraGrid = el('div', null, 'form-group grid');
+    for (const key of extraKeys) extraGrid.append(makeRow(key));
+    const extraInvoice = el('div', null, 'form-group grid');
+    for (const key of extraInvoiceKeys) extraInvoice.append(makeRow(key));
+    extraInvoice.hidden = cache.kind !== 'invoice';
+    extra.append(extraGrid, extraInvoice);
+    form.append(extra);
+    syncKind = () => { invoiceBox.hidden = kind.value !== 'invoice'; extraInvoice.hidden = kind.value !== 'invoice'; };
     const groupSection = el('fieldset', null, 'groups');
     groupSection.append(el('legend', 'Товарные группы'));
     if (productGroups) {
@@ -614,11 +770,10 @@ export function createEditor({ api, onPrepare, notify }) {
       groupSection.append(el('p', 'Справочник товарных групп недоступен. Повторно откройте задачу.'));
     }
     form.append(groupSection);
-    form.append(el('p', 'БИК и расчётный счёт обязательны. Проверка: ' + (position.card.bank?.check || 'не выполнена'), 'hint'));
     const save = el('button', 'Сохранить изменения', 'primary'); save.type = 'submit'; form.append(save);
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (save.disabled) return;
+    // Saves the form; true when saved or nothing was left to save, false when the service refused.
+    const performSave = async () => {
+      if (save.disabled) return false;
       const changes = {};
       const rateFields = new Set(['terms.source_rate','terms.final_rate','terms.markup_pp']);
       const decimal = new Set(['terms.source_rate','terms.final_rate','terms.markup_pp','terms.amount','terms.minimum','terms.delivery_days_min','terms.delivery_days_max','invoice.amount']);
@@ -642,12 +797,11 @@ export function createEditor({ api, onPrepare, notify }) {
         (changes.terms ||= {}).groups = cache.groups.map(item => item.value);
         changes.group_items = cache.groups.map(item => ({...item}));
       }
-      if (!Object.keys(changes).length) { notify('Изменений нет'); return; }
+      if (!Object.keys(changes).length) { cache.dirty = false; notify('Изменений нет'); return true; }
       if (Object.keys(changes).some(key => key !== 'client_text')) changes.provenance = Object.values(cache.claims).filter(claim => { const [group, field] = claim.name.split('.'); return changes[group]?.[field] === claim.value; });
       if (changes.invoice) {
-        const reason = cache.values['invoice.link_reason']?.trim();
-        if (!reason) { notify('Укажите основание связи счёта'); return; }
-        changes.invoice.link_reason = reason;
+        // The server requires a reason for linking an invoice; it is an audit note, not a question for the operator.
+        changes.invoice.link_reason = position.card.invoice?.link_reason || 'Счёт указан оператором при ручном вводе';
       }
       const submittedForm = JSON.stringify([cache.values, cache.groups, cache.kind, cache.rateClears]);
       const submittedClears = {...cache.rateClears};
@@ -662,9 +816,12 @@ export function createEditor({ api, onPrepare, notify }) {
         else if (current && response.draft?.position_id === position.position_id && response.draft.revision) cache.revision = response.draft.revision;
         await refresh();
         notify(changedDuringSave ? 'Сохранена прежняя версия формы; новые изменения ещё не сохранены.' : 'Изменения сохранены');
-      } catch (error) { notify(error); }
+        return !changedDuringSave;
+      } catch (error) { notify(error); return false; }
       finally { if (save.isConnected) save.disabled = false; }
-    });
+    };
+    form.addEventListener('submit', event => { event.preventDefault(); return performSave(); });
+    saveForm = performSave;
     container.append(form);
   };
 
@@ -693,34 +850,28 @@ export function createEditor({ api, onPrepare, notify }) {
     container.append(panel);
   };
 
+  // The audit list of everything the model recognised: one line per value, the source text is shown once elsewhere.
   const evidencePanel = (position, container) => {
     const panel = el('details', null, 'candidates');
-    panel.open = true;
-    panel.append(el('summary', 'Распознанные значения'));
-    if (!position.raw_claims?.length) panel.append(el('p', 'Предложенных значений пока нет.'));
-    for (const claim of position.raw_claims || []) {
+    const claims = position.raw_claims || [];
+    panel.append(el('summary', 'Все распознанные значения' + (claims.length ? ' (' + claims.length + ')' : '')));
+    if (!claims.length) panel.append(el('p', 'Предложенных значений пока нет.'));
+    for (const claim of claims) {
       const field = fields.find(([name]) => name === claim.name);
       const line = el('div', null, 'candidate');
       const source = claim.source_type === 'file' ? 'файл' : claim.source_type === 'message' ? 'сообщение' : claim.source_type === 'user' ? 'уточнение' : 'источник неизвестен';
       line.append(el('span', (field?.[1] || claim.name) + ': ' + (claim.value ?? 'не указано') + ' · ' + source + (claim.page ? ', стр. ' + claim.page : '') + (claim.uncertain ? ' · требует уточнения' : '')));
-      line.append(el('p', 'Ссылка: ' + (claim.reference_id || 'неизвестна')));
-      if (claim.excerpt) line.append(el('p', 'Фрагмент кандидата: ' + claim.excerpt));
-      if (claim.source_type === 'message') {
-        const message = materials.find(m => m.source_version_id === claim.reference_id);
-        if (message) line.append(el('pre', 'Сообщение ' + (message.author || '') + ' ' + (message.sent_at || '') + ':\n' + (message.text || 'Без текста')));
-      } else if (claim.source_type === 'file') {
+      if (claim.excerpt) line.append(el('small', 'Фрагмент: ' + claim.excerpt));
+      if (claim.source_type === 'file') {
         const file = materials.flatMap(m => m.attachments || []).find(f => f.version_id === claim.reference_id);
-        if (file) {
-          line.append(el('p', 'Файл: ' + (file.name || 'без имени')));
-          if (file.received === 'saved') {
-            const link = el('a', 'Открыть оригинал' + (claim.page ? ', страница ' + claim.page : ''));
-            link.href = '/local/v1/files/' + encodeURIComponent(file.id) + '/preview?version_id=' + encodeURIComponent(file.version_id) + (claim.page ? '#page=' + encodeURIComponent(claim.page) : '');
-            link.target = '_blank'; link.rel = 'noopener noreferrer'; line.append(link);
-          }
+        if (file?.received === 'saved') {
+          const link = el('a', 'Открыть ' + (file.name || 'файл') + (claim.page ? ', страница ' + claim.page : ''));
+          link.href = '/local/v1/files/' + encodeURIComponent(file.id) + '/preview?version_id=' + encodeURIComponent(file.version_id) + (claim.page ? '#page=' + encodeURIComponent(claim.page) : '');
+          link.target = '_blank'; link.rel = 'noopener noreferrer'; line.append(link);
         }
       }
       if (field && claim.value != null) line.append(button('Внести в форму', async () => {
-        const cache = getInputs(position); cache.values[field[0]] = claim.value;
+        const cache = getInputs(position); cache.values[field[0]] = claim.value; delete cache.prefill?.[field[0]];
         if (field[0] === 'terms.final_rate') { cache.automaticFinal = false; cache.finalCleared = false; }
         if (['message','file'].includes(claim.source_type) && !['company.kpp','company.ogrn'].includes(field[0])) cache.claims[field[0]] = claim; else delete cache.claims[field[0]];
         cache.dirty = true;
@@ -1232,9 +1383,9 @@ export function createEditor({ api, onPrepare, notify }) {
     }));
     container.append(panel);
   };
-  const render = () => {
+  const renderNow = () => {
     element.replaceChildren();
-    if (!task || !detail) return;
+    if (!task || !detail) { element.className = 'editor'; document.body?.classList?.remove('editor-open'); return; }
     const header = el('header', null, 'editor-header');
     header.append(el('h2', task.title || 'Разбор заявки'));
     header.append(el('p', 'Тип: ' + ({company:'компания',invoice:'счёт'}[task.kind] || 'не определён') +
@@ -1259,10 +1410,22 @@ export function createEditor({ api, onPrepare, notify }) {
       await refresh();
       notify(action === 'defer' ? 'Задача отложена.' : 'Задача возвращена в работу.');
     }));
+    const position = detail.positions.find(p => p.position_id === active);
+    // Once recognised drafts exist the task takes the whole window: source on one side, the filled form on the other.
+    const full = fullScreen && detail.positions.length > 0 && Boolean(position);
+    element.className = full ? 'editor editor-full' : 'editor';
+    document.body?.classList?.toggle('editor-open', full);
+    if (detail.positions.length) {
+      header.append(button(full ? 'Свернуть' : 'На весь экран', async () => { fullScreen = !full; render(); }, 'screen-toggle'));
+    }
     element.append(header);
-    reselectSources(element);
-    displayMaterials(element);
-    claimComposition(element);
+    const layout = full ? el('div', null, 'review-layout') : element;
+    const sourcePane = full ? el('aside', null, 'review-source') : element;
+    const mainPane = full ? el('div', null, 'review-main') : element;
+    if (full) { layout.append(sourcePane, mainPane); element.append(layout); }
+    reselectSources(sourcePane);
+    displayMaterials(sourcePane, position);
+    claimComposition(sourcePane);
     const controls = el('div', null, 'editor-actions');
     const sourceChoice = el('select');
     sourceChoice.setAttribute('aria-label', 'Исходное сообщение для новой заявки');
@@ -1273,40 +1436,92 @@ export function createEditor({ api, onPrepare, notify }) {
       sourceChoice.append(option);
     }
     controls.append(sourceChoice, button('Добавить пустую заявку', () => makeDraft(sourceChoice.value)));
-    controls.append(button('Разобрать выбранное', async () => {
-      const consent = window.confirm('Сообщения, извлечённый текст и изображения выбранных файлов будут переданы в OpenRouter для анализа. Продолжить?');
-      if (consent) await startAnalysis();
-    }, 'primary'));
-    if (!['deferred','completed'].includes(task.state)) element.append(controls);
-    showRun(element);
-    renderOcr(element);
+    controls.append(button(lastRun ? 'Запустить разбор заново' : 'Запустить разбор', () => analyze(), 'primary'));
+    if (!['deferred','completed'].includes(task.state)) sourcePane.append(controls);
+    showRun(sourcePane);
+    renderOcr(sourcePane);
     if (!detail.positions.length) { element.append(el('p', 'Создайте заявку вручную или запустите разбор.')); dialogue(null, element); return; }
     const tabs = el('nav', null, 'position-tabs'); tabs.setAttribute('aria-label','Заявки в задаче');
-    detail.positions.forEach((position, index) => {
-      const label = (position.card.company?.name || 'Заявка ' + (index + 1)) + ' · ' + (stateLabel[position.status] || position.status);
-      const item = button(label, async () => { active = position.position_id; render(); }, position.position_id === active ? 'active' : '');
-      item.setAttribute('aria-current', position.position_id === active ? 'true' : 'false');
-      tabs.append(item);
+    detail.positions.forEach((item, index) => {
+      const label = (item.card.company?.name || 'Заявка ' + (index + 1)) + ' · ' + (stateLabel[item.status] || item.status);
+      const tab = button(label, async () => { active = item.position_id; render(); }, item.position_id === active ? 'active' : '');
+      tab.setAttribute('aria-current', item.position_id === active ? 'true' : 'false');
+      tabs.append(tab);
     });
-    element.append(tabs);
-    const position = detail.positions.find(p => p.position_id === active);
+    mainPane.append(tabs);
     if (!position) return;
-    evidencePanel(position, element);
-    buildForm(position, element);
-    bankReview(position, element);
-    companyPanel(position, element);
-    linksPanel(position, element);
-    priorCards(position, element);
-    dialogue(position, element);
+    buildForm(position, mainPane);
+    evidencePanel(position, mainPane);
+    bankReview(position, mainPane);
+    companyPanel(position, mainPane);
+    linksPanel(position, mainPane);
+    priorCards(position, mainPane);
+    dialogue(position, mainPane);
+    // One action: whatever is typed is saved first, then the position goes to the final review.
     const action = button('Подготовить к записи', async () => {
       const cache = draftValues.get(position.position_id);
-      if (cache?.dirty) { notify('Сначала сохраните изменения формы'); return; }
+      // The service refuses a position without these; say so before saving instead of after.
+      const missing = cache ? missingRequired(cache).map(fieldName) : [];
+      if (missing.length) { notify('Заполните обязательные поля: ' + missing.join(', ') + '.'); return; }
+      if (cache?.dirty && saveForm) {
+        if (!await saveForm()) return;
+      }
+      fullScreen = false; render();
       await onPrepare(task, [position.position_id], materials);
     }, 'primary');
     if (['deferred','completed'].includes(task.state) || !materialsComplete || detail.source_changed || position.prior_card_review_required || (task.run_id && (!ocrSnapshotKnown || lastRun?.freshness === 'unknown')) || ['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) action.disabled = true;
     prepareAction = action;
-    element.append(action);
+    const footer = el('div', null, 'editor-footer');
+    const lacking = draftValues.get(position.position_id) ? missingRequired(draftValues.get(position.position_id)).map(fieldName) : [];
+    if (lacking.length) footer.append(el('span', 'Для записи нужны: ' + lacking.join(', '), 'footer-note'));
+    footer.append(action);
+    mainPane.append(footer);
+  };
+  // What the screen shows depends on these values only.
+  let lastSignature = null;
+  const signature = () => JSON.stringify([detail, lastRun, ocrSnapshotKnown, materialsComplete, feedComplete, materials, [...acceptedClaims.keys()], active]);
+  // A rebuild keeps what the operator did on screen: opened sections, the focused field and the scroll position.
+  const detailsKey = node => (node.className || '') + '|' + (node.querySelector?.('summary')?.textContent || '');
+  const controlKey = node => [node.tagName, node.getAttribute?.('aria-label') || '', node.getAttribute?.('placeholder') || '', node.className || ''].join('|');
+  const captureUi = () => {
+    const ui = {open: new Map(), focus: null, scroll: typeof window !== 'undefined' ? window.scrollY : null};
+    const seen = new Map();
+    for (const node of element.querySelectorAll?.('details') || []) {
+      const key = detailsKey(node), n = seen.get(key) || 0;
+      seen.set(key, n + 1);
+      ui.open.set(key + '#' + n, node.open);
+    }
+    const focused = document.activeElement;
+    if (focused && element.contains?.(focused) && focused !== element) {
+      const key = controlKey(focused);
+      const peers = [...element.querySelectorAll('input, textarea, select, button')].filter(node => controlKey(node) === key);
+      ui.focus = {key, index: peers.indexOf(focused), start: focused.selectionStart, end: focused.selectionEnd};
+    }
+    return ui;
+  };
+  const restoreUi = ui => {
+    const seen = new Map();
+    for (const node of element.querySelectorAll?.('details') || []) {
+      const key = detailsKey(node), n = seen.get(key) || 0;
+      seen.set(key, n + 1);
+      if (ui.open.has(key + '#' + n)) node.open = ui.open.get(key + '#' + n);
+    }
+    if (ui.focus) {
+      const peers = [...element.querySelectorAll('input, textarea, select, button')].filter(node => controlKey(node) === ui.focus.key);
+      const target = peers[ui.focus.index];
+      if (target && !target.disabled) {
+        target.focus({preventScroll: true});
+        if (ui.focus.start != null) try { target.setSelectionRange(ui.focus.start, ui.focus.end); } catch { /* not a text field */ }
+      }
+    }
+    if (ui.scroll != null && typeof window !== 'undefined' && Math.abs(window.scrollY - ui.scroll) > 1) window.scrollTo(0, ui.scroll);
+  };
+  const render = () => {
+    const ui = captureUi();
+    renderNow();
+    restoreUi(ui);
+    lastSignature = signature();
   };
   const hasUnsaved = () => Boolean(dialogueDraft.trim()) || Array.from(draftValues.values()).some(value => value.dirty);
-  return {element, load, refresh, stop, hasUnsaved};
+  return {element, load, refresh, stop, hasUnsaved, analyze};
 }
