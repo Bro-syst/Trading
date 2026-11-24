@@ -75,6 +75,10 @@ async function main() {
     const map = page.getByRole('button', {name:'Привязать', exact:true});
     if (await map.isVisible()) {
       await map.click();
+      // The form first searches the portal for the archive chat's own name; the synthetic server chat is named differently.
+      const showAll = page.getByRole('button', {name:'Показать все чаты', exact:true});
+      await showAll.waitFor({state:'visible'});
+      await showAll.click();
       const target = page.getByLabel('Чат приложения');
       await target.waitFor({state:'visible'});
       await page.waitForFunction(() => document.querySelectorAll('select[aria-label="Чат приложения"] option').length > 1);
@@ -111,6 +115,8 @@ async function main() {
     await form.waitFor({state:'visible'});
     await form.locator('select').first().selectOption('company');
     await form.locator('[name="company.name"]').fill('Синтетическая компания');
+    // The INN is required before a position can be prepared (the form refuses with «Заполните обязательные поля»).
+    await form.locator('[name="company.inn"]').fill('0012345673');
     await form.locator('[name="bank.bik"]').fill('123456789');
     await form.locator('[name="bank.account"]').fill('40700000000000000007');
     await form.locator('[name="company.kpp"]').fill('001234567');
@@ -165,6 +171,10 @@ async function main() {
     await page.getByText('Карточка, прочитанная с сервера', {exact:true}).waitFor({state:'visible'});
     assert.equal(network.filter(entry => entry.method === 'POST' && entry.url.endsWith('/local/v1/submissions')).length, 1);
     await page.reload({waitUntil:'domcontentloaded'});
+    // A task with drafts opens full-screen; the record history lives in the regular layout behind «Свернуть».
+    const collapse = page.getByRole('button', {name:'Свернуть', exact:true});
+    await collapse.waitFor({state:'visible'});
+    await collapse.click();
     await operation(page.getByRole('button', {name:'История записи', exact:true}), 'GET', '/local/v1/submissions?');
     await page.locator('#record-list button').filter({hasText:'Синтетическая компания'}).click();
     await page.getByRole('heading', {name:'Результат записи'}).waitFor({state:'visible'});

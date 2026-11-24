@@ -481,7 +481,9 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
                 status, edited = await request("PATCH", path + "/drafts/" + pid, {
                     "expected_revision": draft["draft"]["revision"], "reason": "Create new synthetic company",
                     "changes": {"kind": "company", "provenance": [], "company": {"name": company_name, **identifiers, "existing_id": None,
-                                "expected_version": None}, "bank": {"bik": "123456789", "account": "40700000000000000007"}},
+                                "expected_version": None}, "bank": {"bik": "123456789", "account": "40700000000000000007"},
+                                # The incoming rate is required before a position can be prepared (missing_source_rate).
+                                "terms": {"source_rate": "7.5"}},
                 }, "draft-2")
                 self.assertEqual(status, 200, edited)
                 _, detail = await request("GET", path)
