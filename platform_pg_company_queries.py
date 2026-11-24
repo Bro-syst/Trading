@@ -172,6 +172,44 @@ def details(data, token, *, read_provider=_read_details, now=None):
         return result('error', error='invalid_response')
 
 
+def _ogrn_valid(value):
+    """Checksum of the ОГРН (13 digits, modulo 11) or ОГРНИП (15 digits, modulo 13)."""
+    modulus = 11 if len(value) == 13 else 13
+    return int(value[:-1]) % modulus % 10 == int(value[-1])
+
+
+def parse_company_query(raw):
+    """What the operator typed -> ('inn'|'ogrn', digits). Raises ValueError with the text to show."""
+    if not isinstance(raw, str):
+        raise ValueError('Введите ИНН (10 или 12 цифр) или ОГРН (13 или 15 цифр)')
+    text = raw.strip()
+    # Spaces and dashes between digits are common when a number is copied from a document.
+    digits = re.sub(r'[\s\-]', '', text)
+    if not digits or not digits.isascii() or not digits.isdigit():
+        raise ValueError('Введите только цифры: ИНН (10 или 12 цифр) или ОГРН (13 или 15 цифр)')
+    if len(digits) in (10, 12):
+        if not valid_inn(digits):
+            raise ValueError('ИНН не прошёл проверку контрольной суммы: проверьте цифры')
+        return 'inn', digits
+    if len(digits) in (13, 15):
+        if not _ogrn_valid(digits):
+            raise ValueError('ОГРН не прошёл проверку контрольной суммы: проверьте цифры')
+        return 'ogrn', digits
+    raise ValueError(f'В номере {len(digits)} цифр. ИНН — 10 или 12 цифр, ОГРН — 13 или 15 цифр')
+
+
+def check_company(raw_query, token, *, read_provider=_read_details, now=None):
+    """Informational lookup of one company by ИНН or ОГРН; nothing is saved anywhere."""
+    from uuid import uuid4
+    kind, value = parse_company_query(raw_query)
+    identifiers = {'inn': None, 'kpp': None, 'ogrn': None, kind: value}
+    reply = details({'kind': 'dadata_details_request', 'schema_version': 3, 'request_id': str(uuid4()),
+                     'identifiers': identifiers}, token, read_provider=read_provider, now=now)
+    return {'schema_version': 3, 'query': {'kind': kind, 'value': value}, 'state': reply['state'],
+            'checked_at': reply['checked_at'], 'error_code': reply['error_code'],
+            'possibly_truncated': reply['possibly_truncated'], 'candidates': reply['candidates']}
+
+
 def _provider_result(request_id, query, token, read_provider, now, limit=100):
     def result(state, candidates=(), error=None):
         return {"kind": "dadata_lookup_response", "schema_version": 3, "request_id": request_id,

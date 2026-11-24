@@ -1,0 +1,256 @@
+/* Проверка компании: справочная карточка по данным DaData. Палитра берётся из src/index.css. */
+.cc-page {
+  max-width: 980px;
+}
+.cc-form {
+  display: grid;
+  gap: 0.4rem;
+}
+.cc-input-row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.cc-input-row input {
+  flex: 1 1 16rem;
+  min-height: 44px;
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
+}
+.cc-input-row button {
+  min-height: 44px;
+  padding-inline: 1.4rem;
+}
+.cc-hint {
+  font-size: 0.85rem;
+}
+.cc-alert {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.cc-alert.cc-bad {
+  background: var(--err-bg);
+  border-color: var(--err-border);
+  color: var(--danger-text);
+}
+.cc-alert.cc-warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+.cc-alerts {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.workspace-page .cc-alerts {
+  padding-left: 0;
+}
+
+.cc-result {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.workspace-page .cc-title {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+.cc-status {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.cc-status.cc-ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-color: var(--ok);
+}
+.cc-status.cc-warn {
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+.cc-status.cc-bad {
+  color: var(--danger-text);
+  background: var(--err-bg);
+  border-color: var(--err-border);
+}
+.cc-source {
+  font-size: 0.8rem;
+}
+
+.cc-card {
+  display: grid;
+  gap: 0.2rem;
+}
+.cc-section {
+  padding: 0.9rem 0 0.2rem;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 0.5rem;
+}
+.workspace-page .cc-section h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.cc-rows {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.55rem 1.4rem;
+}
+.cc-rows > div {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.cc-rows dt {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.cc-rows dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cc-missing {
+  font-style: italic;
+  font-size: 0.9rem;
+}
+.cc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.cc-table th,
+.cc-table td {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.cc-table th {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.cc-plain {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.workspace-page .cc-plain {
+  padding-left: 0;
+}
+.cc-tag {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+.cc-more {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem 0.8rem;
+}
+.cc-more summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.cc-more > :not(summary) {
+  margin-top: 0.6rem;
+}
+.cc-picker {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.cc-picker > p {
+  flex-basis: 100%;
+}
+.workspace-page .cc-picker button[aria-pressed='true'] {
+  background: var(--selection);
+  border-color: var(--link);
+}
+
+.cc-raw {
+  border-top: 1px solid var(--border);
+  padding-top: 0.7rem;
+}
+.cc-raw > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.cc-raw-group {
+  margin: 0.25rem 0 0.25rem 0.9rem;
+}
+.cc-raw-group > summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+.cc-raw-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.4fr) 1fr;
+  gap: 0.8rem;
+  margin-left: 0.9rem;
+  padding: 0.15rem 0;
+  font-size: 0.88rem;
+}
+.cc-raw-row > span:first-child {
+  color: var(--muted);
+}
+.cc-raw-row > span:last-child {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .cc-raw-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* Узкий экран: элементы сетки сжимаются, широкие таблицы прокручиваются внутри своего блока. */
+.cc-result > *,
+.cc-card > *,
+.cc-section > *,
+.cc-head > * {
+  min-width: 0;
+}
+.cc-scroll {
+  overflow-x: auto;
+}
+.cc-table {
+  min-width: 34rem;
+}
+.cc-picker button {
+  max-width: 100%;
+}
+.cc-source {
+  overflow-wrap: anywhere;
+}

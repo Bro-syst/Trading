@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, type RouteObject } from 'react-router-dom'
-import { DEALS_PATH, HOME_PATH, SETTINGS_PATH, TRADING_PATH } from '@/core/router/paths'
+import { COMPANIES_PATH, DEALS_PATH, HOME_PATH, SETTINGS_PATH, TRADING_PATH } from '@/core/router/paths'
 import { TradingProtectedLayout } from '@/app/TradingProtectedLayout'
 
 const lazyPage = <T extends Record<string, React.ComponentType>>(load: () => Promise<T>, name: keyof T) =>
@@ -14,6 +14,7 @@ const TradingPage = lazyPage(() => import('@/modules/Trading'), 'TradingPage')
 const DealsPage = lazyPage(() => import('@/modules/Deals'), 'DealsPage')
 const DealPage = lazyPage(() => import('@/modules/Deals'), 'DealPage')
 const CreateDealPage = lazyPage(() => import('@/modules/Deals'), 'CreateDealPage')
+const CompanyCheckPage = lazyPage(() => import('@/modules/Companies'), 'CompanyCheckPage')
 const SettingsPage = lazyPage(() => import('@/modules/Settings'), 'SettingsPage')
 const NotFoundPage = lazyPage(() => import('@/shared/NotFoundPage'), 'NotFoundPage')
 
@@ -31,6 +32,7 @@ export const appRoutes: RouteObject[] = [
       { path: DEALS_PATH, element: <DealsPage /> },
       { path: `${DEALS_PATH}/new`, element: <CreateDealPage /> },
       { path: `${DEALS_PATH}/:dealId`, element: <DealPage /> },
+      { path: COMPANIES_PATH, element: <CompanyCheckPage /> },
       { path: SETTINGS_PATH, element: <SettingsPage /> },
     ],
   },
