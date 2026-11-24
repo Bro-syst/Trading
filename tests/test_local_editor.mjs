@@ -60,14 +60,23 @@ await find(panel,n=>n.tagName==='button'&&n.textContent==='Отправить у
 assert.deepEqual(calls.filter(c=>c.path==='/tasks/t/messages').at(-1).opts.body.position_ids,[]);
 assert.deepEqual(calls.filter(c=>c.path==='/tasks/t/messages').at(-1).opts.body.question_ids,['q0']);
 empty.stop();
-detail.positions=[draft('A')]; detail.positions[0].card.bank={bik:'123456789',account:'40700000000000000007',check:'invalid',decision:null}; detail.questions=[];
-const bank=createEditor({api,onPrepare(){},notify:e=>notices.push(String(e))}); await bank.load(task);
+detail.positions=[draft('A')]; Object.assign(detail.positions[0].card,{company:{name:'A',inn:'4826139275'},terms:{source_rate:'7.5',final_rate:'7.5',groups:[]},
+  bank:{bik:'123456789',account:'40700000000000000008',check:'invalid',decision:null}}); detail.questions=[];
+let prepared=0;
+const bank=createEditor({api,onPrepare(){prepared+=1;},notify:e=>notices.push(String(e))}); await bank.load(task);
+// A mismatching key is information: no form to fill, only a note; it never stops the record.
 const review=find(bank.element,n=>n.className==='bank-review');
-const reasonLabel=find(review,n=>n.tagName==='label' && n.textContent==='Причина решения'); const reason=find(reasonLabel,n=>n.tagName==='textarea'); reason.value='Проверено'; reason.fire('input');
-const sourceLabel=find(review,n=>n.tagName==='label' && n.textContent==='Источник проверки'); const source=find(sourceLabel,n=>n.tagName==='input'); source.value='Документ'; source.fire('input');
-await find(review,n=>n.tagName==='button'&&n.textContent==='Сохранить решение по счёту').fire('click');
+assert.ok(all(review).some(n=>n.textContent.includes('Ключ счёта не совпадает') && n.textContent.includes('Запись не блокируется')));
+assert.ok(!all(review).some(n=>['textarea','input'].includes(n.tagName)));
+const note=find(bank.element,n=>n.className.startsWith('hint bank-note'));
+assert.equal(note.className,'hint bank-note warn');
+// "Prepare" records the decision automatically, then goes on.
+await find(bank.element,n=>n.tagName==='button'&&n.textContent==='Подготовить к записи').fire('click');
 const decision=calls.find(c=>c.path==='/tasks/t/drafts/A' && c.opts.method==='PATCH').opts.body;
-assert.equal(decision.changes.bank.decision.kind,'mismatch_reviewed'); assert.equal(decision.changes.bank.decision.account,'40700000000000000007'); assert.equal(decision.reason,'Проверено'); assert.equal(decision.changes.bank.decision.source,'Документ');
+assert.equal(decision.changes.bank.decision.kind,'mismatch_reviewed'); assert.equal(decision.changes.bank.decision.account,'40700000000000000008');
+assert.equal(decision.changes.bank.decision.actor_ref,'local-operator'); assert.equal(decision.reason,decision.changes.bank.decision.reason);
+assert.ok(decision.changes.bank.decision.source.length>0);
+assert.equal(prepared,1);
 bank.stop(); console.log('editor dialogue scope and bank review passed');
 detail.source_changed=true; detail.source_edits=[{message_id:'m',source_version_id:'s',current_source_version_id:'new',edited_at:null,current_text:'Новый текст'}];
 const edited=createEditor({api,onPrepare(){},notify:e=>notices.push(String(e))}); await edited.load(task);

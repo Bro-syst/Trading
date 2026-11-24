@@ -2,6 +2,7 @@ import {checkRates} from './rates.mjs';
 /** Workspace for one task. All values returned by the service are rendered as text. */
 import {renderCompanyData} from './company-details.mjs';
 import {DELIVERY_VALUES, highlightParts, planPrefill, VAT_VALUES} from './prefill.mjs';
+import {automaticBankDecision, bankNote} from './bank-check.mjs';
 
 export function suggestSelection(identity, candidate) {
   const company = {};
@@ -55,7 +56,6 @@ export function createEditor({ api, onPrepare, notify }) {
   let priorCriteria = new Map();
   let priorEpoch = 0;
   let acceptedClaims = new Map();
-  let bankReviews = new Map();
   let dialoguePositions = null;
   let dialogueQuestions = new Set();
   let refreshPromise = null;
@@ -233,7 +233,7 @@ export function createEditor({ api, onPrepare, notify }) {
     stop();
     const requestedGeneration = generation;
     refreshPromise = null;
-    if (task) taskStates.set(task.id, {draftValues, dialogueDraft, sourceSelection, priorReasons, priorCriteria, bankReviews, dialoguePositions, dialogueQuestions});
+    if (task) taskStates.set(task.id, {draftValues, dialogueDraft, sourceSelection, priorReasons, priorCriteria, dialoguePositions, dialogueQuestions});
     const previous = taskStates.get(next.id);
     task = next;
     materials = selected;
@@ -248,7 +248,6 @@ export function createEditor({ api, onPrepare, notify }) {
     sourceSelection = previous?.sourceSelection || new Map();
     priorReasons = previous?.priorReasons || new Map();
     priorCriteria = previous?.priorCriteria || new Map();
-    bankReviews = previous?.bankReviews || new Map();
     dialoguePositions = previous?.dialoguePositions || null;
     dialogueQuestions = previous?.dialogueQuestions || new Set();
     const catalog = await api('/product-groups').catch(() => null);
@@ -663,6 +662,7 @@ export function createEditor({ api, onPrepare, notify }) {
       'terms.delivery_original': [['', 'Не указан'], ...DELIVERY_VALUES.map(value => [value, value])],
       'terms.delivery_day_type': [['', 'не указан'], ['working', 'рабочие'], ['calendar', 'календарные'], ['unspecified', 'не уточнено']],
     };
+    let bankNoteUpdate = null;
     const makeRow = key => {
       const label = labels.get(key);
       const required = requiredKeys.includes(key);
@@ -687,6 +687,7 @@ export function createEditor({ api, onPrepare, notify }) {
           else if (input.value.trim()) delete cache.rateClears[key];
         }
         cache.values[key] = input.value; delete cache.claims[key]; cache.dirty = true;
+        if (key === 'bank.bik' || key === 'bank.account') bankNoteUpdate?.();
         if (cache.prefill?.[key]) { delete cache.prefill[key]; if (note) note.hidden = true; }
         if (key === 'terms.final_rate') { cache.automaticFinal = false; cache.finalCleared = !input.value.trim(); }
         if (isRate) updateRates();
@@ -730,7 +731,16 @@ export function createEditor({ api, onPrepare, notify }) {
     // What the client sees and what the server needs first; everything rare is folded below.
     group('Компания', ['company.name', 'company.inn', 'company.kpp', 'company.ogrn'], 'grid');
     const bank = group('Реквизиты для оплаты', ['bank.bik', 'bank.account'], 'grid');
-    bank.append(el('p', 'БИК и расчётный счёт обязательны. Проверка ключа: ' + ({unchecked: 'не выполнена', valid: 'ключ совпадает', invalid: 'ключ не совпадает', unsupported: 'тип счёта не поддерживается'}[position.card.bank?.check] || 'не выполнена') + '.', 'hint'));
+    // The key check runs as the numbers are typed or prefilled. It informs; it never blocks saving.
+    const bankInfo = el('p', '', 'hint bank-note');
+    const showBankNote = () => {
+      const note = bankNote(cache.values['bank.bik'], cache.values['bank.account']);
+      bankInfo.textContent = note.text;
+      bankInfo.className = 'hint bank-note ' + note.tone;
+    };
+    bankNoteUpdate = showBankNote;
+    showBankNote();
+    bank.append(bankInfo);
     const terms = group('Цена и условия для клиента', ['terms.source_rate', 'terms.source_rate_original', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color'], 'grid');
     updateRates(); terms.append(rateWarning, rateSuggestion, applyRate);
     terms.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
@@ -815,6 +825,7 @@ export function createEditor({ api, onPrepare, notify }) {
         if (current && !changedDuringSave) draftValues.delete(position.position_id);
         else if (current && response.draft?.position_id === position.position_id && response.draft.revision) cache.revision = response.draft.revision;
         await refresh();
+        await ensureBankDecision(position.position_id);
         notify(changedDuringSave ? 'Сохранена прежняя версия формы; новые изменения ещё не сохранены.' : 'Изменения сохранены');
         return !changedDuringSave;
       } catch (error) { notify(error); return false; }
@@ -825,29 +836,22 @@ export function createEditor({ api, onPrepare, notify }) {
     container.append(form);
   };
 
+  // A mismatch is information, not a stop: the decision is recorded automatically when the form is saved.
   const bankReview = (position, container) => {
     const bank = position.card.bank;
     if (!bank || !['invalid','unsupported'].includes(bank.check)) return;
     const panel = el('section', null, 'bank-review');
-    panel.append(el('h3', 'Ручная проверка счёта'));
-    panel.append(el('p', (bank.check === 'invalid' ? 'Контрольный ключ не совпадает.' : 'Тип счёта не поддерживается проверкой ключа.') + ' БИК: ' + bank.bik + ' · счёт: ' + bank.account));
-    panel.append(el('p', 'Решение не подтверждает принадлежность или существование счёта.'));
-    if (bank.decision) panel.append(el('p', 'Сохранённое решение: ' + bank.decision.reason + ' · источник: ' + bank.decision.source));
-    let saved = bankReviews.get(position.position_id);
-    if (!saved) { saved = {reason:'',source:''}; bankReviews.set(position.position_id, saved); }
-    const reasonLabel = el('label', 'Причина решения'); const reason = el('textarea'); reason.value = saved.reason;
-    reason.addEventListener('input', () => { saved.reason = reason.value; saved.decision = null; }); reasonLabel.append(reason);
-    const sourceLabel = el('label', 'Источник проверки'); const source = el('input'); source.value = saved.source;
-    source.addEventListener('input', () => { saved.source = source.value; saved.decision = null; }); sourceLabel.append(source);
-    panel.append(reasonLabel, sourceLabel, button('Сохранить решение по счёту', async () => {
-      if (draftValues.get(position.position_id)?.dirty) { notify('Сначала сохраните изменения формы'); return; }
-      if (!saved.reason.trim() || !saved.source.trim()) { notify('Укажите причину и источник проверки'); return; }
-      const decision = saved.decision || {kind:bank.check === 'invalid' ? 'mismatch_reviewed' : 'unsupported_reviewed',bik:bank.bik,account:bank.account,actor_ref:'local-operator',reason:saved.reason.trim(),source:saved.source.trim(),decided_at:new Date().toISOString()};
-      saved.decision = decision;
-      await submit(positionPath(position), {expected_revision:position.revision,changes:{bank:{decision},provenance:[]},reason:decision.reason}, 'PATCH');
-      bankReviews.delete(position.position_id); await refresh(); notify('Решение по счёту сохранено');
-    }));
+    panel.append(el('p', (bank.check === 'invalid' ? 'Ключ счёта не совпадает.' : 'Тип счёта не поддерживается проверкой ключа.') + ' БИК: ' + bank.bik + ' · счёт: ' + bank.account + '. Запись не блокируется: проверьте номер по документу. Проверка не подтверждает принадлежность или существование счёта.'));
+    if (bank.decision) panel.append(el('p', 'Записано для сервера: ' + bank.decision.reason, 'muted'));
     container.append(panel);
+  };
+  // After a save, an account with a mismatching key gets its automatic decision, so the position can go on to the record.
+  const ensureBankDecision = async positionId => {
+    const current = detail.positions.find(item => item.position_id === positionId);
+    const decision = automaticBankDecision(current?.card.bank);
+    if (!decision) return;
+    await submit(positionPath(current), {expected_revision: current.revision, changes: {bank: {decision}, provenance: []}, reason: decision.reason}, 'PATCH');
+    await refresh();
   };
 
   // The audit list of everything the model recognised: one line per value, the source text is shown once elsewhere.
@@ -1466,6 +1470,7 @@ export function createEditor({ api, onPrepare, notify }) {
       if (cache?.dirty && saveForm) {
         if (!await saveForm()) return;
       }
+      await ensureBankDecision(position.position_id);
       fullScreen = false; render();
       await onPrepare(task, [position.position_id], materials);
     }, 'primary');
