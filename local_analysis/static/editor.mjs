@@ -670,6 +670,7 @@ export function createEditor({ api, onPrepare, notify }) {
       row.append(el('span', required ? label + ' *' : label));
       const multiline = ['terms.conditions','terms.payment_purpose','terms.restrictions','invoice.description','client_text'].includes(key);
       let note = null;
+      const notes = [];
       const input = el(choices[key] ? 'select' : multiline ? 'textarea' : 'input');
       if (choices[key]) {
         const known = new Set(choices[key].map(([value]) => value));
@@ -711,14 +712,16 @@ export function createEditor({ api, onPrepare, notify }) {
           note.textContent = {ok: 'из текста', uncertain: 'из текста · модель не уверена, проверьте', check: 'из текста · проверьте формат'}[planned.state] +
             (planned.excerpt ? ' · «' + planned.excerpt + '»' : '');
         }
-        row.append(note);
+        notes.push(note);
       }
       const evidence = (position.card.provenance || []).filter(x => x.field === key);
-      if (evidence.length) row.append(el('small', 'Источник: ' + evidence.map(x => x.source?.type === 'user' ? 'подтверждено оператором' : x.source?.type === 'file' ? 'файл' : 'сообщение').join(', ')));
+      if (evidence.length) notes.push(el('small', 'Источник: ' + evidence.map(x => x.source?.type === 'user' ? 'подтверждено оператором' : x.source?.type === 'file' ? 'файл' : 'сообщение').join(', ')));
       for (const assertion of evidence) {
         const claim = acceptedClaims.get(assertion.source?.decision_id);
-        if (claim) row.append(el('small', 'Принятый кандидат: ' + claim.source_type + ' · ' + claim.reference_id + (claim.page ? ' · стр. ' + claim.page : '') + (claim.excerpt ? ' · фрагмент: ' + claim.excerpt : '')));
+        if (claim) notes.push(el('small', 'Принятый кандидат: ' + claim.source_type + ' · ' + claim.reference_id + (claim.page ? ' · стр. ' + claim.page : '') + (claim.excerpt ? ' · фрагмент: ' + claim.excerpt : '')));
       }
+      // All notes of a field share the third subgrid row; separate cells would overlap.
+      if (notes.length) { const box = el('div', null, 'field-notes'); for (const item of notes) box.append(item); row.append(box); }
       return row;
     };
     const group = (title, keys, cls = '') => {

@@ -227,6 +227,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
   background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 .card-form .field input:focus-visible, .card-form .field select:focus-visible, .card-form .field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .card-form .field > small { margin-top: 4px; line-height: 1.3; }
+.card-form .field-notes { display: grid; gap: 2px; min-width: 0; margin-top: 4px; }
+.card-form .field-notes > small { margin: 0; overflow-wrap: anywhere; }
 .form-extra { border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 8px 12px; }
 .form-extra > summary { color: var(--muted); font-weight: 600; font-size: .9rem; }
 .form-extra .form-group { margin-top: 10px; background: transparent; border: 0; padding: 0; }
