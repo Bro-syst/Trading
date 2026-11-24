@@ -29,6 +29,19 @@ function formatTime(value) {
   return Number.isNaN(date.valueOf()) ? value : date.toLocaleString('ru-RU', {dateStyle: 'short', timeStyle: 'short'});
 }
 
+// Days are local calendar days of the browser, written as YYYY-MM-DD.
+const pad = value => String(value).padStart(2, '0');
+const localDay = (date = new Date()) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const shiftDay = (day, delta) => {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date + delta)).toISOString().slice(0, 10);
+};
+const messageDay = message => {
+  const date = new Date(message.sent_at);
+  return Number.isNaN(date.valueOf()) ? '' : localDay(date);
+};
+const formatDay = day => day.split('-').reverse().join('.');
+
 function messageStatus(message) {
   const state = message.version_state || {};
   if (state.archive_state !== 'available' || !['processed', 'unprocessed'].includes(state.disposition) || !['idle', 'in_progress', 'needs_reconciliation'].includes(state.work_state)) return 'Состояние неизвестно';
@@ -38,6 +51,19 @@ function messageStatus(message) {
   if (state.disposition_basis === 'not_offer') return 'Не относится к заявкам';
   if (state.disposition_basis === 'resolved_positions') return 'Обработано';
   return 'Не обработано';
+}
+
+const statusTones = {
+  'Обработано': 'ok', 'Обработано вручную': 'ok', 'В работе': 'work', 'Не обработано': 'idle',
+  'Не относится к заявкам': 'muted', 'Нужна сверка': 'warn', 'Состояние неизвестно': 'warn',
+  'Состояние не подтверждено': 'warn',
+};
+
+// Missing or unreadable times are shown rather than hidden: no information may be lost silently.
+function receiptDiffers(message) {
+  if (!message.received_at) return false;
+  const sent = new Date(message.sent_at).valueOf(), received = new Date(message.received_at).valueOf();
+  return Number.isNaN(sent) || Number.isNaN(received) || Math.abs(received - sent) > 60000;
 }
 
 function rateDifference(source, final) {
@@ -53,16 +79,44 @@ function rateDifference(source, final) {
   return (diff < 0n ? '-' : '') + String(magnitude / 1000000n) + (fractional ? '.' + fractional : '');
 }
 
-export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
-  const root = element('div', 'feed-layout');
+export function createFeed({api, onTask, notify, onNavigate = () => {}, initialDay = 'today', now = () => new Date()}) {
+  const root = element('div', 'feed-root');
+  const dayBar = element('div', 'day-bar');
+  const layout = element('div', 'feed-layout');
   const sidebar = element('aside', 'chat-sidebar');
   const panel = element('section', 'feed-panel');
-  root.append(sidebar, panel);
+  layout.append(sidebar, panel);
+  root.append(dayBar, layout);
   const state = {
     chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
     mappingOptions: [], mappingCursor: null, mappingTarget: '', mappingReason: '', mappingHistory: null, memberships: new Map(), busy: false,
-    fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '', fromDate: '', toDate: '',
+    fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '',
+    // The shared day follows the current date until the operator picks another one.
+    global: initialDay === 'all' ? {mode: 'all'} : {mode: 'today'}, overrides: new Map(),
+    settingsOpen: false, loadedKey: null, loadedFilter: null, updatedAt: null, mappingError: '',
+  };
+  // A background refresh rebuilds the panel; never do it under the operator's hands.
+  const editing = () => {
+    const active = document.activeElement;
+    return Boolean(active && root.contains?.(active) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName));
+  };
+  const effective = (chatId = state.active) => {
+    const own = chatId ? state.overrides.get(chatId) : null;
+    const source = own || state.global;
+    const scope = own ? 'chat' : 'global';
+    if (source.mode === 'all') return {mode: 'all', scope};
+    return {mode: 'day', day: source.mode === 'today' ? localDay(now()) : source.day, scope};
+  };
+  const filterKey = filter => filter.mode === 'all' ? 'all' : filter.day;
+  // The server filters by UTC date, so ask for the neighbouring days too and
+  // narrow to the local day in the browser.
+  const messagesQuery = (filter, cursor) => {
+    const params = new URLSearchParams();
+    if (filter.mode === 'day') { params.set('from', shiftDay(filter.day, -1)); params.set('to', shiftDay(filter.day, 1)); }
+    if (cursor) params.set('cursor', cursor);
+    const text = params.toString();
+    return text ? '?' + text : '';
   };
   let automaticFinal = false;
   const pending = new Map();
@@ -74,7 +128,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
   const start = () => {
     if (!timer) {
       timer = setInterval(() => {
-        if (document.visibilityState !== 'hidden' && !state.refreshing) refresh().catch(safeNotify);
+        if (document.visibilityState !== 'hidden' && !state.refreshing && !editing()) refresh({quiet: true}).catch(safeNotify);
       }, 15000);
       timer.unref?.();
     }
@@ -144,12 +198,13 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
     }));
     state.nextCursor = cursor;
   };
-  const refresh = async () => {
+  // quiet: the periodic refresh keeps showing the last data instead of flashing
+  // "state unknown" every time; a failed read still marks the data unconfirmed.
+  const refresh = async ({quiet = false} = {}) => {
     const read = ++generation;
     const chatId = state.active;
-    state.fresh = false;
     state.refreshing = true;
-    render();
+    if (!quiet) { state.fresh = false; render(); }
     try {
     const chats = await api('/chats?refresh=force');
     if (read !== generation || chatId !== state.active) return;
@@ -161,22 +216,36 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       state.nextCursor = null;
     }
     if (state.active) {
+      const filter = effective();
+      const key = state.active + '|' + filterKey(filter);
+      if (state.loadedKey !== key) {
+        // Another day or chat: the old selection no longer matches the visible feed.
+        const dropped = state.selectedMessages.size + state.selectedFiles.size;
+        state.messages = []; state.nextCursor = null; state.overlap = [];
+        state.selectedMessages.clear(); state.selectedFiles.clear(); state.memberships.clear();
+        if (dropped) notify('Выбор сброшен: изменился день ленты.');
+      }
       const count = state.messages.length;
       const path = `/chats/${encodeURIComponent(state.active)}/messages`;
-      const [first, tasks] = await Promise.all([api(path), api(`/chats/${encodeURIComponent(state.active)}/tasks`)]);
+      const [first, tasks] = await Promise.all([api(path + messagesQuery(filter)), api(`/chats/${encodeURIComponent(state.active)}/tasks`)]);
       const items = [...(first.items || [])];
       let cursor = first.next_cursor || null;
       while (cursor && items.length < count) {
-        const page = await api(path + '?cursor=' + encodeURIComponent(cursor));
+        const page = await api(path + messagesQuery(filter, cursor));
         items.push(...(page.items || []));
         cursor = page.next_cursor || null;
       }
       if (read !== generation || chatId !== state.active) return;
+      state.loadedKey = key; state.loadedFilter = filter;
       setPages(items, cursor);
       state.tasks = tasks.items || [];
       state.tasksCursor = tasks.next_cursor || null;
     }
     state.fresh = true;
+    state.updatedAt = now();
+    } catch (error) {
+      if (read === generation) state.fresh = false;
+      throw error;
     } finally {
       if (read === generation) { state.refreshing = false; render(); }
     }
@@ -184,7 +253,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
   const more = () => run(async () => {
     if (!state.nextCursor) return;
     const read = generation, chatId = state.active;
-    const page = await api(`/chats/${encodeURIComponent(chatId)}/messages?cursor=${encodeURIComponent(state.nextCursor)}`);
+    const page = await api(`/chats/${encodeURIComponent(chatId)}/messages` + messagesQuery(state.loadedFilter || effective(chatId), state.nextCursor));
     if (read !== generation || chatId !== state.active) return;
     setPages([...state.messages, ...(page.items || [])], page.next_cursor || null);
     render();
@@ -198,6 +267,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
     state.selectedFiles.clear();
     state.mappingOpen = false;
     state.mappingHistory = null;
+    state.mappingReason = ''; state.mappingTarget = ''; state.mappingError = '';
     state.memberships.clear();
     await refresh();
   };
@@ -276,7 +346,9 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       const item = action('', () => run(async () => { onNavigate(chat.id); await navigate(chat.id); }), 'chat-item');
       if (state.active === chat.id) item.classList.add('active');
       item.append(element('strong', 'chat-name', chat.name || 'Без названия'));
-      item.append(element('span', 'chat-id', chat.telegram_chat_id || ''));
+      item.append(element('span', 'chat-id', chat.telegram_chat_id ? 'ID ' + chat.telegram_chat_id : ''));
+      const own = state.overrides.get(chat.id);
+      if (own) item.append(element('span', 'chat-count', 'Свой день: ' + (own.mode === 'all' ? 'все дни' : formatDay(own.day))));
       const count = element('span', 'chat-count');
       count.textContent = `Необработано ${state.fresh ? (chat.unanalysed ?? 'неизвестно') : 'неизвестно'} · Вопросы ${chat.questions ?? 'неизвестно'}`;
       item.append(count);
@@ -286,13 +358,83 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
     }
   }
 
+  const reload = () => { render(); refresh().catch(safeNotify); };
+  const setGlobal = value => { state.global = value; reload(); };
+  const setOverride = (chatId, value) => {
+    if (value) state.overrides.set(chatId, value); else state.overrides.delete(chatId);
+    reload();
+  };
+  const describeDay = filter => filter.mode === 'all' ? 'все дни' : formatDay(filter.day);
+
+  function renderDayBar() {
+    dayBar.replaceChildren();
+    const today = localDay(now());
+    dayBar.append(element('strong', 'day-title', 'День'));
+    const field = element('input');
+    field.type = 'date';
+    field.value = state.global.mode === 'day' ? state.global.day : today;
+    field.setAttribute('aria-label', 'День для всех чатов');
+    field.addEventListener('change', () => {
+      // Today stays "automatic" so the feed moves on at midnight.
+      setGlobal(field.value && field.value !== today ? {mode: 'day', day: field.value} : {mode: 'today'});
+    });
+    dayBar.append(field);
+    const todayButton = action('Сегодня', () => setGlobal({mode: 'today'}), 'filter-button');
+    todayButton.classList.toggle('active', state.global.mode === 'today');
+    const allButton = action('Все дни', () => setGlobal({mode: 'all'}), 'filter-button');
+    allButton.classList.toggle('active', state.global.mode === 'all');
+    dayBar.append(todayButton, allButton);
+    const own = state.overrides.size;
+    dayBar.append(element('span', 'muted', 'Для всех чатов · местное время' +
+      (own ? ` · свой день в чатах: ${own}` : '')));
+  }
+
+  function renderChatSettings(chat) {
+    const filter = effective(chat.id);
+    const own = state.overrides.get(chat.id);
+    const globalFilter = effective(null);
+    const box = element('details', 'chat-settings');
+    box.append(element('summary', '', `Настройки чата · ${describeDay(filter)}${own ? ' (свой день)' : ''}`));
+    box.open = state.settingsOpen;
+    box.addEventListener('toggle', () => { state.settingsOpen = box.open; });
+    const label = element('label', 'field');
+    label.append(element('span', '', 'День ленты этого чата'));
+    const select = element('select');
+    for (const [value, text] of [['inherit', `Как в общем фильтре (${describeDay(globalFilter)})`], ['day', 'Свой день'], ['all', 'Все дни']]) {
+      const option = element('option', '', text);
+      option.value = value;
+      select.append(option);
+    }
+    select.value = own ? own.mode : 'inherit';
+    select.addEventListener('change', () => {
+      if (select.value === 'inherit') setOverride(chat.id, null);
+      else if (select.value === 'all') setOverride(chat.id, {mode: 'all'});
+      else setOverride(chat.id, {mode: 'day', day: own?.day || globalFilter.day || localDay(now())});
+    });
+    label.append(select);
+    box.append(label);
+    if (own?.mode === 'day') {
+      const dayField = element('label', 'field');
+      dayField.append(element('span', '', 'Дата'));
+      const input = element('input');
+      input.type = 'date';
+      input.value = own.day;
+      input.addEventListener('change', () => { if (input.value) setOverride(chat.id, {mode: 'day', day: input.value}); });
+      dayField.append(input);
+      box.append(dayField);
+    }
+    box.append(element('p', 'muted', 'Настройка действует только в этом окне и сбрасывается при перезагрузке страницы.'));
+    return box;
+  }
+
   function renderMapping(chat) {
     const box = element('div', 'mapping-box');
     const summary = chat.mapping
       ? `Чат приложения: ${chat.mapping.target_name} · ${chat.mapping.target_chat_id}`
       : 'Чат приложения не выбран';
     box.append(element('span', 'mapping-summary', summary));
-    box.append(action('История привязки', () => run(async () => {
+    box.append(action(state.mappingHistory ? 'Скрыть историю' : 'История привязки', () => run(async () => {
+      if (state.mappingHistory) { state.mappingHistory = null; render(); return; }
       const result = await api('/mappings/history');
       state.mappingHistory = {items: (result.items || []).filter(item => item.archive_chat_id === chat.id),
         nextCursor: result.next_cursor};
@@ -333,17 +475,32 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       }
       box.append(list);
     }
-    box.append(action(chat.mapping ? 'Изменить' : 'Привязать', () => run(async () => {
-      state.mappingOpen = !state.mappingOpen;
-      if (state.mappingOpen) {
+    // The form opens even when the list cannot be read, so the reason is visible next to the button.
+    const loadTargets = async () => {
+      state.mappingError = '';
+      try {
         const result = await api('/target-chats');
         state.mappingOptions = result.items || [];
         state.mappingCursor = result.next_cursor || null;
-        state.mappingTarget = '';
+      } catch (error) {
+        state.mappingOptions = []; state.mappingCursor = null;
+        state.mappingError = error?.message || 'Не удалось загрузить чаты приложения.';
       }
+    };
+    box.append(action(state.mappingOpen ? 'Отмена' : chat.mapping ? 'Изменить' : 'Привязать', () => run(async () => {
+      if (state.mappingOpen) { state.mappingOpen = false; state.mappingError = ''; render(); return; }
+      await loadTargets();
+      state.mappingOpen = true;
+      state.mappingTarget = '';
       render();
     }), 'button-secondary'));
     if (!state.mappingOpen) return box;
+    if (state.mappingError) {
+      box.append(element('p', 'warning', state.mappingError));
+      box.append(action('Повторить загрузку', () => run(async () => { await loadTargets(); render(); }), 'button-secondary'));
+    } else if (!state.mappingOptions.length) {
+      box.append(element('p', 'warning', 'На сервере нет чатов для привязки. Создайте чат на сервере или проверьте подключение.'));
+    }
     const select = element('select');
     select.setAttribute('aria-label', 'Чат приложения');
     const initial = element('option', '', 'Выберите чат приложения');
@@ -355,22 +512,26 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       select.append(row);
     }
     select.value = state.mappingTarget;
-    select.addEventListener('change', () => { state.mappingTarget = select.value; });
-    const reason = textField('Причина выбора');
+    const reason = textField('Причина выбора', 'Например: основной чат этого источника');
     reason.input.value = state.mappingReason;
-    reason.input.addEventListener('input', () => { state.mappingReason = reason.input.value; });
-    const saveMapping = action('Сохранить привязку', () => run(async () => {
+    let saveMapping;
+    // Save stays disabled until both fields are filled; the click handler checks again.
+    const sync = () => { if (saveMapping) saveMapping.disabled = !(select.value && reason.input.value.trim()); };
+    select.addEventListener('change', () => { state.mappingTarget = select.value; sync(); });
+    reason.input.addEventListener('input', () => { state.mappingReason = reason.input.value; sync(); });
+    saveMapping = action('Сохранить привязку', () => run(async () => {
       if (!select.value || !reason.input.value.trim()) return notify('Выберите чат и укажите причину.');
       const op = await save('/mappings', {archive_chat_id: chat.id, target_chat_id: Number(select.value),
         expected_revision: chat.mapping?.revision || null, reason: reason.input.value.trim()});
       op.done();
       state.mappingOpen = false;
       state.mappingReason = '';
+      state.mappingTarget = '';
       state.mappingHistory = null;
       await refresh();
       notify('Привязка сохранена.');
     }), 'button-primary');
-    box.append(select);
+    if (state.mappingOptions.length) box.append(select);
     if (state.mappingCursor) box.append(action('Показать ещё чаты', () => run(async () => {
       const result = await api('/target-chats?cursor=' + encodeURIComponent(state.mappingCursor));
       state.mappingOptions.push(...(result.items || []));
@@ -378,6 +539,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       render();
     }), 'button-secondary'));
     box.append(reason.wrap, saveMapping);
+    if (state.mappingOptions.length) box.append(element('p', 'muted', 'Выберите чат и укажите причину: без этого привязку сохранить нельзя.'));
+    sync();
     return box;
   }
 
@@ -394,12 +557,18 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
     check.addEventListener('change', () => selectMessage(message, check.checked));
     selection.append(check, element('strong', '', message.author || 'Автор неизвестен'));
     head.append(selection, element('time', 'message-time', formatTime(message.sent_at)));
-    article.append(head, element('span', 'status', state.fresh ? messageStatus(message) : 'Состояние не подтверждено'));
-    article.append(element('small', 'message-meta',
+    const statusText = state.fresh ? messageStatus(message) : 'Состояние не подтверждено';
+    const badge = element('span', 'status', statusText);
+    badge.dataset.tone = statusTones[statusText] || 'warn';
+    // Status badge and small notes share one row; the dots between notes come from CSS.
+    const info = element('div', 'message-info');
+    info.append(badge, element('small', 'message-meta',
       message.version_state?.view === 'viewed' ? 'Просмотрено' :
         message.version_state?.view === 'unknown' ? 'Просмотр неизвестен' : 'Не просмотрено'));
-    article.append(element('small', 'message-meta', `Получено ${formatTime(message.received_at)}`));
-    if (message.is_edited) article.append(element('small', 'message-meta', 'Отредактировано' + (message.edited_at ? ` ${formatTime(message.edited_at)}` : '')));
+    // The receipt time repeats the sending time for ordinary messages; show it only when it adds information.
+    if (receiptDiffers(message)) info.append(element('small', 'message-meta', `Получено ${formatTime(message.received_at)}`));
+    if (message.is_edited) info.append(element('small', 'message-meta', 'Отредактировано' + (message.edited_at ? ` ${formatTime(message.edited_at)}` : '')));
+    article.append(head, info);
     if ((message.problems || []).includes('source_order_ambiguous')) article.append(element('small', 'warning', 'Порядок версий не подтверждён. Выбор для обработки недоступен.'));
     if ((message.problems || []).includes('source_order_ambiguous') && message.order_candidate && message.order_fingerprint) {
       const reason = textField('Основание выбора этой версии');
@@ -466,7 +635,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
     }), 'button-text');
     markViewed.disabled = !state.fresh || !message.isCurrentVersion;
     article.append(markViewed);
-    article.append(action('Задачи сообщения', () => run(async () => {
+    article.append(action(state.memberships.has(message.source_version_id) ? 'Скрыть задачи' : 'Задачи сообщения', () => run(async () => {
+      if (state.memberships.has(message.source_version_id)) { state.memberships.delete(message.source_version_id); render(); return; }
       const path = `/chats/${encodeURIComponent(message.chat_id)}/messages/${encodeURIComponent(message.id)}/versions/${encodeURIComponent(message.source_version_id)}/tasks`;
       const response = await api(path);
       state.memberships.set(message.source_version_id, response);
@@ -601,9 +771,12 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
     const heading = element('div', 'feed-heading');
     const title = element('div');
     title.append(element('h2', '', chat.name || 'Чат без названия'));
-    title.append(element('span', 'muted', chat.telegram_chat_id || ''));
-    heading.append(title, action('Обновить', () => run(refresh), 'button-secondary'));
-    panel.append(heading, renderMapping(chat));
+    title.append(element('span', 'muted chat-id-label', chat.telegram_chat_id ? 'ID чата Telegram: ' + chat.telegram_chat_id : ''));
+    const reloadButton = action(state.refreshing && !state.fresh ? 'Обновление…' : 'Обновить', () => run(refresh), 'button-secondary');
+    reloadButton.disabled = state.refreshing && !state.fresh;
+    const updated = state.updatedAt && state.fresh ? element('span', 'muted updated-at', 'Обновлено ' + state.updatedAt.toLocaleTimeString('ru-RU')) : null;
+    heading.append(title, ...(updated ? [updated] : []), reloadButton);
+    panel.append(heading, renderMapping(chat), renderChatSettings(chat));
 
     if (state.tasks.length) {
       const section = element('section', 'task-list');
@@ -636,20 +809,12 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       tab.classList.toggle('active', state.filter === value);
       tabs.append(tab);
     }
-    const dates = element('div', 'date-filters');
-    for (const [name, label] of [['fromDate', 'С даты'], ['toDate', 'По дату']]) {
-      const field = textField(label);
-      field.input.type = 'date';
-      field.input.value = state[name];
-      field.input.addEventListener('change', () => { state[name] = field.input.value; render(); });
-      dates.append(field.wrap);
-    }
-    panel.append(tabs, dates);
+    panel.append(tabs);
+    const dayFilter = effective();
     const list = element('div', 'messages');
     const matchesFilter = message => {
-      const date = message.sent_at ? message.sent_at.slice(0, 10) : '';
-      if (state.fromDate && date && date < state.fromDate) return false;
-      if (state.toDate && date && date > state.toDate) return false;
+      const day = messageDay(message);
+      if (dayFilter.mode === 'day' && day && day !== dayFilter.day) return false;
       if (state.filter === 'unprocessed') return message.version_state?.disposition !== 'processed';
       if (state.filter === 'in_progress') return ['in_progress', 'needs_reconciliation'].includes(message.version_state?.work_state);
       return true;
@@ -679,11 +844,13 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       group.append(history);
       list.append(group);
     }
-    if (!shown) list.append(element('p', 'empty', 'Нет сообщений для выбранного фильтра.'));
+    if (!shown) list.append(element('p', 'empty', dayFilter.mode === 'day' && !state.messages.length
+      ? `За ${formatDay(dayFilter.day)} сообщений нет. Выберите другой день или «Все дни».`
+      : 'Нет сообщений для выбранного фильтра.'));
     if (state.nextCursor) list.append(action('Показать ещё сообщения', more, 'button-secondary'));
     panel.append(list, renderParameters());
   }
-  function render() { renderChats(); renderPanel(); }
+  function render() { renderDayBar(); renderChats(); renderPanel(); }
   render();
   return {element: root, stop, load: async (chatId) => {
     start();
@@ -697,6 +864,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}}) {
       state.selectedFiles.clear();
       state.mappingOpen = false;
       state.mappingHistory = null;
+      state.mappingReason = ''; state.mappingTarget = ''; state.mappingError = '';
       state.memberships.clear();
     }
     state.active = next;

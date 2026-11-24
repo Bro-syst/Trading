@@ -23,7 +23,7 @@ const api=async (path,opts)=>{
   if(path.endsWith('/disposition')) return {};
   throw Error(path);
 };
-const feed=createFeed({api,onTask:()=>{},notify:m=>notices.push(m)});
+const feed=createFeed({api,onTask:()=>{},notify:m=>notices.push(m),initialDay:'all'});
 await feed.load('a');
 for(let i=0;i<21;i++) {const c=find(feed.element,n=>n.attributes['aria-label']===`Выбрать файл ${i}.pdf`); c.checked=true; c.fire('change');}
 assert.match(notices.at(-1),/20 файлов/);

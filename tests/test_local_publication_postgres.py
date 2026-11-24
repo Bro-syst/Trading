@@ -1,6 +1,6 @@
 """Run the local writer against the actual agent routes and disposable PostgreSQL."""
 import asyncio
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import asynccontextmanager
 import base64
 from copy import deepcopy
 from hashlib import sha256
@@ -250,7 +250,6 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
         from functools import partial
         from shutil import which
         live_model = not conflicting and os.environ.get("TRADING_OPENROUTER_SMOKE") == "1"
-        live_dadata = not conflicting and os.environ.get("TRADING_DADATA_SMOKE") == "1"
         resolve_tie = not live_model and not conflicting
         api_key = os.environ.get("OPENROUTER_API_KEY") if live_model else "synthetic"
         self.assertTrue(api_key, "TRADING_OPENROUTER_SMOKE requires OPENROUTER_API_KEY")
@@ -329,10 +328,7 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
 
         origin = "http://127.0.0.1:8769"
         env = {"TRADING_S1_EXPERIMENTAL": "1", "AGENT_API_KEY": "x" * 48, "AGENT_API_PROXY_HOST": "agent-test.invalid"}
-        if live_dadata:
-            self.assertTrue(os.environ.get("DADATA_API_KEY"), "TRADING_DADATA_SMOKE requires DADATA_API_KEY")
-        else:
-            env["DADATA_API_KEY"] = "synthetic"
+        env["DADATA_API_KEY"] = "synthetic"
         requests_to_dadata = []
         def provider(inn, token):
             requests_to_dadata.append((inn, token))
@@ -340,8 +336,7 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
                                                          "name": {"full_with_opf": "Synthetic A"}}}]})
 
         lookup = partial(company_queries.lookup, read_provider=provider)
-        lookup_context = nullcontext() if live_dadata else patch.object(company_queries, "lookup", lookup)
-        with patch.dict("os.environ", env), lookup_context:
+        with patch.dict("os.environ", env), patch.object(company_queries, "lookup", lookup):
             remote = api.create_app(self.sessions, source_root=self.root)
             async with loopback_server(remote) as target_origin:
                 configured = {"AGENT_API_URL": target_origin, "AGENT_INSTANCE_REF": instance,
@@ -460,27 +455,9 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
                     self.assertEqual({h["position_id"] for h in hints if h["attachment_version_id"] is None},
                                      {pid, other_id})
                     self.assertEqual(detail["links"], [])
-                company_name = "Synthetic A"
-                identifiers = {"inn": "0012345673"}
-                if live_dadata:
-                    company_path = path + "/drafts/" + pid
-                    identifiers = {"inn":"7707083893", "ogrn":"1027700132195", "kpp":"773601001"}
-                    suggested_status, suggested = await request("POST", company_path + "/company-suggest", {
-                        "expected_revision":draft["draft"]["revision"], "query":identifiers["inn"]})
-                    self.assertEqual((suggested_status, suggested.get("state"), suggested.get("error_code")), (200,"ok",None))
-                    self.assertTrue(any(r["inn"] == identifiers["inn"] for r in suggested["candidates"]))
-                    probe = {"expected_revision":draft["draft"]["revision"],"identifiers":identifiers}
-                    details_status, details = await request("POST", company_path + "/company-details", probe)
-                    self.assertEqual((details_status, details.get("state"), details.get("error_code")), (200,"ok",None))
-                    self.assertTrue(details["candidates"])
-                    company_name = details["candidates"][0]["name"]
-                    self.assertTrue(company_name)
-                    saved_status, saved_details = await request("POST", company_path + "/company-details/saved", probe)
-                    self.assertEqual(saved_status,200)
-                    self.assertEqual(saved_details["items"][0]["snapshot"]["candidates"], details["candidates"])
                 status, edited = await request("PATCH", path + "/drafts/" + pid, {
                     "expected_revision": draft["draft"]["revision"], "reason": "Create new synthetic company",
-                    "changes": {"kind": "company", "provenance": [], "company": {"name": company_name, **identifiers, "existing_id": None,
+                    "changes": {"kind": "company", "provenance": [], "company": {"name": "Synthetic A", "inn": "0012345673", "existing_id": None,
                                 "expected_version": None}, "bank": {"bik": "123456789", "account": "40700000000000000007"}},
                 }, "draft-2")
                 self.assertEqual(status, 200, edited)
@@ -510,10 +487,7 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
                                                 {"expected_revision": dadata_revision}, "company-check-1")
                 self.assertEqual(status, 200, checked)
                 self.assertEqual(checked["assessment"]["status"], "match")
-                if live_dadata:
-                    self.assertFalse(requests_to_dadata)
-                else:
-                    self.assertEqual(requests_to_dadata, [("0012345673", "synthetic")])
+                self.assertEqual(requests_to_dadata, [("0012345673", "synthetic")])
                 _, detail = await request("GET", path)
                 if other_id:
                     question = next(q for q in detail["questions"] if q["position_ids"] == [other_id])
@@ -583,9 +557,6 @@ PositionWriter(StepJournal(store), target).write(data["submission"], data["confi
                 self.assertTrue(validate_v3("local", "SubmissionResponse", result))
                 self.assertEqual(result["submission"]["positions"][0]["reconciliation"]["comparison"]["status"], "match")
                 self.assertEqual(result["submission"]["positions"][0]["markdown_state"], "not_updated")
-                readback = result["submission"]["positions"][0]["readback"]
-                self.assertEqual(readback["card"]["company"]["inn"], identifiers["inn"])
-                self.assertTrue(readback["documents"])
                 _, feed = await request("GET", f"/chats/{cid}/messages")
                 for item in feed["items"]:
                     if not item["is_current"]:

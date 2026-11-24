@@ -2,7 +2,7 @@
   "name": "trading-local-analysis-contracts",
   "version": "0.0.0",
   "private": true,
-  "description": "Схемы API и регрессионные фикстуры локального разбора",
+  "description": "Проектные схемы и синтетические фикстуры; API не реализован",
   "scripts": {
     "test": "node проверить-серверный-api.cjs && node проверить-локальный-api.cjs && node проверить-ответ-агента.cjs && node проверить-примеры-v3.cjs && node проверить-сквозной-v3.cjs && node проверить-внутренний-обмен-v1.cjs && node проверить-unicode-v3.cjs && node проверить-свежесть-v3.cjs && node проверить-классификацию-dadata-v3.cjs && node проверить-ocr-complete-v3.cjs && node проверить-ocr-пропуск-v3.cjs"
   },

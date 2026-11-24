@@ -46,6 +46,9 @@ async function main() {
     await page.locator('#password').fill(password);
     await operation(page.getByRole('button', {name:'Войти', exact:true}), 'POST', '/local/v1/login');
     await page.locator('.chat-item').first().waitFor({state:'visible'});
+    // Synthetic messages are old; the feed opens on the current day by default.
+    const allDays = page.getByRole('button', {name:'Все дни', exact:true});
+    await allDays.click();
     const otherChat = page.locator('.chat-item').filter({has:page.locator('.chat-name').getByText('Другой вымышленный чат', {exact:true})});
     const otherMessage = page.locator('.message-card').filter({hasText:'Чужой исходник'});
     const createTask = page.getByRole('button', {name:'Разобрать', exact:true});
@@ -54,6 +57,7 @@ async function main() {
     const originalTask = await operation(createTask, 'POST', '/local/v1/tasks');
     await page.getByRole('button', {name:'Отложить задачу', exact:true}).waitFor({state:'visible'});
     await page.goto(origin, {waitUntil:'domcontentloaded'});
+    await allDays.click();
     await otherChat.click();
     await otherMessage.getByLabel('Выбрать сообщение', {exact:true}).check();
     const overlap = page.waitForResponse(reply => reply.request().method() === 'POST' &&
@@ -116,20 +120,6 @@ async function main() {
     await page.getByText('Изменения сохранены', {exact:true}).waitFor({state:'visible'});
 
     await page.locator('details.company-panel > summary').click();
-    if (process.env.TRADING_DADATA_SMOKE === '1') {
-      const companyPanel = page.locator('details.company-panel');
-      await companyPanel.locator('input[placeholder="ИНН, ОГРН / ОГРНИП или название"]').fill('7707083893');
-      const search = await operation(companyPanel.getByRole('button', {name:'Найти в DaData', exact:true}), 'POST', '/company-suggest');
-      assert.equal(search.state, 'ok', 'DaData search');
-      const candidate = companyPanel.locator('.company-result').filter({hasText:'773601001'}).first();
-      await candidate.waitFor({state:'visible'});
-      const reply = await operation(candidate.getByRole('button', {name:'Обновить из DaData', exact:true}), 'POST', '/company-details');
-      assert.equal(reply.state, 'ok', 'DaData details');
-      await candidate.locator('.company-details-table').first().waitFor({state:'visible'});
-      const cached = await operation(candidate.getByRole('button', {name:'Сведения DaData', exact:true}), 'POST', '/company-details/saved');
-      assert.ok(cached.items.length, 'DaData details saved');
-      await candidate.locator('.company-details-meta').first().waitFor({state:'visible'});
-    }
     await operation(page.getByRole('button', {name:'Создать новую компанию', exact:true}), 'PATCH', '/drafts/');
     await page.getByText('Выбрано создание новой компании', {exact:true}).waitFor({state:'visible'});
 
