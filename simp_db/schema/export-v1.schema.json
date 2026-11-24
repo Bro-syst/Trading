@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market-base-export-v1",
+  "title": "market-base-export v1",
+  "description": "Полный экспорт «Базы рынка». Связи между записями задаются идентификаторами uid; внутренние числовые id в файл не попадают.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "exported_at",
+    "chats",
+    "companies",
+    "groups",
+    "offers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "market-base-export"
+    },
+    "version": {
+      "const": 1
+    },
+    "exported_at": {
+      "type": "string",
+      "description": "UTC, ISO 8601, например 2026-11-23T20:15:00Z"
+    },
+    "chats": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/chat"
+      }
+    },
+    "companies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/company"
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      }
+    },
+    "offers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/offer"
+      }
+    }
+  },
+  "$defs": {
+    "uid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Стабильный идентификатор записи (32 hex-символа); по нему записи сопоставляются при импорте."
+    },
+    "chat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uid",
+        "name",
+        "platform",
+        "note",
+        "archived",
+        "created_at"
+      ],
+      "properties": {
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "enum": [
+            "telegram",
+            "whatsapp",
+            "other"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "archived": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "company": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uid",
+        "name",
+        "inn",
+        "note",
+        "created_at"
+      ],
+      "properties": {
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inn": {
+          "type": "string",
+          "pattern": "^(\\d{10}|\\d{12})?$",
+          "description": "Пустая строка, если ИНН неизвестен; значения не угадываются."
+        },
+        "note": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uid",
+        "name",
+        "builtin",
+        "aliases"
+      ],
+      "properties": {
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "builtin": {
+          "type": "boolean"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Синонимы для поиска; не подтверждают принадлежность компании к группе."
+        }
+      }
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "percent",
+        "delivery"
+      ],
+      "properties": {
+        "percent": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Проценты числом; null, если в источнике ставка выражена не числом."
+        },
+        "delivery": {
+          "type": "string",
+          "description": "Срок или условие дословно, как в источнике."
+        }
+      }
+    },
+    "offer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uid",
+        "chat_uid",
+        "company_uid",
+        "date",
+        "group_uids",
+        "rates",
+        "vat",
+        "min_amount",
+        "payment_terms",
+        "color",
+        "status",
+        "source_ref",
+        "raw_text",
+        "note",
+        "supersedes_uid",
+        "checked_at",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "chat_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "company_uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Дата предложения или снимка листа; не подтверждённая дата публикации."
+        },
+        "group_uids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uid"
+          }
+        },
+        "rates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rate"
+          }
+        },
+        "vat": {
+          "type": "string",
+          "description": "Условие НДС: НДС 22%, НДС 20%, НДС 10%, НДС 7%, НДС 5%, НДС 0%, Безотчёт, Без НДС или пустая строка (не указан). У перенесённых записей возможны прежние нестандартные значения."
+        },
+        "min_amount": {
+          "type": "string"
+        },
+        "payment_terms": {
+          "type": "string"
+        },
+        "color": {
+          "enum": [
+            "green",
+            "yellow",
+            "red",
+            "unknown"
+          ],
+          "description": "Светофор; green/yellow/red совпадают со значениями основной системы."
+        },
+        "status": {
+          "enum": [
+            "actual",
+            "check",
+            "archive"
+          ],
+          "description": "Статус записи отдельно от светофора."
+        },
+        "source_ref": {
+          "type": "string"
+        },
+        "raw_text": {
+          "type": "string",
+          "description": "Исходный текст без изменений."
+        },
+        "note": {
+          "type": "string"
+        },
+        "supersedes_uid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "uid предложения, которое эта запись повторяет (новая версия)."
+        },
+        "checked_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "description": "Вложения: только сведения. Сами файлы лежат в папке files/ рядом с базой и переносятся копированием папки; при импорте записи о файлах не создаются.",
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": "Дни, в которые предложение отмечено актуальным (рабочие дни). Если поля нет, предложение актуально в день своей даты."
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uid",
+        "name",
+        "mime",
+        "size",
+        "sha256",
+        "path",
+        "created_at"
+      ],
+      "properties": {
+        "uid": {
+          "$ref": "#/$defs/uid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "path": {
+          "type": "string",
+          "description": "Путь относительно папки вложений."
+        },
+        "created_at": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

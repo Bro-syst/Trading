@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>База рынка</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">Б</span>База рынка</div>
+    <nav id="tabs" aria-label="Разделы">
+      <button type="button" data-tab="offers" class="active">Предложения</button>
+      <button type="button" data-tab="chats">Чаты</button>
+      <button type="button" data-tab="companies">Компании</button>
+      <button type="button" data-tab="groups">Группы</button>
+      <button type="button" data-tab="data">Данные</button>
+    </nav>
+    <span id="stats" class="stats"></span>
+    <a class="guide-link" href="/guide" target="_blank" rel="noopener">Руководство</a>
+  </header>
+  <main>
+    <section id="tab-offers" class="tab"></section>
+    <section id="tab-chats" class="tab" hidden></section>
+    <section id="tab-companies" class="tab" hidden></section>
+    <section id="tab-groups" class="tab" hidden></section>
+    <section id="tab-data" class="tab" hidden></section>
+    <p class="footnote">Данные хранятся в файле базы на этом компьютере. Условия и ставки нужно проверять перед использованием: дата записи не подтверждает актуальность.</p>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="dialog"></dialog>
+</body>
+</html>

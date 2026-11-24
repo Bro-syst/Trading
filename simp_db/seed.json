@@ -1,0 +1,640 @@
+[
+  {
+    "id": 1,
+    "channel": "Казань",
+    "company": "ООО «ТСК»",
+    "terms": "14%  5 день",
+    "rate": 14.0,
+    "groups": [],
+    "source": "23.11!B2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 14.0,
+        "delivery": "14%  5 день"
+      }
+    ],
+    "raw": "14%  5 день"
+  },
+  {
+    "id": 2,
+    "channel": "Казань",
+    "company": "ООО «АМЕ»",
+    "terms": "14%  5 день",
+    "rate": 14.0,
+    "groups": [],
+    "source": "23.11!C2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 14.0,
+        "delivery": "14%  5 день"
+      }
+    ],
+    "raw": "14%  5 день"
+  },
+  {
+    "id": 3,
+    "channel": "Казань",
+    "company": "Металл резерв",
+    "terms": "9%через день",
+    "rate": 9.0,
+    "groups": [
+      "Металл"
+    ],
+    "source": "23.11!D2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 9.0,
+        "delivery": "9%через день"
+      }
+    ],
+    "raw": "9%через день"
+  },
+  {
+    "id": 4,
+    "channel": "Казань",
+    "company": "ТД КАМА",
+    "terms": "10% через день",
+    "rate": 10.0,
+    "groups": [],
+    "source": "23.11!E2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 10.0,
+        "delivery": "10% через день"
+      }
+    ],
+    "raw": "10% через день"
+  },
+  {
+    "id": 5,
+    "channel": "Казань",
+    "company": "ЛУЗАЛЕС",
+    "terms": "9%чд (без нас)",
+    "rate": 9.0,
+    "groups": [
+      "Лес"
+    ],
+    "source": "23.11!F2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 9.0,
+        "delivery": "9%чд (без нас)"
+      }
+    ],
+    "raw": "9%чд (без нас)"
+  },
+  {
+    "id": 6,
+    "channel": "Казань",
+    "company": "СВ-ГРУПП»",
+    "terms": "8% через день",
+    "rate": 8.0,
+    "groups": [],
+    "source": "23.11!G2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 8.0,
+        "delivery": "8% через день"
+      }
+    ],
+    "raw": "8% через день"
+  },
+  {
+    "id": 7,
+    "channel": "Казань",
+    "company": "АЦБК",
+    "terms": "7% через день",
+    "rate": 7.0,
+    "groups": [],
+    "source": "23.11!H2",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 7.0,
+        "delivery": "7% через день"
+      }
+    ],
+    "raw": "7% через день"
+  },
+  {
+    "id": 8,
+    "channel": "Treasury",
+    "company": "АНДЕРЛАЙН",
+    "terms": "под ЧОП 14%",
+    "rate": 14.0,
+    "groups": [],
+    "source": "23.11!B4",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 14.0,
+        "delivery": "под ЧОП 14%"
+      }
+    ],
+    "raw": "под ЧОП 14%"
+  },
+  {
+    "id": 9,
+    "channel": "OTCu1 new 27",
+    "company": "ВЕРТЕКС",
+    "terms": "17 % 2-3",
+    "rate": 17.0,
+    "groups": [],
+    "source": "23.11!B6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 17.0,
+        "delivery": "17 % 2-3"
+      }
+    ],
+    "raw": "17 % 2-3"
+  },
+  {
+    "id": 10,
+    "channel": "OTCu1 new 27",
+    "company": "ГЕРМЕСКАПИТАЛ",
+    "terms": "18,5% 2-3",
+    "rate": 18.5,
+    "groups": [],
+    "source": "23.11!C6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 18.5,
+        "delivery": "18,5% 2-3"
+      }
+    ],
+    "raw": "18,5% 2-3"
+  },
+  {
+    "id": 11,
+    "channel": "OTCu1 new 27",
+    "company": "ЦИФРОВЫЕ РЕШЕНИЯ",
+    "terms": "17.0%",
+    "rate": 17.0,
+    "groups": [],
+    "source": "23.11!D6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 17.0,
+        "delivery": "17.0%"
+      }
+    ],
+    "raw": "17.0%"
+  },
+  {
+    "id": 12,
+    "channel": "OTCu1 new 27",
+    "company": "Консультант",
+    "terms": "17 % 3-4",
+    "rate": 17.0,
+    "groups": [],
+    "source": "23.11!E6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 17.0,
+        "delivery": "17 % 3-4"
+      }
+    ],
+    "raw": "17 % 3-4"
+  },
+  {
+    "id": 13,
+    "channel": "OTCu1 new 27",
+    "company": "ПИКТОРГПЛЮС",
+    "terms": "17 % 3-4",
+    "rate": 17.0,
+    "groups": [],
+    "source": "23.11!F6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 17.0,
+        "delivery": "17 % 3-4"
+      }
+    ],
+    "raw": "17 % 3-4"
+  },
+  {
+    "id": 14,
+    "channel": "OTCu1 new 27",
+    "company": "ГОРИЗОНТ",
+    "terms": "17 % 3-4",
+    "rate": 17.0,
+    "groups": [],
+    "source": "23.11!G6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 17.0,
+        "delivery": "17 % 3-4"
+      }
+    ],
+    "raw": "17 % 3-4"
+  },
+  {
+    "id": 15,
+    "channel": "OTCu1 new 27",
+    "company": "АНТЕЙ МК",
+    "terms": "17 % 3-4",
+    "rate": 17.0,
+    "groups": [],
+    "source": "23.11!H6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 17.0,
+        "delivery": "17 % 3-4"
+      }
+    ],
+    "raw": "17 % 3-4"
+  },
+  {
+    "id": 16,
+    "channel": "OTCu1 new 27",
+    "company": "МИП",
+    "terms": "18,5% 2-3",
+    "rate": 18.5,
+    "groups": [],
+    "source": "23.11!I6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 18.5,
+        "delivery": "18,5% 2-3"
+      }
+    ],
+    "raw": "18,5% 2-3"
+  },
+  {
+    "id": 17,
+    "channel": "OTCu1 new 27",
+    "company": "ШАНТИ",
+    "terms": "21% 2-3",
+    "rate": 21.0,
+    "groups": [],
+    "source": "23.11!J6",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 21.0,
+        "delivery": "21% 2-3"
+      }
+    ],
+    "raw": "21% 2-3"
+  },
+  {
+    "id": 18,
+    "channel": "GVH",
+    "company": "Р-ГРУПП",
+    "terms": "платит1-2 дня",
+    "rate": null,
+    "groups": [],
+    "source": "23.11!B8",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": null,
+        "delivery": "платит1-2 дня"
+      }
+    ],
+    "raw": "платит1-2 дня"
+  },
+  {
+    "id": 19,
+    "channel": "а4а5",
+    "company": "ООО СТРОЙ-ПОТЕНЦИАЛ",
+    "terms": "18% через день",
+    "rate": 18.0,
+    "groups": [
+      "Строительные материалы (цемент, сухие смеси, отделочные материалы и т.д.)",
+      "Металлопрокат",
+      "Металлические трубы"
+    ],
+    "source": "23.11!B10",
+    "note": "Данные из примера пользователя; актуальность не проверена",
+    "status": "green",
+    "date": "2026-11-23",
+    "inn": "7705926523",
+    "vat": "22%",
+    "min_amount": "от 1 млн",
+    "payment": "Прием оплат от 1 млн от зеленых и желтых без типологий",
+    "rates": [
+      {
+        "percent": 18,
+        "delivery": "отгрузка через день"
+      },
+      {
+        "percent": 19,
+        "delivery": "день в день"
+      }
+    ],
+    "raw": "18% через день"
+  },
+  {
+    "id": 20,
+    "channel": "а4а5",
+    "company": "ООО БАРС ГЕО",
+    "terms": "18% через ден",
+    "rate": 18.0,
+    "groups": [
+      "Строительные материалы (цемент, сухие смеси, отделочные материалы и т.д.)",
+      "Металлопрокат",
+      "Металлические трубы"
+    ],
+    "source": "23.11!C10",
+    "note": "Данные из примера пользователя; актуальность не проверена",
+    "status": "green",
+    "date": "2026-11-23",
+    "inn": "1831084298",
+    "vat": "22%",
+    "min_amount": "от 1 млн",
+    "payment": "Прием оплат от 1 млн от зеленых и желтых без типологий",
+    "rates": [
+      {
+        "percent": 18,
+        "delivery": "отгрузка через день"
+      },
+      {
+        "percent": 19,
+        "delivery": "день в день"
+      }
+    ],
+    "raw": "18% через ден"
+  },
+  {
+    "id": 21,
+    "channel": "а4а5",
+    "company": "ООО ОПТОВИК",
+    "terms": "18% через день",
+    "rate": 18.0,
+    "groups": [
+      "Строительные материалы (цемент, сухие смеси, отделочные материалы и т.д.)",
+      "Металлопрокат",
+      "Металлические трубы"
+    ],
+    "source": "23.11!D10",
+    "note": "Данные из примера пользователя; актуальность не проверена",
+    "status": "green",
+    "date": "2026-11-23",
+    "inn": "1832025513",
+    "vat": "22%",
+    "min_amount": "от 1 млн",
+    "payment": "Прием оплат от 1 млн от зеленых и желтых без типологий",
+    "rates": [
+      {
+        "percent": 18,
+        "delivery": "отгрузка через день"
+      },
+      {
+        "percent": 19,
+        "delivery": "день в день"
+      }
+    ],
+    "raw": "18% через день"
+  },
+  {
+    "id": 22,
+    "channel": "а4а5",
+    "company": "ТЕХНИКПРОМ",
+    "terms": "17% через день",
+    "rate": 17.0,
+    "groups": [
+      "Электрооборудование",
+      "Оборудование, станки",
+      "Электроника"
+    ],
+    "source": "23.11!E10",
+    "note": "Данные из примера пользователя; актуальность не проверена",
+    "status": "yellow",
+    "date": "2026-11-23",
+    "inn": "9715482888",
+    "vat": "22%",
+    "min_amount": "от 1 млн",
+    "payment": "Прием оплат от 1 млн от зеленых и желтых без типологий",
+    "rates": [
+      {
+        "percent": 17,
+        "delivery": "отгрузка через день"
+      },
+      {
+        "percent": 18,
+        "delivery": "день в день"
+      }
+    ],
+    "raw": "17% через день"
+  },
+  {
+    "id": 23,
+    "channel": "TG 5468",
+    "company": "отправляют с ЧОПов",
+    "terms": "за ЭлМР и Рекламу",
+    "rate": null,
+    "groups": [
+      "Реклама"
+    ],
+    "source": "23.11!B12",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": null,
+        "delivery": "за ЭлМР и Рекламу"
+      }
+    ],
+    "raw": "за ЭлМР и Рекламу"
+  },
+  {
+    "id": 24,
+    "channel": "Dunqor /Mars",
+    "company": "Ярмет",
+    "terms": "6.5% (по контракту)",
+    "rate": 6.5,
+    "groups": [],
+    "source": "23.11!B14",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 6.5,
+        "delivery": "6.5% (по контракту)"
+      }
+    ],
+    "raw": "6.5% (по контракту)"
+  },
+  {
+    "id": 25,
+    "channel": "Dunqor /Mars",
+    "company": "АЦБК",
+    "terms": "5%  Без НДС",
+    "rate": 5.0,
+    "groups": [],
+    "source": "23.11!C14",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 5.0,
+        "delivery": "5%  Без НДС"
+      }
+    ],
+    "raw": "5%  Без НДС"
+  },
+  {
+    "id": 26,
+    "channel": "Dunqor /Mars",
+    "company": "ЭСКОМ АГРО",
+    "terms": "4,5% НДС (пп от 8 млн)",
+    "rate": 4.5,
+    "groups": [
+      "Корма / агро"
+    ],
+    "source": "23.11!D14",
+    "note": "",
+    "status": "unknown",
+    "date": "2026-11-23",
+    "inn": "",
+    "vat": "",
+    "min_amount": "",
+    "payment": "",
+    "rates": [
+      {
+        "percent": 4.5,
+        "delivery": "4,5% НДС (пп от 8 млн)"
+      }
+    ],
+    "raw": "4,5% НДС (пп от 8 млн)"
+  }
+]

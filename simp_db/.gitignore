@@ -1,0 +1,11 @@
+market.db
+market.db-journal
+market.db.before-*.bak
+market.log
+files/
+__pycache__/
+*.pyc
+.DS_Store
+.market.json
+.claude/
+handover/
