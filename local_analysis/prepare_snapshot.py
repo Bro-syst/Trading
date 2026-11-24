@@ -59,10 +59,12 @@ def _issue(code,description,refs=()):
     return {'code':code,'description':description,'blocking':True,'source_refs':list(refs)}
 
 def required_issues(card):
-    """The company's INN and the incoming rate are required for every position, besides the name and the bank details."""
+    """The company's INN is required for every position, besides the name and the bank details.
+
+    The incoming rate is not: requests without a rate are normal (the price is negotiated).
+    """
     issues=[]
     if not str(card['company'].get('inn') or '').strip():issues.append(_issue('missing_inn','Не указан ИНН компании'))
-    if not str(card['terms'].get('source_rate') or '').strip():issues.append(_issue('missing_source_rate','Не указана входящая ставка'))
     return issues
 
 def build_snapshot(db,store,task,position_ids,target):

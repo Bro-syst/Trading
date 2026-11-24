@@ -229,6 +229,50 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
 .card-form .field > small { margin-top: 4px; line-height: 1.3; }
 .card-form .field-notes { display: grid; gap: 2px; min-width: 0; margin-top: 4px; }
 .card-form .field-notes > small { margin: 0; overflow-wrap: anywhere; }
+
+/* Heading row: the title with the request type next to it, not a separate full-width row. */
+.card-form .form-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.card-form .form-head h3 { margin: 0; }
+.card-form .form-head label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .85rem; font-weight: 600; color: #34454f; }
+.card-form .form-head select { width: auto; min-width: 150px; height: 36px; }
+
+/* Product groups: compact chips that wrap, instead of a column of checkboxes. */
+.card-form fieldset.groups { gap: 6px; padding: 8px 12px 12px; }
+.card-form fieldset.groups > legend { padding: 0 8px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.group-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.group-chip { position: relative; display: inline-flex; margin: 0; cursor: pointer; }
+.group-chip > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.group-chip > span { padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; font-size: .88rem; line-height: 1.2; color: #34454f; }
+.group-chip:hover > span { border-color: var(--accent); }
+.group-chip:has(> input:checked) > span, .group-chip.selected { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 650; }
+.group-chip:has(> input:focus-visible) > span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.group-chips.readonly .group-chip { cursor: default; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: .86rem; font-weight: 650; }
+
+/* The rate calculation: the line and its button in one row. */
+.card-form .rate-calc { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; }
+.card-form .rate-calc > * { margin: 0; }
+.card-form .rate-calc > button { width: auto; }
+.card-form .rate-calc > p:empty { display: none; }
+
+/* Links of messages and files: text, role and status in columns instead of a squeezed flex row. */
+.links-panel .link-choice { display: grid; grid-template-columns: 20px minmax(120px, 1fr) minmax(130px, 190px) minmax(120px, 170px); align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.links-panel .link-choice > span:nth-child(2) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; }
+.links-panel .link-choice > select { width: 100%; }
+.links-panel .link-choice > .link-hint { grid-column: 2 / -1; font-size: .8rem; color: var(--muted); }
+@media (max-width: 700px) { .links-panel .link-choice { grid-template-columns: 20px 1fr; } .links-panel .link-choice > select { grid-column: 2; } }
+
+/* The saved form, folded into a short summary. */
+.card-summary { display: grid; gap: 10px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.summary-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.summary-head h3 { margin: 0; }
+.summary-head .button-secondary { margin-left: auto; }
+.saved-badge { padding: 2px 10px; border-radius: 999px; background: #e4f5f0; border: 1px solid #b7e0d5; color: #0b5a4e; font-size: .82rem; font-weight: 650; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; }
+.summary-grid > div { min-width: 0; }
+.summary-grid dt { font-size: .76rem; color: var(--muted); }
+.summary-grid dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.summary-grid .missing dd { color: #8a5a00; }
+.summary-text { margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: #f4f8f9; white-space: pre-wrap; font-size: .92rem; }
 .form-extra { border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 8px 12px; }
 .form-extra > summary { color: var(--muted); font-weight: 600; font-size: .9rem; }
 .form-extra .form-group { margin-top: 10px; background: transparent; border: 0; padding: 0; }
@@ -282,7 +326,7 @@ mark { background: #fff0a8; color: inherit; border-radius: 3px; padding: 0 2px; 
 .prefill-note.uncertain, .prefill-note.check { color: #8a5a00; }
 .prefill-note.conflict { color: #8a1f15; }
 .prefill-note .choice { margin: 2px 4px 0 0; padding: 2px 10px; font-size: .82rem; }
-.editor-footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 0; background: linear-gradient(to top, var(--base) 70%, transparent); }
+.editor-footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 0; background: linear-gradient(to top, var(--base) 88%, transparent); border-top: 1px solid var(--line); }
 .editor-footer button { min-width: 220px; padding: 10px 22px; font-size: 1rem; }
 .candidates .candidate { display: grid; gap: 2px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 900px) { .review-layout { grid-template-columns: 1fr; overflow-y: auto; } .review-source, .review-main { overflow: visible; } }

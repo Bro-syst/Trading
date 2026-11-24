@@ -125,6 +125,9 @@ async function main() {
     assert.equal(await form.locator('[name="terms.final_rate"]').inputValue(), '4.5');
     await operation(form.getByRole('button', {name:'Сохранить изменения', exact:true}), 'PATCH', '/drafts/');
     await page.getByText('Изменения сохранены', {exact:true}).waitFor({state:'visible'});
+    // A saved form folds into a summary; the card form is gone until «Изменить».
+    await page.locator('.card-summary').waitFor({state:'visible'});
+    assert.equal(await page.locator('form.card-form').count(), 0, 'the saved form is folded');
 
     await page.locator('details.company-panel > summary').click();
     if (process.env.TRADING_DADATA_SMOKE === '1') {

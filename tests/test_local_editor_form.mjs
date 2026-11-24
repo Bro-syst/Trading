@@ -63,7 +63,7 @@ for (const key of ['terms.vat_condition', 'terms.company_vat']) {
 }
 // Required fields are marked; the incoming rate sits with the other rates, in front of the folded part.
 const requiredLabels = all(form()).filter(n => n.tagName === 'label' && n.className === 'field required').map(n => n.children[0].textContent);
-assert.deepEqual(requiredLabels, ['Название компании *', 'ИНН *', 'БИК *', 'Расчётный счёт *', 'Входящая ставка, % *']);
+assert.deepEqual(requiredLabels, ['Название компании *', 'ИНН *', 'БИК *', 'Расчётный счёт *']);
 
 // Fixed vocabularies are lists.
 const colour = field(form(), 'terms.color');
