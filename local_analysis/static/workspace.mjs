@@ -79,7 +79,7 @@ async function api(path, {method = 'GET', body, key, raw, name, validate = true}
 }
 
 const feed = createFeed({api, onTask, notify, onNavigate: openChat});
-const editor = createEditor({api, onPrepare: (task, ids, materials) => approval.open(task, ids, materials), notify});
+const editor = createEditor({api, onPrepare: (task, ids, materials, options) => approval.open(task, ids, materials, options), notify});
 const approval = createApproval({api, notify, onSaved: async () => {
   try {
     await Promise.all([feed.refresh(), editor.refresh()]);

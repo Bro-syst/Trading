@@ -25,11 +25,14 @@ async function main() {
     }
   });
   page.on('pageerror', error => errors.push(error.message));
+  const failed = [];
+  page.on('response', async reply => { if (reply.status() >= 400 && reply.url().startsWith(origin)) failed.push(reply.status() + ' ' + reply.url().replace(origin, '') + ' ' + (await reply.text().catch(() => ''))); });
   page.on('request', request => {
     if (request.url().startsWith(origin + '/local/v1/')) {
       network.push({method: request.method(), url: request.url(), body: request.postData()});
     }
   });
+  const shot = async name => { if (process.env.LOCAL_BROWSER_SHOTS) await page.screenshot({path: `${process.env.LOCAL_BROWSER_SHOTS}/${name}.png`}); };
   async function operation(button, method, segment) {
     const response = page.waitForResponse(reply =>
       reply.request().method() === method && reply.url().includes(segment), {timeout: 15000});
@@ -129,8 +132,12 @@ async function main() {
     await page.locator('.card-summary').waitFor({state:'visible'});
     assert.equal(await page.locator('form.card-form').count(), 0, 'the saved form is folded');
 
-    await page.locator('details.company-panel > summary').click();
+    // The summary says what comes next; the old intermediate steps are gone from the main path.
+    await page.getByText('Следующий шаг — «Отправить на сервер».', {exact:true}).waitFor({state:'visible'});
+    for (const name of ['Подготовить к записи', 'Файл проверен']) assert.equal(await page.getByRole('button', {name, exact:true}).count(), 0, name);
+    await shot('1-saved');
     if (process.env.TRADING_DADATA_SMOKE === '1') {
+      await page.locator('details.company-panel > summary').click();
       const companyPanel = page.locator('details.company-panel');
       await companyPanel.locator('input[placeholder="ИНН, ОГРН / ОГРНИП или название"]').fill('7707083893');
       const search = await operation(companyPanel.getByRole('button', {name:'Найти в DaData', exact:true}), 'POST', '/company-suggest');
@@ -144,35 +151,38 @@ async function main() {
       assert.ok(cached.items.length, 'DaData details saved');
       await candidate.locator('.company-details-meta').first().waitFor({state:'visible'});
     }
-    await operation(page.getByRole('button', {name:'Создать новую компанию', exact:true}), 'PATCH', '/drafts/');
-    await page.getByText('Выбрано создание новой компании', {exact:true}).waitFor({state:'visible'});
 
-    const links = page.locator('details.links-panel');
-    await links.waitFor({state:'visible'});
-    const choices = links.locator('.link-choice');
-    assert.ok(await choices.count() >= 5, 'three message links, the file parent and one file link are needed');
-    for (let i = 0; i < await choices.count(); i++) await choices.nth(i).locator('input[type=checkbox]').check();
-    await operation(links.getByRole('button', {name:'Сохранить связи', exact:true}), 'POST', '/links/preview');
-    await operation(links.getByRole('button', {name:'Подтвердить связи', exact:true}), 'POST', '/links/apply');
-    await page.getByText('Связи сохранены', {exact:true}).waitFor({state:'visible'});
-    await operation(page.getByRole('button', {name:'Файл проверен', exact:true}), 'POST', '/review');
-    await page.locator('.file-actions').filter({hasText:'reviewed'}).waitFor({state:'visible'});
-    await operation(page.getByRole('button', {name:'Прикрепить к карточке', exact:true}), 'POST', '/attachment');
-    await page.locator('.file-actions').filter({hasText:'selected'}).waitFor({state:'visible'});
-    await operation(page.getByRole('button', {name:'Подготовить к записи', exact:true}), 'POST', '/prepare');
-    await page.getByRole('heading', {name:'Проверьте перед добавлением'}).waitFor({state:'visible'});
+    // One action fills in the links, attaches the file, resolves the company and opens the confirmation.
+    await operation(page.getByRole('button', {name:'Отправить на сервер', exact:true}), 'POST', '/links/apply');
+    await page.getByRole('heading', {name:'Отправка на сервер'}).waitFor({state:'visible'});
+    const submit = page.getByRole('button', {name:'Подтвердить и отправить', exact:true});
+    try { await submit.waitFor({state:'visible', timeout:20000}); } catch (error) {
+      console.error('[approval]', await page.locator('.approval-panel').innerText().catch(() => '?'));
+      console.error('[failed]', failed.join('\n'));
+      throw error;
+    }
+    await shot('2-confirm');
+    const summaryText = await page.locator('.approval-summary').innerText();
+    assert.match(summaryText, /В приложении\s+(будет создана новая|существующая, № \d+)/);
+    const posted = path => network.filter(entry => entry.method === 'POST' && entry.url.includes(path));
+    assert.equal(posted('/links/preview').length, 1);
+    const linkChanges = JSON.parse(posted('/links/preview')[0].body).changes;
+    assert.equal(linkChanges.filter(change => change.role === 'primary').length, 1, 'one primary message');
+    assert.equal(linkChanges.filter(change => change.attachment_version_id).length, 1, 'the selected file is linked');
+    assert.equal(posted('/attachment').length, 1, 'the linked file is attached');
+    assert.equal(posted('/review').length, 0, 'no separate file review');
+    assert.ok(network.some(entry => entry.url.includes('/existing-companies')), 'the company is looked up in the application');
     const rawProofs = page.locator('.approval-panel details > summary').filter({hasText:'Полное исходное сообщение'});
     assert.equal(await rawProofs.count(), 4);
     assert.equal(network.filter(entry => entry.method === 'POST' && entry.url.endsWith('/local/v1/submissions')).length, 0,
       'no submission is allowed before operator confirms');
-    const submit = page.getByRole('button', {name:'Добавить в приложение', exact:true});
-    assert.equal(await submit.isDisabled(), true);
-    await page.getByLabel('Я проверил карточку, файлы и полный состав исходных сообщений.').check();
+    assert.equal(await page.locator('.approval-panel input[type=checkbox]').count(), 0, 'one confirmation, no checkbox');
     await operation(submit, 'POST', '/local/v1/submissions');
     await page.getByRole('heading', {name:'Результат записи'}).waitFor({state:'visible', timeout:20000});
     await page.getByText('Записано и сверено', {exact:true}).first().waitFor({state:'visible', timeout:30000});
     await page.getByText('Карточка, прочитанная с сервера', {exact:true}).waitFor({state:'visible'});
     assert.equal(network.filter(entry => entry.method === 'POST' && entry.url.endsWith('/local/v1/submissions')).length, 1);
+    await shot('3-result');
     await page.reload({waitUntil:'domcontentloaded'});
     // A task with drafts opens full-screen; the record history lives in the regular layout behind «Свернуть».
     const collapse = page.getByRole('button', {name:'Свернуть', exact:true});

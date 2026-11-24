@@ -639,6 +639,7 @@ export function createEditor({ api, onPrepare, notify }) {
       box.append(chips);
     }
     if (value('client_text')) box.append(el('p', value('client_text'), 'summary-text'));
+    if (!missingRequired(cache).length && !['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) box.append(el('p', 'Следующий шаг — «Отправить на сервер».', 'summary-next'));
     container.append(box);
   };
   const buildForm = (position, container) => {
@@ -934,6 +935,176 @@ export function createEditor({ api, onPrepare, notify }) {
     await refresh();
   };
 
+  // ---- Sending: everything the server needs besides the form is filled in by the send itself. ----
+  // Each step is an ordinary, separately checked local operation recorded in history with this reason.
+  const AUTO_REASON = 'Подтверждено оператором при отправке';
+  const currentPosition = id => detail.positions.find(item => item.position_id === id);
+  // The task's files, each with the message that carries it.
+  const taskFiles = () => {
+    const result = new Map();
+    for (const source of task.message_versions) for (const file of materials.find(m => m.source_version_id === source)?.attachments || []) {
+      if (task.file_versions.includes(file.version_id)) result.set(file.version_id, {source, file});
+    }
+    return result;
+  };
+  // Links the messages the values came from (and, in a task with one request, every selected message and file).
+  // The message that gave most values is the primary one. Earlier decisions of the operator are kept as they are.
+  const autoLinks = async positionId => {
+    const position = currentPosition(positionId);
+    if (!position) return;
+    const mine = detail.links.filter(link => link.position_id === positionId);
+    const decided = (source, file) => mine.find(link => link.source_version_id === source && link.attachment_version_id === file);
+    const files = taskFiles();
+    const wantedSources = new Set(), wantedFiles = new Set(), weight = new Map();
+    for (const evidence of position.card.provenance || []) {
+      const source = evidence.source || {};
+      if (source.type === 'message' && source.local_source_version_id) {
+        wantedSources.add(source.local_source_version_id);
+        weight.set(source.local_source_version_id, (weight.get(source.local_source_version_id) || 0) + 1);
+      }
+      if (source.type === 'file' && source.local_attachment_version_id) wantedFiles.add(source.local_attachment_version_id);
+    }
+    for (const hint of detail.link_candidates || []) {
+      if (hint.position_id !== positionId) continue;
+      if (hint.attachment_version_id) wantedFiles.add(hint.attachment_version_id); else wantedSources.add(hint.source_version_id);
+    }
+    if (detail.positions.length === 1) {
+      for (const source of task.message_versions) wantedSources.add(source);
+      for (const id of files.keys()) wantedFiles.add(id);
+    }
+    for (const id of [...wantedFiles]) {
+      if (files.has(id)) wantedSources.add(files.get(id).source); else wantedFiles.delete(id);
+    }
+    const confirmedSource = source => decided(source, null)?.decision === 'confirm';
+    let primary = null;
+    if (!mine.some(link => !link.attachment_version_id && link.decision === 'confirm' && link.role === 'primary')) {
+      const pool = task.message_versions.filter(source => confirmedSource(source) || wantedSources.has(source) && !decided(source, null));
+      primary = [...pool].sort((a, b) => (weight.get(b) || 0) - (weight.get(a) || 0))[0] || null;
+    }
+    const changes = [];
+    const change = (existing, source, file, role) => ({
+      link_id: existing?.link_id || null, expected_link_revision: existing?.revision || null,
+      position_id: positionId, source_version_id: source, attachment_version_id: file,
+      action: 'confirm', basis: 'user', reason: AUTO_REASON, role,
+    });
+    for (const source of task.message_versions) {
+      const existing = decided(source, null);
+      if (existing) {
+        if (source === primary && existing.decision === 'confirm') changes.push(change(existing, source, null, 'primary'));
+        continue;
+      }
+      if (wantedSources.has(source)) changes.push(change(null, source, null, source === primary ? 'primary' : 'supporting'));
+    }
+    for (const [id, {source}] of files) {
+      if (!wantedFiles.has(id) || decided(source, id)) continue;
+      // A file needs its message among the confirmed sources.
+      if (!confirmedSource(source) && !changes.some(item => item.source_version_id === source && !item.attachment_version_id)) continue;
+      changes.push(change(null, source, id, position.card.kind === 'invoice' ? 'invoice' : 'company'));
+    }
+    if (!changes.length) return;
+    const revision = task.revision;
+    const preview = await submit(path() + '/links/preview', {expected_revision: revision, changes});
+    await submit(path() + '/links/apply', {expected_revision: revision, preview_id: preview.preview_id, preview_hash: preview.preview_hash});
+    await refresh();
+  };
+  // A linked file is attached to the card unless the operator has already decided about it.
+  const autoAttach = async positionId => {
+    for (const link of detail.links.filter(x => x.position_id === positionId && x.attachment_version_id && x.decision === 'confirm')) {
+      const file = materials.flatMap(m => m.attachments || []).find(f => f.version_id === link.attachment_version_id);
+      if (!file || file.uses?.some(use => use.position_id === positionId)) continue;
+      await submit(path() + '/files/' + encodeURIComponent(link.attachment_version_id) + '/attachment', {position_id: positionId, expected_revision: task.revision, action: 'select'});
+      await refresh();
+    }
+  };
+  const companyLabel = item => [item.name || 'Без названия', item.inn && 'ИНН ' + item.inn, item.kpp && 'КПП ' + item.kpp, item.ogrn && 'ОГРН ' + item.ogrn].filter(Boolean).join(' · ');
+  // The server keeps one company per identity: an existing one is used only with exactly the same details.
+  const useCompany = async (positionId, item) => {
+    const position = currentPosition(positionId);
+    const company = {existing_id: item.company_id, expected_version: item.company_revision};
+    for (const field of ['name', 'inn', 'kpp', 'ogrn']) if (item[field] && item[field] !== position.company_identity[field]) company[field] = item[field];
+    await submit(positionPath(position), {expected_revision: position.revision, changes: {company, provenance: []}, reason: 'Компания приложения выбрана оператором при отправке'}, 'PATCH');
+    draftValues.delete(positionId);
+    await refresh();
+  };
+  const createCompany = async (positionId, reason) => {
+    const position = currentPosition(positionId);
+    await submit(positionPath(position), {expected_revision: position.revision, changes: {company: {existing_id: null, expected_version: null}, provenance: []}, reason}, 'PATCH');
+    await refresh();
+  };
+  const resolveCompany = async positionId => {
+    const position = currentPosition(positionId);
+    const items = [];
+    try {
+      let cursor = null; const seen = new Set();
+      do {
+        const response = await api(positionPath(position) + '/existing-companies', {method: 'POST', body: {expected_revision: position.revision, cursor, limit: 100}});
+        items.push(...response.items); cursor = response.next_cursor;
+        if (cursor && seen.has(cursor)) throw new Error('cursor');
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+    } catch {
+      return {question: {text: 'Не удалось проверить, есть ли эта компания в приложении. Повторите или создайте новую (если она уже есть в приложении, появится дубль).',
+        options: [{label: 'Повторить', run: async () => {}}, {label: 'Создать новую компанию', run: () => createCompany(positionId, 'Создать новую компанию: поиск в приложении недоступен, решение оператора при отправке')}]}};
+    }
+    if (!items.length) { await createCompany(positionId, 'Новая компания: в приложении не найдена при отправке'); return true; }
+    const identity = position.company_identity;
+    const same = item => ['name', 'inn', 'kpp', 'ogrn'].every(field => !identity[field] || !item[field] || identity[field] === item[field]);
+    if (items.length === 1 && same(items[0])) {
+      const item = items[0];
+      const company = {existing_id: item.company_id, expected_version: item.company_revision};
+      for (const field of ['name', 'inn', 'kpp', 'ogrn']) if (!identity[field] && item[field]) company[field] = item[field];
+      await submit(positionPath(position), {expected_revision: position.revision, changes: {company, provenance: []}, reason: 'Единственное совпадение в приложении, выбрано при отправке'}, 'PATCH');
+      draftValues.delete(positionId);
+      await refresh();
+      return true;
+    }
+    return {question: {
+      text: items.length === 1 ? 'В приложении уже есть компания с этим ИНН, но реквизиты отличаются. Использовать её (реквизиты заявки примут её значения) или создать новую?'
+        : 'В приложении найдено несколько подходящих компаний. Выберите нужную или создайте новую.',
+      options: [...items.slice(0, 10).map(item => ({label: 'Использовать: ' + companyLabel(item), run: () => useCompany(positionId, item)})),
+        {label: 'Создать новую компанию', run: () => createCompany(positionId, 'Создать новую компанию: выбор оператора при отправке')}],
+    }};
+  };
+  // Called by the confirmation window with what the service still finds missing; true when something was fixed.
+  const resolveForSend = positionId => {
+    const tried = new Set();
+    return async (blocking, warnings) => {
+      if (blocking.some(issue => issue.code === 'company_resolution_required')) return resolveCompany(positionId);
+      const position = currentPosition(positionId);
+      if (!blocking.length && warnings.some(issue => issue.code === 'dadata_stale') && !tried.has('dadata') && position?.company_identity?.inn) {
+        tried.add('dadata');
+        try { await submit(positionPath(position) + '/company-check', {expected_revision: position.revision}); await refresh(); return true; }
+        catch { return false; }
+      }
+      return false;
+    };
+  };
+  // Where a remaining problem is fixed: the confirmation window offers to go there.
+  const sectionFor = code => ({missing_inn: 'form', missing_company: 'form', invalid_rates: 'form', source_link_required: 'links',
+    prior_card_review_required: 'prior', company_resolution_required: 'company'})[code] || (String(code).startsWith('bank') ? 'form' : null);
+  const openSection = name => {
+    fullScreen = true;
+    if (name === 'form' && active) formClosed.delete(active);
+    render();
+    const target = {links: 'details.links-panel', company: 'details.company-panel', prior: 'details.prior-cards', form: '.card-form'}[name];
+    const node = target && element.querySelector?.(target);
+    if (!node) return;
+    if (node.tagName?.toLowerCase() === 'details') node.open = true;
+    node.scrollIntoView?.({block: 'start', behavior: 'smooth'});
+  };
+  const sendToServer = async positionId => {
+    const cache = draftValues.get(positionId);
+    const missing = cache ? missingRequired(cache).map(fieldName) : [];
+    if (missing.length) { formClosed.delete(positionId); render(); notify('Заполните обязательные поля: ' + missing.join(', ') + '.'); return; }
+    if (cache?.dirty && saveForm) {
+      if (!await saveForm()) return;
+    }
+    await ensureBankDecision(positionId);
+    await autoLinks(positionId);
+    await autoAttach(positionId);
+    await onPrepare(task, [positionId], materials, {currentTask: () => task, resolve: resolveForSend(positionId), sectionFor, goto: openSection});
+  };
+
   // The audit list of everything the model recognised: one line per value, the source text is shown once elsewhere.
   const evidencePanel = (position, container) => {
     const panel = el('details', null, 'candidates');
@@ -977,9 +1148,8 @@ export function createEditor({ api, onPrepare, notify }) {
   };
   const linksPanel = (position, container) => {
     const panel = el('details', null, 'links-panel');
-    panel.open = true;
-    panel.append(el('summary', 'Связи с заявкой'));
-    panel.append(el('p', 'Укажите, какие сообщения и файлы относятся к этой заявке.'));
+    panel.append(el('summary', 'Сообщения и файлы заявки'));
+    panel.append(el('p', 'При отправке связи заполняются сами: сообщения, из которых взяты значения, и выбранные файлы. Измените их здесь, только если заявка относится не ко всем сообщениям.', 'muted'));
     if (detail.link_candidates_truncated) panel.append(el('p', 'Показана только часть подсказок о связях. Проверьте все сообщения и файлы вручную.', 'warning'));
     if (detail.source_changed) panel.append(el('p', 'Исходные материалы изменились или недоступны. Подсказки и решения о связях относятся к выбранным версиям; проверьте их после обновления.', 'warning'));
     const choices = [];
@@ -1062,11 +1232,7 @@ export function createEditor({ api, onPrepare, notify }) {
       const row = el('div', null, 'file-actions');
       const file = materials.flatMap(m => m.attachments || []).find(f => f.version_id === link.attachment_version_id);
       const use = file?.uses?.find(u => u.position_id === position.position_id);
-      row.append(el('span', (file?.name || 'Файл') + ' · просмотр: ' + (use?.human_review || 'не отмечен') + ' · вложение: ' + (use?.attachment || 'не выбрано')));
-      row.append(button('Файл проверен', async () => {
-        await submit(path() + '/files/' + encodeURIComponent(link.attachment_version_id) + '/review', {position_id: position.position_id, expected_revision: task.revision, action: 'reviewed'});
-        await refresh();
-      }));
+      row.append(el('span', (file?.name || 'Файл') + ' · ' + (use?.attachment === 'selected' ? 'прикрепляется к карточке' : use ? 'не прикрепляется' : 'прикрепится при отправке')));
       row.append(button('Прикрепить к карточке', async () => {
         await submit(path() + '/files/' + encodeURIComponent(link.attachment_version_id) + '/attachment', {position_id: position.position_id, expected_revision: task.revision, action: 'select'});
         await refresh();
@@ -1082,7 +1248,8 @@ export function createEditor({ api, onPrepare, notify }) {
 
   const companyPanel = (position, container) => {
     const panel = el('details', null, 'company-panel');
-    panel.append(el('summary', 'Проверка и выбор компании'));
+    panel.append(el('summary', 'Компания в приложении и DaData'));
+    panel.append(el('p', 'При отправке компания выбирается сама: новая, если в приложении её нет, или единственное совпадение по ИНН. Спросим, только если совпадений несколько.', 'muted'));
     const companyInfo = (identity, target) => {
       const result = el('div', null, 'company-details-result');
       const status = el('p', null, 'company-details-status');
@@ -1508,7 +1675,8 @@ export function createEditor({ api, onPrepare, notify }) {
     const layout = full ? el('div', null, 'review-layout') : element;
     const sourcePane = full ? el('aside', null, 'review-source') : element;
     const mainPane = full ? el('div', null, 'review-main') : element;
-    if (full) { layout.append(sourcePane, mainPane); element.append(layout); }
+    const mainColumn = full ? el('div', null, 'review-column') : element;
+    if (full) { mainColumn.append(mainPane); layout.append(sourcePane, mainColumn); element.append(layout); }
     reselectSources(sourcePane);
     displayMaterials(sourcePane, position);
     claimComposition(sourcePane);
@@ -1543,30 +1711,25 @@ export function createEditor({ api, onPrepare, notify }) {
     linksPanel(position, mainPane);
     priorCards(position, mainPane);
     dialogue(position, mainPane);
-    // One action: whatever is typed is saved first, then the position goes to the final review.
-    const action = button('Подготовить к записи', async () => {
-      const cache = draftValues.get(position.position_id);
-      // The service refuses a position without these; say so before saving instead of after.
-      const missing = cache ? missingRequired(cache).map(fieldName) : [];
-      if (missing.length) { notify('Заполните обязательные поля: ' + missing.join(', ') + '.'); return; }
-      if (cache?.dirty && saveForm) {
-        if (!await saveForm()) return;
-      }
-      await ensureBankDecision(position.position_id);
-      fullScreen = false; render();
-      await onPrepare(task, [position.position_id], materials);
-    }, 'primary');
-    if (['deferred','completed'].includes(task.state) || !materialsComplete || detail.source_changed || position.prior_card_review_required || (task.run_id && (!ocrSnapshotKnown || lastRun?.freshness === 'unknown')) || ['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) action.disabled = true;
+    // One action: whatever is typed is saved, the links, files and company are filled in, then a single confirmation.
+    const action = button('Отправить на сервер', () => sendToServer(position.position_id), 'primary');
+    const unavailable = ['deferred','completed'].includes(task.state) ? 'Задача отложена или завершена.'
+      : ['already_accounted','submitting','saved','partial','unknown'].includes(position.status) ? 'Заявка уже отправлена или учтена.'
+      : !materialsComplete ? 'Не удалось прочитать все сообщения задачи. Обновите страницу.'
+      : detail.source_changed ? 'Исходные сообщения изменились. Обновите выбор сообщений.'
+      : position.prior_card_review_required ? 'Нужно решение по прежней карточке (раздел «Сопоставить с прежней карточкой»).'
+      : task.run_id && (!ocrSnapshotKnown || lastRun?.freshness === 'unknown') ? 'Проверяется актуальность разбора…' : null;
+    if (unavailable) action.disabled = true;
     prepareAction = action;
     const footer = el('div', null, 'editor-footer');
     const lackingNow = () => draftValues.get(position.position_id) ? missingRequired(draftValues.get(position.position_id)).map(fieldName) : [];
-    if (lackingNow().length) {
-      const note = el('span', 'Для записи нужны: ' + lackingNow().join(', '), 'footer-note');
-      footerSync = () => { const lacking = lackingNow(); note.textContent = 'Для записи нужны: ' + lacking.join(', '); note.hidden = !lacking.length; };
-      footer.append(note);
-    }
-    footer.append(action);
-    mainPane.append(footer);
+    const note = el('span', null, 'footer-note');
+    const noteText = () => unavailable || (lackingNow().length ? 'Для отправки нужны: ' + lackingNow().join(', ') : '');
+    footerSync = () => { note.textContent = noteText(); note.hidden = !note.textContent; };
+    footerSync();
+    footer.append(note, action);
+    // In the full window the bar stays under the scrolling column instead of moving with its content.
+    (full ? mainColumn : mainPane).append(footer);
   };
   // What the screen shows depends on these values only.
   let lastSignature = null;

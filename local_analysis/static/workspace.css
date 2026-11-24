@@ -348,3 +348,22 @@ mark { background: #fff0a8; color: inherit; border-radius: 3px; padding: 0 2px; 
 .bank-note.warn { color: #8a5a00; font-weight: 600; }
 .bank-review { padding: 8px 12px; border-radius: var(--radius-sm); background: #fff4d6; color: #6b4300; }
 .bank-review p { margin: 2px 0; }
+
+/* The send confirmation is a window over the screen (also over the full-screen editor). */
+.approval-panel:not([hidden]) { position: fixed; z-index: 60; top: 4vh; left: 50%; transform: translateX(-50%);
+  width: min(820px, calc(100vw - 32px)); max-height: 92vh; overflow-y: auto; box-shadow: 0 0 0 100vmax rgba(15, 28, 36, .45), var(--shadow); }
+.approval-panel .approval-header { position: sticky; top: -18px; background: var(--surface); z-index: 1; margin-top: -6px; padding-top: 6px; }
+.approval-panel .approval-header h2 { margin: 0; margin-right: auto; font-size: 1.15rem; }
+.approval-summary .detail-list { margin: 0; }
+.approval-question { border: 1px solid #e2c36b; background: #fff8e6; border-radius: var(--radius-sm); padding: 10px 12px; margin-block: 10px; }
+.approval-question p { margin: 0 0 6px; }
+.approval-blocking li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.approval-more { display: grid; gap: 8px; margin-top: 8px; }
+.approval-actions { position: sticky; bottom: -18px; background: var(--surface); padding-block: 10px; margin-bottom: -8px; border-top: 1px solid var(--line); }
+.approval-actions .button-primary { min-width: 220px; }
+.summary-next { margin: 8px 0 0; color: var(--muted); font-size: .9rem; }
+/* The full window: the right column scrolls, its action bar stays put underneath. */
+.review-column { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.review-column > .review-main { flex: 1 1 auto; }
+.review-column > .editor-footer { position: static; background: var(--base); padding: 10px 6px 12px 2px; }
+@media (max-width: 900px) { .review-column { overflow: visible; } .review-column > .editor-footer { position: sticky; bottom: 0; } }

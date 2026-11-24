@@ -64,7 +64,8 @@ function errorMessage(error) {
     target_changed: "Целевой сервер изменился. Проверьте привязку и подготовьте карточку заново.",
     server_unavailable: "Сервер недоступен. Повторите проверку позже.",
     session_expired: "Сессия завершилась. Войдите снова.",
-    blocked: "Карточку пока нельзя добавить. Проверьте поля и связи.",
+    blocked: "Заявку пока нельзя отправить: значения формы не подтверждены связанными сообщениями. Проверьте раздел «Сообщения и файлы заявки».",
+    prior_card_review_required: "Нужно решение по прежней карточке: откройте раздел «Сопоставить с прежней карточкой».",
     not_found: "Данные для подтверждения не найдены. Обновите задачу.",
     idempotency_conflict: "Этот ключ уже использован для другого действия. Требуется сверка.",
     archive_unavailable: "Архив недоступен. Проверьте доступ к файлам.",
@@ -234,7 +235,7 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
         const freshnessText = {current: "Ревизия компании совпадает с проверенной", stale: "Компания изменилась после проверки", unknown: "Актуальность неизвестна", not_applicable: "Оценка отсутствует"};
         section.append(element("p", `Актуальность сверки компании: ${freshnessText[freshness] || "Неизвестна"}.`, "muted"));
       }
-      if (item.readback) section.append(details("Карточка, прочитанная с сервера", jsonBlock(item.readback), true));
+      if (item.readback) section.append(details("Карточка, прочитанная с сервера", jsonBlock(item.readback)));
       root.append(section);
     }
     const actions = element("div", undefined, "actions");
@@ -407,7 +408,7 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
       showError("Не удалось сохранить данные для восстановления операции. Запись не начата.");
       return;
     }
-    root.replaceChildren(heading("Запись карточки"), element("p", "Карточка поставлена в очередь. Проверяем результат."));
+    root.replaceChildren(heading("Отправка на сервер"), element("p", "Заявка поставлена в очередь. Проверяем результат."));
     try {
       const result = await api("/submissions", { method: "POST", body: pending.body, key: pending.key });
       if (result.schema_version !== 3 || result.submission_id !== pending.body.submission_id) throw new Error("Некорректный ответ о записи.");
@@ -419,22 +420,36 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
     if (current === generation) await poll(true);
   }
 
-  async function prepare(task, positionIds, materials) {
+  // options.resolve(blocking, warnings) may fix what the service still finds missing (links, company, a stale
+  // DaData check) and returns true to prepare again, or {question} to ask the operator; options.currentTask
+  // gives the task after such a fix.
+  async function prepare(task, positionIds, materials, options = {}) {
     const current = ++generation;
     root.hidden = false;
-    root.replaceChildren(heading("Подготовка карточки"), element("p", "Проверяем состав и исходные данные."));
-    let response;
+    root.replaceChildren(heading("Отправка на сервер"), element("p", "Проверяем заявку и заполняем недостающее…"));
+    let response, question = null;
     try {
-      response = await api(`/tasks/${task.id}/prepare`, {
-        method: "POST", body: { expected_revision: task.revision, position_ids: positionIds }, key: crypto.randomUUID(),
-      });
-      const snapshot = response.snapshot;
-      if (response.schema_version !== 3 || !snapshot || snapshot.task_revision !== task.revision ||
-          !snapshot.id || !snapshot.hash || !Array.isArray(snapshot.positions) ||
-          snapshot.positions.length !== positionIds.length ||
-          positionIds.some((id) => !snapshot.positions.some((position) => position.position_id === id))) {
-        throw new Error("Состав ответа не совпадает с выбранными позициями.");
+      for (let round = 0; ; round += 1) {
+        task = options.currentTask?.() || task;
+        response = await api(`/tasks/${task.id}/prepare`, {
+          method: "POST", body: { expected_revision: task.revision, position_ids: positionIds }, key: crypto.randomUUID(),
+        });
+        const snapshot = response.snapshot;
+        if (response.schema_version !== 3 || !snapshot || snapshot.task_revision !== task.revision ||
+            !snapshot.id || !snapshot.hash || !Array.isArray(snapshot.positions) ||
+            snapshot.positions.length !== positionIds.length ||
+            positionIds.some((id) => !snapshot.positions.some((position) => position.position_id === id))) {
+          throw new Error("Состав ответа не совпадает с выбранными позициями.");
+        }
+        if (current !== generation) return;
+        if (!options.resolve || round >= 4) break;
+        const outcome = await options.resolve(response.blocking || [], response.warnings || []);
+        if (current !== generation) return;
+        if (outcome === true) continue;
+        if (outcome?.question) question = outcome.question;
+        break;
       }
+      const snapshot = response.snapshot;
       const sourceIds = [...new Set(snapshot.positions.flatMap((position) => position.sources.map((source) => source.local_source_version_id)))];
       const previews = await Promise.all(sourceIds.map(async (sourceId) => {
         const preview = await api(`/tasks/${task.id}/snapshots/${snapshot.id}/sources/${sourceId}/raw-preview`);
@@ -447,28 +462,48 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
         return preview;
       }));
       if (current !== generation) return;
-      renderSnapshot(snapshot, response.blocking || [], response.warnings || [], previews, materials);
+      renderSnapshot(snapshot, response.blocking || [], response.warnings || [], previews, materials,
+        {question, again: () => prepare(task, positionIds, materials, options), ...options});
     } catch (error) {
       if (current !== generation) return;
-      root.replaceChildren(heading("Подготовка карточки"));
+      root.replaceChildren(heading("Отправка на сервер"));
       showError(errorMessage(error));
-      root.append(element("p", "Запись недоступна до проверки полного состава исходных сообщений."));
-      root.append(button("Повторить проверку", () => prepare(task, positionIds, materials), "button-secondary"));
+      const section = options.sectionFor?.(error?.code || error?.body?.code);
+      const actions = element("div", undefined, "actions");
+      if (section && options.goto) actions.append(button("Перейти к исправлению", () => { close(); options.goto(section); }, "button-primary"));
+      actions.append(button("Повторить", () => prepare(task, positionIds, materials, options), "button-secondary"));
+      root.append(actions);
     }
   }
 
-  function renderSnapshot(snapshot, blocking, warnings, previews, materials) {
-    root.replaceChildren(heading("Проверьте перед добавлением"));
-    const target = element("dl", undefined, "detail-list");
-    addField(target, "Сервер", snapshot.target.label || snapshot.target.origin);
-    addField(target, "Экземпляр", snapshot.target.instance_ref);
-    addField(target, "Чат архива", snapshot.target.archive_chat_id);
-    addField(target, "Чат приложения", snapshot.target.target_chat_id);
-    addField(target, "Версия привязки", snapshot.target.mapping_revision);
-    root.append(target);
+  const resolutionText = (resolution) => resolution?.action === "create" ? "будет создана новая"
+    : resolution?.action === "use_existing" ? `существующая, № ${resolution.existing_company_id}` : "не выбрана";
+
+  // A short summary of what goes to the server; the full composition stays one click away.
+  function summaryView(position, materials) {
+    const card = position.card;
+    const section = element("section", undefined, "approval-card approval-summary");
+    const list = element("dl", undefined, "detail-list");
+    addField(list, "Компания", [card.company?.name, card.company?.inn && `ИНН ${card.company.inn}`].filter(Boolean).join(" · "));
+    addField(list, "В приложении", resolutionText(position.enrichment?.company_resolution));
+    addField(list, "Банк", [card.bank?.bik && `БИК ${card.bank.bik}`, card.bank?.account].filter(Boolean).join(" · "));
+    const source = card.terms?.source_rate ? `${card.terms.source_rate} %` : "не указана (торг)";
+    addField(list, "Ставка", card.terms?.final_rate ? `${source} → ${card.terms.final_rate} %` : source);
+    if (card.kind === "invoice" && card.invoice) addField(list, "Счёт", [card.invoice.number, card.invoice.amount].filter(Boolean).join(" · "));
+    addField(list, "Сообщения", `${position.sources.length}`);
+    const attached = position.files.filter((file) => file.attach).map((file) => materialName(materials, file.local_attachment_version_id));
+    addField(list, "Файлы", attached.length ? attached.join(", ") : "без файлов");
+    if (position.client_text) addField(list, "Текст для клиента", position.client_text);
+    section.append(list);
+    return section;
+  }
+
+  function renderSnapshot(snapshot, blocking, warnings, previews, materials, options = {}) {
+    root.replaceChildren(heading("Отправка на сервер"));
     let unavailableFile = false;
+    const fileLists = [];
     for (const position of snapshot.positions) {
-      root.append(cardView(position));
+      root.append(summaryView(position, materials));
       const files = element("ul");
       if (!position.files.length) files.append(element("li", "Файлы не выбраны"));
       for (const file of position.files) {
@@ -487,41 +522,69 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
         }
         files.append(row);
       }
-      root.append(details("Файлы позиции", files, true));
+      fileLists.push([position, files]);
     }
-    root.append(element("p", "На сервер передаётся полный исходный Telegram update, включая вложенный контекст. Закройте это окно, чтобы отказаться от записи.", "notice notice-warning"));
-    for (const preview of previews) {
-      const item = (materials || []).find((material) => material.source_version_id === preview.source_version_id);
-      const label = item ? `${item.author || "Источник"} · ${item.sent_at || ""}` : preview.source_version_id;
-      const received = item?.received_at || "неизвестно";
-      root.append(details(`Полное исходное сообщение — ${label}; получено: ${received}`, jsonBlock(preview.raw_update_json), true));
+    const question = options.question;
+    if (question) {
+      const box = element("section", undefined, "approval-question");
+      box.append(element("p", question.text));
+      const choices = element("div", undefined, "actions");
+      for (const option of question.options || []) {
+        choices.append(button(option.label, async (event) => {
+          for (const item of choices.querySelectorAll?.("button") || []) item.disabled = true;
+          try { await option.run(); } catch (error) { notify(errorMessage(error), "error"); }
+          await options.again?.();
+        }, "button-secondary"));
+      }
+      box.append(choices);
+      root.append(box);
     }
-    if (blocking.length) {
-      const list = element("ul", undefined, "notice notice-error");
-      for (const issue of blocking) list.append(element("li", issue.description || issue.code));
-      root.append(element("h3", "Требуется исправить"), list);
+    const remaining = blocking.filter((issue) => !(question && issue.code === "company_resolution_required"));
+    if (remaining.length) {
+      const list = element("ul", undefined, "notice notice-error approval-blocking");
+      for (const issue of remaining) {
+        const item = element("li", issue.description || issue.code);
+        const section = options.sectionFor?.(issue.code);
+        if (section && options.goto) item.append(button("Перейти", () => { close(); options.goto(section); }, "button-text"));
+        list.append(item);
+      }
+      root.append(element("h3", "Что нужно исправить"), list);
     }
     if (warnings.length) {
       const list = element("ul", undefined, "notice notice-warning");
       for (const issue of warnings) list.append(element("li", issue.description || issue.code));
-      root.append(element("h3", "Обратите внимание"), list);
+      root.append(list);
     }
-    if (unavailableFile) root.append(element("p", "Подтверждение недоступно: обновите задачу и проверьте все версии файлов.", "notice notice-error"));
-    const label = element("label", undefined, "approval-consent");
-    const consent = document.createElement("input");
-    consent.type = "checkbox";
-    const text = element("span", "Я проверил карточку, файлы и полный состав исходных сообщений.");
-    label.append(consent, text);
-    const send = button("Добавить в приложение", () => submit(snapshot), "button-primary");
+    if (unavailableFile) root.append(element("p", "Отправка недоступна: обновите задачу и проверьте все версии файлов.", "notice notice-error"));
+
+    // Everything that is sent, for whoever wants to check it: the target, the full card, the files and the raw updates.
+    const more = element("div", undefined, "approval-more");
+    const target = element("dl", undefined, "detail-list");
+    addField(target, "Сервер", snapshot.target.label || snapshot.target.origin);
+    addField(target, "Экземпляр", snapshot.target.instance_ref);
+    addField(target, "Чат архива", snapshot.target.archive_chat_id);
+    addField(target, "Чат приложения", snapshot.target.target_chat_id);
+    addField(target, "Версия привязки", snapshot.target.mapping_revision);
+    more.append(target);
+    for (const position of snapshot.positions) more.append(cardView(position));
+    for (const [, files] of fileLists) more.append(details("Файлы позиции", files, true));
+    more.append(element("p", "На сервер передаётся полный исходный Telegram update, включая вложенный контекст. Закройте это окно, чтобы отказаться от отправки.", "notice notice-warning"));
+    for (const preview of previews) {
+      const item = (materials || []).find((material) => material.source_version_id === preview.source_version_id);
+      const label = item ? `${item.author || "Источник"} · ${item.sent_at || ""}` : preview.source_version_id;
+      const received = item?.received_at || "неизвестно";
+      more.append(details(`Полное исходное сообщение — ${label}; получено: ${received}`, jsonBlock(preview.raw_update_json)));
+    }
+    root.append(details("Что именно уйдёт на сервер: карточка, файлы и исходные сообщения целиком", more));
+
+    const actions = element("div", undefined, "actions approval-actions");
+    const send = button("Подтвердить и отправить", () => submit(snapshot), "button-primary");
     send.disabled = Boolean(blocking.length) || !previews.length || unavailableFile;
-    if (!send.disabled) {
-      send.disabled = true;
-      consent.addEventListener("change", () => { send.disabled = !consent.checked; });
-    }
-    root.append(label, send);
+    actions.append(send, button("Отмена", close, "button-secondary"));
+    root.append(actions);
   }
 
-  async function open(task, positionIds, materials = []) {
+  async function open(task, positionIds, materials = [], options = {}) {
     clearTimer();
     context = { task, positionIds, materials };
     completedNotified = false;
@@ -533,7 +596,7 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
       await poll(true);
       return;
     }
-    await prepare(task, positionIds, materials);
+    await prepare(task, positionIds, materials, options);
   }
 
   async function openSubmission(task, submissionId, positionIds = [], materials = []) {

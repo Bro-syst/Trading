@@ -1,4 +1,5 @@
 """Operator-owned edits: immutable decisions, explicit links and target mapping."""
+import asyncio
 import hashlib
 import base64
 import hmac
@@ -580,7 +581,8 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
             inn=identity['inn'] if isinstance(identity['inn'],str) and re.fullmatch(r'(?:[0-9]{10}|[0-9]{12})',identity['inn']) else None
             name=None if inn else identity['name'];require(inn is not None or isinstance(name,str) and bool(name.strip()))
         if not callable(company_search_hook): raise Fault(503,'server_unavailable')
-        try: result=company_search_hook(scope['target_instance_ref'],inn,name,b['cursor'],b['limit'])
+        # The search is a network call: run it off the event loop so other requests are not held up.
+        try: result=await asyncio.to_thread(company_search_hook,scope['target_instance_ref'],inn,name,b['cursor'],b['limit'])
         except Exception: raise Fault(503,'server_unavailable')
         require(isinstance(result,dict) and set(result)=={'items','next_cursor'} and isinstance(result['items'],list) and len(result['items'])<=b['limit'] and (result['next_cursor'] is None or isinstance(result['next_cursor'],str) and 0<len(result['next_cursor'])<=1024),'server_unavailable',503)
         for item in result['items']:

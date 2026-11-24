@@ -83,7 +83,8 @@ def compile_sources(db, store, snapshot, position_id):
             attachments.append({'attachment_id':f['id'],'attachment_version_id':f['version_id'],'name':f['name'],'mime':f['mime'],'size':len(data),'sha256':f['sha256']})
             if link['attach']:
                 use=db.execute('SELECT human_review,attachment FROM file_uses WHERE task_id=? AND position_id=? AND file_version_id=?',(task['id'],position_id,f['version_id'])).fetchone()
-                require(bool(use) and use['human_review']=='reviewed' and use['attachment']=='selected')
+                # Only a file chosen for the card is frozen; the operator's send is its confirmation (no separate "viewed" mark).
+                require(bool(use) and use['attachment']=='selected')
                 files.append((source_id,{'schema_version':1,'attachment_version_id':f['version_id'],'source_version_id':source_id,'name':f['name'],'size':len(data),'sha256':f['sha256'],'data':base64.b64encode(data).decode('ascii')}))
         sender=message.get('sender_chat') or message.get('from') or {};author=sender.get('title') or ' '.join(filter(None,(sender.get('first_name'),sender.get('last_name')))) or None
         sent=dt.datetime.fromtimestamp(message['date'],dt.timezone.utc).isoformat()

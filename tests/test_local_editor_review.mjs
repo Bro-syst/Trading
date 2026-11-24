@@ -47,6 +47,8 @@ const api = async (path, options = {}) => {
   if (path === '/chats/c/messages') return {items: [{id: 'm', source_version_id: 's', text: TEXT, author: 'Leo', attachments: []}]};
   if (path === '/tasks/t/messages') return {items: [], next_cursor: null};
   if (path === '/tasks/t/drafts/A' && options.method === 'PATCH') { patches.push(options.body); return {draft: {position_id: 'A', revision: 'r2'}}; }
+  if (path === '/tasks/t/links/preview') return {preview_id: 'p', preview_hash: 'h'};
+  if (path === '/tasks/t/links/apply') return {};
   throw Error(path);
 };
 const prepared = [], notices = [];
@@ -87,7 +89,7 @@ field(form(), 'bank.bik').value = '041203603'; field(form(), 'bank.bik').fire('i
 assert.equal(note.hidden, true);
 
 // "Prepare" saves what is on screen first; only exact, unchanged candidates keep their source link.
-const prepare = find(view.element, n => n.tagName === 'button' && n.textContent === 'Подготовить к записи');
+const prepare = find(view.element, n => n.tagName === 'button' && n.textContent === 'Отправить на сервер');
 await prepare.fire('click');
 await sleep();
 assert.equal(patches.length, 1);
@@ -99,13 +101,13 @@ const linked = changes.provenance.map(item => item.name).sort();
 assert.deepEqual(linked, ['bank.account', 'company.inn', 'company.name', 'invoice.number']);
 assert.equal(prepared.length, 1);
 assert.deepEqual(prepared[0][1], ['A']);
-assert.equal(view.element.className, 'editor', 'the review window folds away for the final review');
+assert.equal(view.element.className, 'editor editor-full', 'the window stays; the confirmation opens over it');
 
-// The window can be opened and folded by hand.
-await find(view.element, n => n.className === 'screen-toggle').fire('click');
-assert.equal(view.element.className, 'editor editor-full');
+// The window can be folded and opened by hand.
 await find(view.element, n => n.className === 'screen-toggle').fire('click');
 assert.equal(view.element.className, 'editor');
+await find(view.element, n => n.className === 'screen-toggle').fire('click');
+assert.equal(view.element.className, 'editor editor-full');
 view.stop();
 
 // Without the INN nothing is saved or prepared (the incoming rate is optional: the price is often negotiated); the screen says what is missing.
@@ -120,8 +122,8 @@ assert.equal(field(lackingForm, 'terms.vat_condition').value, 'Без НДС');
 assert.equal(field(lackingForm, 'terms.company_vat').value, 'НДС 20%');
 assert.match(find(lackingForm, n => n.className === 'prefill-summary').textContent, /Обязательно заполнить: ИНН\. Не найдено в тексте: Номер счёта, Сумма счёта\./);
 assert.doesNotMatch(find(lackingForm, n => n.className === 'prefill-summary').textContent, /Исходящая ставка не указана/);
-assert.equal(find(lacking.element, n => n.className === 'footer-note').textContent, 'Для записи нужны: ИНН');
-await find(lacking.element, n => n.tagName === 'button' && n.textContent === 'Подготовить к записи').fire('click');
+assert.equal(find(lacking.element, n => n.className === 'footer-note').textContent, 'Для отправки нужны: ИНН');
+await find(lacking.element, n => n.tagName === 'button' && n.textContent === 'Отправить на сервер').fire('click');
 await sleep();
 assert.deepEqual(notices.at(-1), 'Заполните обязательные поля: ИНН.');
 assert.equal(patches.length, 0);

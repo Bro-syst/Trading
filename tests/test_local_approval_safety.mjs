@@ -31,8 +31,10 @@ await approval.open({id:'task',revision:'r'},['A'],[{source_version_id:'source',
 const fileLink=find(approval.element,n=>n.textContent===' Открыть оригинал');
 assert.equal(fileLink.href,'/local/v1/files/file/preview?version_id=fv');
 assert.equal(fileLink.rel,'noopener noreferrer');
-const consent=find(approval.element,n=>n.tagName==='input'); consent.checked=true; consent.fire('change');
-await find(approval.element,n=>n.textContent==='Добавить в приложение').fire('click');
+// One explicit confirmation: no checkbox, and nothing is sent before the click.
+assert.equal(all(approval.element).filter(n=>n.tagName==='input').length,0);
+assert.equal(calls.filter(c=>c.path==='/submissions').length,0);
+await find(approval.element,n=>n.textContent==='Подтвердить и отправить').fire('click');
 assert.ok(!notices.join(' ').includes('private path'));
 const first=calls.find(c=>c.path==='/submissions').options;
 const retry=find(approval.element,n=>n.textContent==='Продолжить прежнюю запись');

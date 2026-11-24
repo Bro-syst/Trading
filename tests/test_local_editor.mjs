@@ -18,7 +18,7 @@ const detail={task,positions:[draft('A'),draft('B')],questions:[{id:'qa',positio
 detail.questions.push({id:'legacy',position_ids:['A'],text:'Старый вопрос',state:'open',blocking:true});
 detail.questions.push({id:'task-question',position_ids:[],text:'Вопрос задачи',state:'open',blocking:true,blocking_issue:{code:'task',description:'Причина задачи',blocking:true,source_refs:[]}});
 const calls=[]; const notices=[]; let questionConflict=false;
-const api=async(path,opts={})=>{ calls.push({path,opts}); if(path==='/tasks/t/questions/q0/transition' && questionConflict) { const e=new Error('conflict'); e.status=409; throw e; } if(path==='/tasks/t/history') return {items:[],next_cursor:null}; if(path.startsWith('/tasks/t/claim-composition')) { const page2=path.includes('cursor=next'); return {task_id:'t',task_revision:'r',source_version_id:'s',component_fingerprint:'hash',members:[{chat_id:page2?'other':'c',message_id:page2?'m2':'m',source_version_id:page2?'other':'s',selected:!page2}],problems:[],next_cursor:page2?null:'next'}; } if(path==='/product-groups') return {items:[]}; if(path==='/tasks/t') return detail; if(path==='/chats/c/messages') return {items:[{id:'m',source_version_id:'s',text:'text',attachments:[]}]}; if(path==='/tasks/t/messages' && opts.method==='POST') return {run_id:null}; if(path==='/tasks/t/drafts/A' && opts.method==='PATCH') return {};  if(path==='/tasks/t/messages') return {items:[{role:'user',text:'первый',position_ids:['A'],question_ids:[]}],next_cursor:'next'}; if(path==='/tasks/t/messages?cursor=next') return {items:[{role:'agent',text:'второй',position_ids:['B'],question_ids:['qb']}],next_cursor:null}; throw Error(path); };
+const api=async(path,opts={})=>{ calls.push({path,opts}); if(path==='/tasks/t/questions/q0/transition' && questionConflict) { const e=new Error('conflict'); e.status=409; throw e; } if(path==='/tasks/t/history') return {items:[],next_cursor:null}; if(path.startsWith('/tasks/t/claim-composition')) { const page2=path.includes('cursor=next'); return {task_id:'t',task_revision:'r',source_version_id:'s',component_fingerprint:'hash',members:[{chat_id:page2?'other':'c',message_id:page2?'m2':'m',source_version_id:page2?'other':'s',selected:!page2}],problems:[],next_cursor:page2?null:'next'}; } if(path==='/product-groups') return {items:[]}; if(path==='/tasks/t') return detail; if(path==='/chats/c/messages') return {items:[{id:'m',source_version_id:'s',text:'text',attachments:[]}]}; if(path==='/tasks/t/messages' && opts.method==='POST') return {run_id:null}; if(path==='/tasks/t/drafts/A' && opts.method==='PATCH') return {}; if(path==='/tasks/t/links/preview') return {preview_id:'p',preview_hash:'h'}; if(path==='/tasks/t/links/apply') return {};  if(path==='/tasks/t/messages') return {items:[{role:'user',text:'первый',position_ids:['A'],question_ids:[]}],next_cursor:'next'}; if(path==='/tasks/t/messages?cursor=next') return {items:[{role:'agent',text:'второй',position_ids:['B'],question_ids:['qb']}],next_cursor:null}; throw Error(path); };
 const view=createEditor({api,onPrepare(){},notify:e=>notices.push(String(e))});
 await view.load(task);
 const claim=find(view.element,n=>n.className==='claim-composition');
@@ -70,13 +70,17 @@ assert.ok(all(review).some(n=>n.textContent.includes('Ключ счёта не �
 assert.ok(!all(review).some(n=>['textarea','input'].includes(n.tagName)));
 const note=find(bank.element,n=>n.className.startsWith('hint bank-note'));
 assert.equal(note.className,'hint bank-note warn');
-// "Prepare" records the decision automatically, then goes on.
-await find(bank.element,n=>n.tagName==='button'&&n.textContent==='Подготовить к записи').fire('click');
+// "Send" records the decision automatically, links the message, then goes on.
+await find(bank.element,n=>n.tagName==='button'&&n.textContent==='Отправить на сервер').fire('click');
 const decision=calls.find(c=>c.path==='/tasks/t/drafts/A' && c.opts.method==='PATCH').opts.body;
 assert.equal(decision.changes.bank.decision.kind,'mismatch_reviewed'); assert.equal(decision.changes.bank.decision.account,'40700000000000000008');
 assert.equal(decision.changes.bank.decision.actor_ref,'local-operator'); assert.equal(decision.reason,decision.changes.bank.decision.reason);
 assert.ok(decision.changes.bank.decision.source.length>0);
 assert.equal(prepared,1);
+// The only message of a one-request task becomes its primary source, confirmed by the send.
+const linked=calls.find(c=>c.path==='/tasks/t/links/preview').opts.body.changes;
+assert.deepEqual(linked.map(c=>[c.source_version_id,c.attachment_version_id,c.role,c.action,c.basis]),[['s',null,'primary','confirm','user']]);
+assert.ok(calls.findIndex(c=>c.opts.method==='PATCH')<calls.findIndex(c=>c.path==='/tasks/t/links/preview'));
 bank.stop(); console.log('editor dialogue scope and bank review passed');
 detail.source_changed=true; detail.source_edits=[{message_id:'m',source_version_id:'s',current_source_version_id:'new',edited_at:null,current_text:'Новый текст'}];
 const edited=createEditor({api,onPrepare(){},notify:e=>notices.push(String(e))}); await edited.load(task);

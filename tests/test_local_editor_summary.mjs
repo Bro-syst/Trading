@@ -32,6 +32,8 @@ const api = async (path, options = {}) => {
   if (path === '/chats/c/messages') return {items: [{id: 'm', source_version_id: 's', text: 'text', attachments: []}]};
   if (path === '/tasks/t/messages') return {items: [], next_cursor: null};
   if (path === '/tasks/t/drafts/A' && options.method === 'PATCH') { patches.push(options.body); return {draft: {position_id: 'A', revision: 'r2'}}; }
+  if (path === '/tasks/t/links/preview') return {preview_id: 'p', preview_hash: 'h'};
+  if (path === '/tasks/t/links/apply') return {};
   throw Error(path);
 };
 
@@ -51,7 +53,7 @@ assert.ok(!all(form(view)).some(n => n.tagName === 'label' && n.className === 'f
 assert.match(text(find(view.element, n => n.className === 'editor-header') ), /входящая ставка: не указана/);
 assert.doesNotMatch(find(view.element, n => n.className === 'footer-note' || n.className === 'editor-footer').textContent, /Входящая ставка/);
 // "Prepare" is not refused for the missing rate.
-await find(view.element, n => n.tagName === 'button' && n.textContent === 'Подготовить к записи').fire('click');
+await find(view.element, n => n.tagName === 'button' && n.textContent === 'Отправить на сервер').fire('click');
 await new Promise(resolve => setTimeout(resolve, 0));
 assert.equal(prepared.length, 1, 'a position without a rate goes to the final review');
 assert.ok(!notices.some(message => /обязательные/.test(message)));

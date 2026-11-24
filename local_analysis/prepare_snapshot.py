@@ -71,7 +71,8 @@ def build_snapshot(db,store,task,position_ids,target):
     """Return {snapshot, blocking, warnings}; caller holds one local transaction.
 
     Target must already be capability-checked by the caller. Missing company
-    resolution and unperformed bank/file checks are explicit blocking issues.
+    resolution and an unperformed bank check are explicit blocking issues; a stale
+    DaData assessment is a warning and is left out of the snapshot.
     It is not a user confirmation or an authorization to write externally.
     """
     _require(isinstance(position_ids,list) and position_ids and all(isinstance(x,str) for x in position_ids) and len(set(position_ids))==len(position_ids),'invalid_input',422)
@@ -97,7 +98,7 @@ def build_snapshot(db,store,task,position_ids,target):
     index=store.archive.index();hashes={r['version_id']:r['source_hash'] for r in db.execute('SELECT version_id,source_hash FROM membership WHERE task_id=?',(task['id'],))}
     for vid in task['message_versions']:
         v=index.get(vid);_require(v and v['current'] and v['chat_id']==task['chat_id'] and hashes.get(vid)==v['sha256'])
-    positions=[];blocking=[]
+    positions=[];blocking=[];position_warnings=[]
     for pid in position_ids:
         row=db.execute('SELECT data FROM drafts WHERE task_id=? AND id=?',(task['id'],pid)).fetchone()
         if not row: raise Fault(404,'not_found')
@@ -127,8 +128,9 @@ def build_snapshot(db,store,task,position_ids,target):
             else:
                 f=v.get('file');_require(f and f['version_id']==link['attachment_version_id'] and f['received']=='saved' and f['version_id'] in task['file_versions'])
                 use=db.execute('SELECT human_review,attachment FROM file_uses WHERE task_id=? AND position_id=? AND file_version_id=?',(task['id'],pid,f['version_id'])).fetchone()
+                # The operator's send is the confirmation of the files it lists; a separate
+                # "viewed" mark stays in local history when given, but is not required.
                 attach=bool(use and use['attachment']=='selected')
-                if attach and (not use or use['human_review']!='reviewed'):blocking.append(_issue('file_unreviewed','Выбранный файл требует просмотра',[vid]))
                 files.append({'local_attachment_version_id':f['version_id'],'source_version_id':vid,'sha256':f['sha256'],'role':link['role'],'attach':attach,'basis':link['basis'],'decision_id':link['decision_id']})
         if sum(x['role']=='primary' for x in sources)!=1:blocking.append(_issue('source_link_required','Нужен один подтверждённый основной источник'))
         source_ids={s['local_source_version_id'] for s in sources}
@@ -175,7 +177,12 @@ def build_snapshot(db,store,task,position_ids,target):
                 resolution=candidate
         if resolution['action']=='unresolved':blocking.append(_issue('company_resolution_required','Компания требует явного решения'))
         assessment=copy.deepcopy(draft['dadata_assessment'])
-        if assessment is not None and draft['dadata_assessment_freshness']!='current':blocking.append(_issue('dadata_stale','Сверка компании устарела'))
+        # The server binds an assessment to this exact draft revision. A later edit, link or
+        # file choice makes it stale: it stays in local history but is not sent (the server
+        # accepts a position without one). The interface re-runs the check before sending.
+        if assessment is not None and (draft['dadata_assessment_freshness']!='current' or assessment.get('position_revision')!=draft['revision']):
+            assessment=None
+            position_warnings.append({**_issue('dadata_stale','Сверка DaData устарела и не будет передана; она сохранена в локальной истории'),'blocking':False})
         enrichment_provenance=[]
         for evidence in card['provenance']:
             if evidence['field'] not in ('company.name','company.inn','company.kpp','company.ogrn'):continue
@@ -196,4 +203,4 @@ def build_snapshot(db,store,task,position_ids,target):
     task_input={k:copy.deepcopy(task[k]) for k in ('title','instruction','instruction_scope','kind','source_rate','final_rate','markup_pp','chat_id','message_versions','file_versions')}
     snapshot={'id':str(uuid.uuid4()),'hash':'','task_revision':task['revision'],'target':copy.deepcopy(target),'positions':positions,'task_input':task_input}
     snapshot['hash']=snapshot_hash(snapshot)
-    return {'snapshot':snapshot,'blocking':blocking,'warnings':[]}
+    return {'snapshot':snapshot,'blocking':blocking,'warnings':position_warnings}

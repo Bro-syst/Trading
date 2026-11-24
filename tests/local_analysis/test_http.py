@@ -180,7 +180,7 @@ class HttpTest(unittest.TestCase):
                 capture=coordinator.capture(task_id,current['revision']);self.assertEqual(coordinator.apply(task_id,current['revision'],capture,lambda db,task:None)[1],'current')
                 with app.state.store.transaction() as db:result=build_snapshot(db,app.state.store,app.state.store.task(db,task_id),[draft_a['position_id']],target)
                 self.assertEqual(result['snapshot']['positions'][0]['enrichment']['company_resolution']['action'],'use_existing')
-                # The INN and the incoming rate are required; without them the position is not ready.
+                # The INN is required (the incoming rate is not); without it the position is not ready.
                 self.assertEqual([x['code'] for x in result['blocking']],['missing_inn'])  # unit-tested in test_required_fields
                 self.assertEqual(result['blocking'][0]['code'],'missing_inn')
                 # Preparation must preserve the draft exactly and block missing,
@@ -195,6 +195,24 @@ class HttpTest(unittest.TestCase):
                         prepared = build_snapshot(db, app.state.store, app.state.store.task(db,task_id), [draft_a['position_id']], target)
                         self.assertEqual('invalid_rates' in [x['code'] for x in prepared['blocking']], blocked)
                         self.assertEqual(prepared['snapshot']['positions'][0]['card']['terms']['final_rate'], final)
+                    # The send confirms the files it lists: a selected file without a "viewed" mark is attached, not blocked.
+                    db.execute("UPDATE file_uses SET human_review='unreviewed' WHERE task_id=? AND position_id=?", (task_id, draft_a['position_id']))
+                    prepared = build_snapshot(db, app.state.store, app.state.store.task(db,task_id), [draft_a['position_id']], target)
+                    self.assertNotIn('file_unreviewed', [x['code'] for x in prepared['blocking']])
+                    self.assertEqual(prepared['snapshot']['positions'][0]['files'][0]['attach'], True)
+                    # A DaData check is sent only for this exact draft revision; otherwise it is a warning and stays local.
+                    draft_revision = json.loads(original)['revision']
+                    for freshness, bound, kept in [('current', draft_revision, True), ('stale', draft_revision, False), ('current', 'older-revision', False)]:
+                        edited = json.loads(original)
+                        edited['dadata_assessment'] = {'kind': 'dadata_assessment', 'position_revision': bound, 'status': 'match'}
+                        edited['dadata_assessment_freshness'] = freshness
+                        db.execute('UPDATE drafts SET data=? WHERE task_id=? AND id=?', (json.dumps(edited), task_id, draft_a['position_id']))
+                        prepared = build_snapshot(db, app.state.store, app.state.store.task(db,task_id), [draft_a['position_id']], target)
+                        sent = prepared['snapshot']['positions'][0]['enrichment']['dadata_assessment']
+                        self.assertEqual(sent is not None, kept)
+                        self.assertNotIn('dadata_stale', [x['code'] for x in prepared['blocking']])
+                        self.assertEqual([x['code'] for x in prepared['warnings']], [] if kept else ['dadata_stale'])
+                        if not kept: self.assertFalse(prepared['warnings'][0]['blocking'])
                     db.execute('UPDATE drafts SET data=? WHERE task_id=? AND id=?', (original,task_id,draft_a['position_id']))
                 revision = json.loads(original)['revision']
                 clear = {'expected_revision':revision,'changes':{'terms':{'source_rate':None,'markup_pp':None,'final_rate':None},'provenance':[]},'reason':'Очищено оператором'}

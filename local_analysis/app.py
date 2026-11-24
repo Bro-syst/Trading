@@ -720,9 +720,13 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                 return submission_target.checked_query(instance, 'company-dadata-lookup', payload)
         if company_search_hook is None:
             def company_search_hook(instance, inn, name, cursor, limit):
-                return submission_target.checked_query(instance, 'company-find', {
+                result = submission_target.checked_query(instance, 'company-find', {
                     'schema_version': 3, 'inn': inn, 'name': name, 'cursor': cursor, 'limit': limit,
                 })
+                # The server answers with its schema version besides the page; the local route takes the page only.
+                if isinstance(result, dict) and result.get('schema_version') == 3:
+                    result = {key: value for key, value in result.items() if key != 'schema_version'}
+                return result
         if prior_card_hook is None:
             def prior_card_hook(scope, filters):
                 instance = scope['target_instance_ref']
