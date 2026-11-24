@@ -1,7 +1,7 @@
 import {checkRates} from './rates.mjs';
 /** Workspace for one task. All values returned by the service are rendered as text. */
 import {renderCompanyData} from './company-details.mjs';
-import {highlightParts, planPrefill, VAT_VALUES} from './prefill.mjs';
+import {DELIVERY_VALUES, highlightParts, planPrefill, VAT_VALUES} from './prefill.mjs';
 
 export function suggestSelection(identity, candidate) {
   const company = {};
@@ -659,6 +659,8 @@ export function createEditor({ api, onPrepare, notify }) {
       // The portal's own list; an empty choice leaves the VAT untouched.
       'terms.vat_condition': [['', 'Не менять / не указан'], ...VAT_VALUES.map(value => [value, value])],
       'terms.company_vat': [['', 'Не менять / не указан'], ...VAT_VALUES.map(value => [value, value])],
+      // The card's own list of delivery terms: the server takes exactly these values.
+      'terms.delivery_original': [['', 'Не указан'], ...DELIVERY_VALUES.map(value => [value, value])],
       'terms.delivery_day_type': [['', 'не указан'], ['working', 'рабочие'], ['calendar', 'календарные'], ['unspecified', 'не уточнено']],
     };
     const makeRow = key => {

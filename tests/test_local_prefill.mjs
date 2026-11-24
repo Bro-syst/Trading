@@ -79,3 +79,16 @@ assert.equal(derived.get('terms.source_rate_original').value, '7,5%');
 assert.equal(planPrefill([claim('terms.source_rate', '8'), claim('terms.source_rate_original', '7,5%')], ['terms.source_rate', 'terms.source_rate_original']).get('terms.source_rate').value, '8');
 assert.equal(planPrefill([claim('terms.source_rate_original', '7,5% + 1')], ['terms.source_rate', 'terms.source_rate_original']).has('terms.source_rate'), false);
 console.log('prefill: incoming rate from the price wording passed');
+
+// Delivery wordings become items of the card's list ("Выдача"); anything unclear is flagged, not guessed.
+import {DELIVERY_VALUES, deliveryValue} from '../local_analysis/static/prefill.mjs';
+assert.deepEqual(DELIVERY_VALUES, ['День в день', 'Следующий день', 'Через день', '3 - 4 дня']);
+for (const [raw, expected] of [['День в день', 'День в день'], ['в тот же день', 'День в день'], ['сегодня', 'День в день'], ['Следующий день', 'Следующий день'],
+  ['на следующий день', 'Следующий день'], ['завтра', 'Следующий день'], ['Т+1', 'Следующий день'], ['Через день', 'Через день'], ['через 1 день', 'Через день'],
+  ['послезавтра', 'Через день'], ['Т+2', 'Через день'], ['3 - 4 дня', '3 - 4 дня'], ['3-4 дня', '3 - 4 дня'], ['3–4 дня', '3 - 4 дня'], ['три-четыре дня', '3 - 4 дня'],
+  ['скоро', null], ['5 дней', null], ['', null]]) {
+  assert.equal(deliveryValue(raw), expected, String(raw));
+}
+assert.deepEqual(normalize('terms.delivery_original', 'на следующий день'), {value: 'Следующий день', ok: true});
+assert.deepEqual(normalize('terms.delivery_original', 'как договоримся'), {value: 'как договоримся', ok: false});
+console.log('prefill: delivery list passed');

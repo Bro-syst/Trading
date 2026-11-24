@@ -275,3 +275,14 @@ mark { background: #fff0a8; color: inherit; border-radius: 3px; padding: 0 2px; 
 .material time { margin-left: 8px; color: var(--muted); font-size: .82rem; }
 .field.required > span { font-weight: 700; }
 .editor-footer .footer-note { align-self: center; color: #8a5a00; font-size: .88rem; }
+
+/* Selection bar: under the feed by default; in the right column, pinned, on a wide screen. */
+.selection-slot { display: contents; }
+@media (min-width: 1001px) {
+  .review-slot { align-self: stretch; align-content: start; }
+  #selection-slot { position: sticky; top: 76px; z-index: 6; }
+  #selection-slot:has(> .selection-slot:empty) { display: none; }
+  /* While a task is open the bar scrolls away with it, so it never covers the form. */
+  .review-slot:has(#editor-slot .editor:not([hidden])) #selection-slot { position: static; }
+  #selection-slot .selection-panel { position: static; box-shadow: var(--shadow); background: var(--surface); }
+}

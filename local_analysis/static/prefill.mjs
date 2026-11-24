@@ -31,6 +31,22 @@ export function vatValue(raw) {
   return number && ['22', '20', '10', '7', '5', '0'].includes(number) ? `НДС ${number}%` : null;
 }
 
+// The same list as the main application (the card's "Выдача"; web_core accepts exactly these values).
+export const DELIVERY_VALUES = ['День в день', 'Следующий день', 'Через день', '3 - 4 дня'];
+
+/** The list item a recognised delivery wording stands for, or null when it is not clear. */
+export function deliveryValue(raw) {
+  const text = String(raw ?? '').trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+  if (!text) return null;
+  const exact = DELIVERY_VALUES.find(value => value.toLowerCase() === text);
+  if (exact) return exact;
+  if (/3\s*[-–—]\s*4|3\s*(?:или|до)\s*4|три\s*[-–—]?\s*четыре/.test(text)) return '3 - 4 дня';
+  if (/день\s*в\s*день|в\s*тот\s*же\s*день|в\s*день\s*обращения|сегодня/.test(text)) return 'День в день';
+  if (/через\s*(?:1\s*|один\s*)?день|послезавтра|(?:^|\s)т\s*\+\s*2(?:\s|$)|(?:^|\s)t\s*\+\s*2(?:\s|$)/.test(text)) return 'Через день';
+  if (/следующ|завтра|на\s*след|(?:^|\s)[тt]\s*\+\s*1(?:\s|$)/.test(text)) return 'Следующий день';
+  return null;
+}
+
 const pad = value => String(value).padStart(2, '0');
 
 /** One candidate value in the form's format: {value, ok}. `ok: false` keeps the raw text so the operator can fix it. */
@@ -55,6 +71,10 @@ export function normalize(key, raw) {
   }
   if (VAT_KEYS.has(key)) {
     const value = vatValue(text);
+    return value ? {value, ok: true} : {value: text, ok: false};
+  }
+  if (key === 'terms.delivery_original') {
+    const value = deliveryValue(text);
     return value ? {value, ok: true} : {value: text, ok: false};
   }
   if (key === 'terms.color') {

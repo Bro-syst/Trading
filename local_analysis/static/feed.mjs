@@ -148,7 +148,9 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   intakeButton.addEventListener('click', () => { intake.toggle(); });
   sidebar.append(sidebarTitle, sidebarHint, chatTools, intakeButton, chatList);
   const main = element('div', 'feed-main');
-  main.append(intake.element, panel);
+  // The selection bar has its own slot: under the feed on a narrow screen, in the right column on a wide one.
+  const selectionSlot = element('div', 'selection-slot');
+  main.append(intake.element, panel, selectionSlot);
   layout.append(sidebar, main);
   root.append(dayBar, layout, undoBar);
   const state = {
@@ -1081,6 +1083,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const chat = activeChat();
     if (!chat) {
       panel.append(element('div', 'empty-state', 'Выберите чат, чтобы просмотреть сообщения.'));
+      selectionSlot.replaceChildren();
       return;
     }
     const heading = element('div', 'feed-heading');
@@ -1179,7 +1182,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       ? `За ${formatDay(dayFilter.day)} сообщений нет. Выберите другой день или «Все дни».`
       : emptyFilterText[state.filter] || 'Нет сообщений для выбранного фильтра.'));
     if (state.nextCursor) list.append(action('Показать ещё сообщения', more, 'button-secondary'));
-    panel.append(list, ...renderParameters());
+    panel.append(list);
+    selectionSlot.replaceChildren(...renderParameters());
   }
   function renderUndo() {
     undoBar.replaceChildren();
@@ -1193,7 +1197,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   chatSearch.addEventListener('input', () => { state.chatQuery = chatSearch.value; renderChats(); });
   chatSort.addEventListener('change', () => { state.chatSort = chatSort.value; renderChats(); });
   render();
-  return {element: root, stop, load: async (chatId) => {
+  return {element: root, selectionElement: selectionSlot, dockSelection: () => main.append(selectionSlot), stop, load: async (chatId) => {
     start();
     const next = chatId || null;
     if (next !== state.active) {

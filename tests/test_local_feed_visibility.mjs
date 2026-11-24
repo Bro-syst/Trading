@@ -124,5 +124,11 @@ find(toast(), n => n.tagName === 'button' && n.textContent === 'Вернуть')
 await sleep();
 assert.equal(requests.at(-1).messages.length, 2);
 assert.equal(requests.at(-1).action, 'reopen');
+// The selection bar has its own slot (the right column on a wide screen), not the scrolling feed panel.
+const panelNode = find(feed.element, n => n.className === 'feed-panel');
+assert.ok(!has(panelNode, n => n.className === 'selection-panel'));
+assert.ok(has(feed.selectionElement, n => n.className === 'selection-panel'));
+feed.dockSelection();
+assert.ok(has(feed.element, n => n === feed.selectionElement));
 feed.stop();
 console.log('feed visibility: categories, filters with counters, quick hide with undo and restore passed');

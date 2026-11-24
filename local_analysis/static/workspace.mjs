@@ -88,6 +88,11 @@ const approval = createApproval({api, notify, onSaved: async () => {
   }
 }});
 byId('feed-slot').append(feed.element);
+// On a wide screen the selection bar stays in the right column while the feed scrolls; on a narrow one it sits under the feed.
+const wideScreen = matchMedia('(min-width: 1001px)');
+const placeSelection = () => { if (wideScreen.matches) byId('selection-slot').append(feed.selectionElement); else feed.dockSelection(); };
+placeSelection();
+wideScreen.addEventListener('change', placeSelection);
 byId('editor-slot').append(editor.element);
 byId('approval-slot').append(approval.element);
 

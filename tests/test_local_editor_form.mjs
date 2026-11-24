@@ -70,6 +70,10 @@ const colour = field(form(), 'terms.color');
 assert.equal(colour.tagName, 'select');
 assert.deepEqual(colour.children.map(n => n.value), ['', 'green', 'yellow']);
 assert.equal(field(form(), 'terms.delivery_day_type').tagName, 'select');
+// The delivery term is the card's list, and an old free-text value stays visible instead of being lost.
+const delivery = field(form(), 'terms.delivery_original');
+assert.equal(delivery.tagName, 'select');
+assert.deepEqual(all(delivery).filter(n => n.tagName === 'option').map(n => n.value), ['', 'День в день', 'Следующий день', 'Через день', '3 - 4 дня']);
 
 // A value in a rare field opens the fold; the invoice block follows the type.
 positions = [position(card({terms: {...card().terms, delivery_days_min: '2', color: 'Зелёный'}}))];
