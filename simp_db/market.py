@@ -165,20 +165,20 @@ def cmd_context(args):
         'stats': {k: meta[k] for k in ('chats', 'companies', 'groups', 'offers')},
         'chats': [{'id': c['id'], 'name': c['name'], 'platform': c['platform'], 'offers': c['offers'], 'last_date': c['last_date'], 'archived': c['archived']} for c in chats],
         'groups': [{'name': g['name'], 'aliases': g['aliases']} for g in groups],
-        'vat_values': meta['vat_values'], 'colors': meta['colors'], 'statuses': meta['statuses'], 'platforms': meta['platforms'],
+        'vat_values': meta['vat_values'], 'colors': meta['colors'], 'statuses': meta['statuses'], 'platforms': meta['platforms'], 'request_types': meta['request_types'],
         'recent_companies': [{'id': c['id'], 'name': c['name'], 'inn': c['inn'], 'offers': c['offers'], 'last_date': c['last_date']} for c in companies],
         'files_dir': meta.get('files_dir'),
         'offer_json': {
             'date': 'ГГГГ-ММ-ДД, обязательно', 'chat_id': 'число существующего чата', 'chat_name': 'название нового чата (если chat_id не указан)', 'chat_platform': 'telegram|whatsapp|other',
             'company_name': 'обязательно', 'inn': '10 или 12 цифр либо пусто', 'groups': ['названия или синонимы групп'],
             'rates': [{'percent': 'число или пусто', 'delivery': 'срок/условие дословно'}], 'vat': 'одно из vat_values или пусто', 'min_amount': 'текст',
-            'payment_terms': 'текст', 'color': 'green|yellow|red|unknown', 'status': 'check|actual|archive', 'source_ref': 'откуда взято', 'raw_text': 'исходный текст дословно', 'note': 'текст',
+            'request_type': 'receive_payment (по умолчанию, можно не указывать) или send_payment; ставьте send_payment только если источник прямо говорит, что оплату нужно отправить', 'payment_terms': 'текст', 'color': 'green|yellow|red|unknown', 'status': 'check|actual|archive', 'source_ref': 'откуда взято', 'raw_text': 'исходный текст дословно', 'note': 'текст',
             'supersedes_id': 'id прежнего предложения этой компании, если это новая версия'},
     })
 
 
 def slim(offer):
-    keys = ('id', 'uid', 'date', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'note', 'supersedes_id', 'client_text', 'dry_run')
+    keys = ('id', 'uid', 'date', 'request_type', 'vat', 'min_amount', 'payment_terms', 'color', 'status', 'source_ref', 'note', 'supersedes_id', 'client_text', 'dry_run')
     item = {k: offer[k] for k in keys if k in offer}
     item.update(chat=offer['chat']['name'], company=offer['company']['name'], inn=offer['company']['inn'], groups=[g['name'] for g in offer['groups']],
                 rates=offer['rates'], files=[f['name'] for f in offer.get('files', [])], days=offer.get('days', []))

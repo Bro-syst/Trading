@@ -431,6 +431,105 @@ class Versions(unittest.TestCase):
             store.save_offer(self.conn, offer(rates=[{'percent': 'много', 'delivery': ''}]))
 
 
+class RequestType(unittest.TestCase):
+    def setUp(self):
+        folder, self.path, _ = make_db(seed=False)
+        self.addCleanup(folder.cleanup)
+        self.conn = store.connect(self.path)
+
+    def test_default_is_receive_payment_and_the_field_is_optional(self):
+        saved = store.save_offer(self.conn, offer(company='ООО Тип'))
+        self.assertEqual(saved['request_type'], 'receive_payment')
+        # Пустое значение — тоже значение по умолчанию; правка других полей тип не меняет.
+        self.assertEqual(store.save_offer(self.conn, offer(company='ООО Пусто', request_type=''))['request_type'], 'receive_payment')
+        sent = store.save_offer(self.conn, offer(company='ООО Отправка', request_type='send_payment'))
+        self.assertEqual(sent['request_type'], 'send_payment')
+        edited = store.save_offer(self.conn, {'note': 'проверить'}, offer_id=sent['id'])
+        self.assertEqual(edited['request_type'], 'send_payment')
+        changed = store.save_offer(self.conn, {'request_type': 'receive_payment'}, offer_id=sent['id'])
+        self.assertEqual(changed['request_type'], 'receive_payment')
+        for wrong in ('pay', 5, ['send_payment'], 'Получить оплату'):
+            with self.assertRaises(store.ValidationError):
+                store.save_offer(self.conn, offer(company='ООО Плохой', request_type=wrong))
+
+    def test_type_is_internal_and_never_reaches_the_text_for_recipients(self):
+        for kind, label in (('receive_payment', 'Получить оплату'), ('send_payment', 'Отправить оплату')):
+            saved = store.save_offer(self.conn, offer(company='ООО Рассылка ' + str(len(kind)), request_type=kind, vat='НДС 22%', color='green'))
+            for text in (saved['client_text'], saved['full_text']):
+                for word in (label, kind, 'Тип запроса', 'оплату'):
+                    self.assertNotIn(word, text)
+        # Тип не меняет текст: две карточки с разными типами дают одинаковый текст, кроме названия компании.
+        a = store.save_offer(self.conn, offer(company='ООО Одинаково', request_type='receive_payment', vat='НДС 20%'))
+        b = store.save_offer(self.conn, offer(company='ООО Одинаково', request_type='send_payment', vat='НДС 20%'))
+        self.assertEqual(a['client_text'], b['client_text'])
+
+    def test_filter_audit_and_repeat(self):
+        a = store.save_offer(self.conn, offer(company='ООО Получить'))
+        b = store.save_offer(self.conn, offer(company='ООО Отправить', request_type='send_payment'))
+        names = lambda filters: [o['company']['name'] for o in store.list_offers(self.conn, filters)['items']]
+        self.assertEqual(names({'request_type': 'send_payment'}), ['ООО Отправить'])
+        self.assertEqual(names({'request_type': 'receive_payment'}), ['ООО Получить'])
+        self.assertEqual(len(names({})), 2)
+        with self.assertRaises(store.ValidationError):
+            store.list_offers(self.conn, {'request_type': 'другое'})
+        store.save_offer(self.conn, {'request_type': 'receive_payment'}, offer_id=b['id'])
+        entry = json.loads(self.conn.execute("SELECT data FROM audit_log WHERE entity_id=? AND action='update'", (b['id'],)).fetchone()[0])
+        self.assertEqual(entry['before']['request_type'], 'send_payment')
+        again = store.save_offer(self.conn, {**offer(company='ООО Отправить', request_type='send_payment')}, supersedes_id=a['id'])
+        self.assertEqual(again['request_type'], 'send_payment')
+
+    def test_export_import_carries_the_type_and_old_files_get_the_default(self):
+        store.save_offer(self.conn, offer(company='ООО Отправка', request_type='send_payment'))
+        store.save_offer(self.conn, offer(company='ООО Получение'))
+        data = store.export_all(self.conn)
+        self.assertEqual({o['request_type'] for o in data['offers']}, {'send_payment', 'receive_payment'})
+        folder, other_path, _ = make_db(seed=False)
+        self.addCleanup(folder.cleanup)
+        target = store.connect(other_path)
+        store.import_all(target, data, dry_run=False)
+        self.assertEqual({o['company']['name']: o['request_type'] for o in store.list_offers(target, {})['items']},
+                         {'ООО Отправка': 'send_payment', 'ООО Получение': 'receive_payment'})
+        for item in data['offers']:  # файл прежнего выпуска без поля
+            item.pop('request_type')
+        folder2, third_path, _ = make_db(seed=False)
+        self.addCleanup(folder2.cleanup)
+        third = store.connect(third_path)
+        store.import_all(third, data, dry_run=False)
+        self.assertEqual({o['request_type'] for o in store.list_offers(third, {})['items']}, {'receive_payment'})
+        data['offers'][0]['request_type'] = 'мусор'
+        folder3, fourth_path, _ = make_db(seed=False)
+        self.addCleanup(folder3.cleanup)
+        with self.assertRaises(store.ValidationError):
+            store.import_all(store.connect(fourth_path), data, dry_run=True)
+
+    def test_migration_from_schema_4_keeps_records_and_adds_the_default(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / 'old.db'
+        old_schema = store.SCHEMA.replace("request_type TEXT NOT NULL DEFAULT 'receive_payment' CHECK (request_type IN ('receive_payment','send_payment')),\n    ", '')
+        self.assertNotIn('request_type', old_schema)
+        conn = store.connect(path)
+        with store.transaction(conn):
+            for statement in old_schema.split(';\n'):
+                if statement.strip():
+                    conn.execute(statement)
+            chat = store.get_or_create_chat(conn, 'Чат', 'telegram')
+            company = store.get_or_create_company(conn, 'ООО Старая', '')
+            conn.execute("INSERT INTO offers(uid,chat_id,company_id,date,created_at,updated_at) VALUES ('u1',?,?,'2026-11-20','t','t')", (chat, company))
+            conn.execute('PRAGMA user_version=4')
+        conn.close()
+        report = store.init_db(path, CATALOG, None)
+        self.assertTrue(report['backup'].endswith('.before-v5.bak'))
+        self.assertTrue(Path(report['backup']).exists())
+        conn = store.connect(path)
+        self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], store.SCHEMA_VERSION)
+        items = store.list_offers(conn, {})['items']
+        self.assertEqual([(o['company']['name'], o['request_type']) for o in items], [('ООО Старая', 'receive_payment')])
+        store.save_offer(conn, offer(company='ООО Новая', request_type='send_payment'))
+        with self.assertRaises(sqlite3.IntegrityError):  # ограничение значений действует и после миграции
+            conn.execute("UPDATE offers SET request_type='x' WHERE uid='u1'")
+
+
 class ExportImport(unittest.TestCase):
     def test_round_trip_into_another_database_without_duplicates(self):
         folder, path, _ = make_db()
