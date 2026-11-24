@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/core/auth/useAuth'
 import type { ApiError } from '@/core/api/errors'
 import { cardSchema } from '../model/tradingSchema'
+import { requestTypeLabels, requestTypeOf, requestTypes, type RequestType } from '../model/requestType'
 import { CardDetails } from './CardDetails'
 import { unknownLabels } from '../model/unknownLabels'
 import { bankKeyLabels, bankKeyStatus } from '../model/bankKey'
@@ -21,6 +22,7 @@ type Revision = {
   review_revision: number | null
 }
 type Saved = {
+  requestType?: RequestType
   offerType?: 'company' | 'invoice'
   fields: Fields
   invoice?: Partial<Record<InvoiceField, string>>
@@ -98,6 +100,7 @@ const savedSchema = z
       .strict(),
     blocked: z.boolean(),
     damaged: z.boolean().optional(),
+    requestType: z.enum(requestTypes).optional(),
     offerType: z.enum(['company', 'invoice']).optional(),
     comment: z.string().optional(),
     review: z.boolean().optional(),
@@ -257,6 +260,7 @@ function Editor({
       saved.blocked ||
       (!Object.keys(saved.fields).length &&
         !Object.keys(saved.invoice ?? {}).length &&
+        saved.requestType === undefined &&
         saved.offerType === undefined &&
         saved.comment === undefined &&
         saved.review === undefined &&
@@ -271,6 +275,7 @@ function Editor({
     )
       return
     const changes: {
+      request_type?: RequestType
       offer_type?: 'company' | 'invoice'
       invoice?: Record<string, string | null>
       client_fields?: Record<string, string | null>
@@ -283,6 +288,7 @@ function Editor({
       company_vat?: string
       classification?: { groups: string[]; color: string | null; groups_changed: boolean; color_changed: boolean }
     } = {}
+    if (saved.requestType !== undefined) changes.request_type = saved.requestType
     if (saved.offerType !== undefined) changes.offer_type = saved.offerType
     if (Object.keys(saved.invoice ?? {}).length && view.offer_type === 'company' && saved.offerType !== 'invoice') {
       setMessage('Данные счёта сохранены в черновике. Выберите тип «Оплата счёта» или явно удалите изменения счёта.')
@@ -519,6 +525,24 @@ function Editor({
         }}
       >
         <fieldset disabled={busy || saved.blocked || external || cardInflight.has(storageKey)}>
+          <label>
+            Тип запроса
+            <select
+              value={saved.requestType ?? requestTypeOf(view.request_type)}
+              onChange={(e) => {
+                const next = { ...saved }
+                if (e.target.value === requestTypeOf(view.request_type)) delete next.requestType
+                else next.requestType = requestTypeOf(e.target.value)
+                persist(next)
+              }}
+            >
+              {requestTypes.map((value) => (
+                <option key={value} value={value}>
+                  {requestTypeLabels[value]}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Тип предложения
             <select
@@ -845,6 +869,7 @@ function Editor({
             cardInflight.has(storageKey) ||
             (!Object.keys(saved.fields).length &&
               !Object.keys(saved.invoice ?? {}).length &&
+              saved.requestType === undefined &&
               saved.offerType === undefined &&
               saved.comment === undefined &&
               saved.review === undefined &&
@@ -939,6 +964,7 @@ function Editor({
             onClick={() => {
               const next = { ...saved, base: revision(latest), blocked: false, damaged: false }
               if (next.offerType === latest.offer_type) delete next.offerType
+              if (next.requestType === requestTypeOf(latest.request_type)) delete next.requestType
               if (!persist(next)) return
               setView(latest)
               setLatest(null)

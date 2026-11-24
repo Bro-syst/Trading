@@ -81,6 +81,26 @@ test('creates a company offer with the catalog and renders returned card through
   )
   expect(sessionStorage.getItem('trading-create-pending-v2:account-a:user-a')).toBeNull()
 })
+test('the request type is the first field of the form: receive payment by default, send payment when chosen', async () => {
+  api.post.mockResolvedValue({ data: { item, term_id: item.term_id, invoice_id: null, duplicate: false } })
+  mount(vi.fn())
+  const select = screen.getByLabelText('Тип запроса')
+  expect(select).toHaveValue('receive_payment')
+  expect(select.closest('form')!.querySelector('select, input')).toBe(select)
+  await fill()
+  await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+  expect(api.post.mock.calls[0][1]).toEqual(expect.objectContaining({ request_type: 'receive_payment' }))
+})
+test('a chosen send payment type is sent with the new offer', async () => {
+  api.post.mockResolvedValue({ data: { item, term_id: item.term_id, invoice_id: null, duplicate: false } })
+  mount(vi.fn())
+  await userEvent.selectOptions(screen.getByLabelText('Тип запроса'), 'send_payment')
+  await fill()
+  await userEvent.click(screen.getByRole('button', { name: 'Создать предложение' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+  expect(api.post.mock.calls[0][1]).toEqual(expect.objectContaining({ request_type: 'send_payment' }))
+})
 test('retries the identical operation after unknown outcome, including after remount', async () => {
   api.post
     .mockRejectedValueOnce({ kind: 'network' })

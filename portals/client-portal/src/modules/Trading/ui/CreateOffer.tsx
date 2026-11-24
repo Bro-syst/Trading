@@ -4,10 +4,18 @@ import { z } from 'zod'
 import { useAuth } from '@/core/auth/useAuth'
 import { announcePersisted } from '../model/persistedState'
 import { cardSchema } from '../model/tradingSchema'
+import {
+  defaultRequestType,
+  requestTypeLabels,
+  requestTypeOf,
+  requestTypes,
+  type RequestType,
+} from '../model/requestType'
 import { DocumentUpload, validateDocumentFiles } from './DocumentUpload'
 import type { ApiError } from '@/core/api/errors'
 
 type Draft = {
+  requestType: RequestType
   offerType: '' | 'company' | 'invoice'
   invoiceNumber: string
   invoiceDate: string
@@ -48,6 +56,7 @@ import {
 import { IconButton } from './IconButton'
 const nullable = (value: string) => value.trim() || null
 const draftFor = (date: string): Draft => ({
+  requestType: defaultRequestType,
   offerType: '',
   invoiceNumber: '',
   invoiceDate: '',
@@ -125,6 +134,7 @@ function CreateOfferForm({
       const p = JSON.parse(raw)
       return {
         ...draftFor(date),
+        requestType: requestTypeOf(p.request_type),
         offerType: p.offer_type === 'invoice' ? 'invoice' : 'company',
         invoiceNumber: p.invoice?.number ?? '',
         invoiceDate: p.invoice?.date ?? '',
@@ -229,6 +239,7 @@ function CreateOfferForm({
         operation_id: crypto.randomUUID().replace(/-/g, ''),
         date: draft.date,
         chat_id: Number(draft.chat),
+        request_type: draft.requestType,
         offer_type: draft.offerType,
         company: { id: draft.companyId, name: draft.name.trim(), inn: nullable(draft.inn) },
         company_vat: nullable(draft.companyVat),
@@ -436,6 +447,16 @@ function CreateOfferForm({
         }}
       >
         <fieldset disabled={!!pending || busy}>
+          <label>
+            Тип запроса
+            <select value={draft.requestType} onChange={(e) => set('requestType', requestTypeOf(e.target.value))}>
+              {requestTypes.map((value) => (
+                <option key={value} value={value}>
+                  {requestTypeLabels[value]}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Тип предложения
             <select required value={draft.offerType} onChange={(e) => set('offerType', e.target.value)}>

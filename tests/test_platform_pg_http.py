@@ -3142,6 +3142,39 @@ class PostgreSQLHTTPParity(unittest.IsolatedAsyncioTestCase):
         async with self.engine.connect() as conn:
             self.assertEqual([tuple(row) for row in (await conn.execute(text(query))).all()], histories)
 
+    async def test_pg_card_request_type_matches_sqlite_and_never_changes_client_text(self):
+        day, browser, old = await self._configure_card_edit()
+        path = '/api/terms/1/card'
+
+        async def current():
+            status, result = await self.asgi('/api/search?date=' + day, {}, browser, method='GET')
+            self.assertEqual(status, 200)
+            return result['results'][0]
+
+        async def compare(payload, status):
+            pg = await self.asgi(path, payload, browser)
+            self.assertEqual(pg[0], status, pg)
+            with closing(http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=10)) as conn:
+                conn.request('POST', path, json.dumps(payload), {'Content-Type': 'application/json', **old})
+                reply = conn.getresponse()
+                self.assertEqual(pg, (reply.status, json.loads(reply.read())))
+            return pg[1]
+
+        item = await current()
+        self.assertEqual(item['request_type'], 'receive_payment')
+        sent = await compare(self._card_write_payload(item, {'request_type': 'send_payment'}), 200)
+        result = sent['item']
+        self.assertEqual(result['request_type'], 'send_payment')
+        self.assertEqual(result['version'], item['version'])
+        self.assertEqual(result['public_text'], item['public_text'])
+        self.assertEqual((await current())['request_type'], 'send_payment')
+        again = await compare(self._card_write_payload(result, {'request_type': 'send_payment'}), 200)
+        self.assertEqual(again['item'], result)
+        for bad in ('', None, 'refund', 1):
+            await compare(self._card_write_payload(result, {'request_type': bad}), 409)
+        back = await compare(self._card_write_payload(result, {'request_type': 'receive_payment'}), 200)
+        self.assertEqual(back['item']['request_type'], 'receive_payment')
+
     async def test_pg_card_edit_rolls_back_both_sections_and_serializes_field_edits(self):
         import platform_pg_card_edit
 

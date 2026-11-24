@@ -42,6 +42,31 @@ class CardSave(unittest.TestCase):
             self.assertEqual(item['terms']['rate'],original['rate'])
             db.commit()
 
+    def test_request_type_defaults_saves_and_never_touches_client_text(self):
+        with closing(core.connect(self.root)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            x=self.item(db)
+            self.assertEqual(x['request_type'],'receive_payment')
+            core.save_public_text(db,self.root,self.old_tid,{'date':DAY,'version':x['version'],'revision':None,'text':'Ручные условия'})
+            x=self.item(db)
+            item=core.save_card(db,self.root,self.old_tid,self.payload(x,{'request_type':'send_payment'}))['item']
+            self.assertEqual(item['request_type'],'send_payment')
+            self.assertEqual(item['version'],x['version'])
+            self.assertEqual(item['public_text']['text'],'Ручные условия')
+            self.assertFalse(item['public_text']['stale'])
+            self.assertEqual(item['public_text']['revision'],x['public_text']['revision'])
+            self.assertNotIn('send_payment',item['public_text']['preview'])
+            self.assertEqual(item['client_fields'],x['client_fields'])
+            events=db.execute("SELECT count(*) FROM history WHERE entity='request_type' AND entity_id=?",(self.old_tid,)).fetchone()[0]
+            same=core.save_card(db,self.root,self.old_tid,self.payload(item,{'request_type':'send_payment'}))['item']
+            self.assertEqual(same['version'],item['version'])
+            self.assertEqual(db.execute("SELECT count(*) FROM history WHERE entity='request_type' AND entity_id=?",(self.old_tid,)).fetchone()[0],events)
+            back=core.save_card(db,self.root,self.old_tid,self.payload(same,{'request_type':'receive_payment'}))['item']
+            self.assertEqual(back['request_type'],'receive_payment')
+            for bad in ('', None, 'refund', 1):
+                with self.assertRaises(ValueError):core.save_card(db,self.root,self.old_tid,self.payload(back,{'request_type':bad}))
+            db.commit()
+
     def test_internal_fields_and_groups_keep_manual_text_current(self):
         with closing(core.connect(self.root)) as db:
             db.execute('BEGIN IMMEDIATE')

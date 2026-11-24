@@ -36,6 +36,18 @@ class ManualCreate(unittest.TestCase):
             with self.assertRaises(ValueError):core.create_manual_offer(db,self.root,{**p,'comment':'Изменено'})
             db.commit()
 
+    def test_request_type_is_optional_and_defaults_to_receive_payment(self):
+        with closing(core.connect(self.root)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            created=core.create_manual_offer(db,self.root,self.data())
+            self.assertEqual(created['item']['request_type'],'receive_payment')
+            self.assertEqual(db.execute("SELECT count(*) FROM history WHERE entity='request_type'").fetchone()[0],0)
+            send=core.create_manual_offer(db,self.root,{**self.data(),'operation_id':'manual_create_test_002','request_type':'send_payment'})
+            self.assertEqual(send['item']['request_type'],'send_payment')
+            self.assertNotIn('send_payment',send['item']['public_text']['preview'])
+            with self.assertRaises(ValueError):core.create_manual_offer(db,self.root,{**self.data(),'operation_id':'manual_create_test_003','request_type':'refund'})
+            db.rollback()
+
     def test_invoice_is_linked_explicitly(self):
         with closing(core.connect(self.root)) as db:
             db.execute('BEGIN IMMEDIATE')

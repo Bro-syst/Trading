@@ -12,7 +12,7 @@ import trading as t
 import web_core as core
 
 
-CARD_SECTIONS = {'source_rate', 'markup', 'client_fields', 'vat_condition', 'classification', 'client_comment', 'review', 'company', 'company_vat', 'invoice', 'offer_type'}
+CARD_SECTIONS = {'source_rate', 'markup', 'client_fields', 'request_type', 'vat_condition', 'classification', 'client_comment', 'review', 'company', 'company_vat', 'invoice', 'offer_type'}
 
 
 class UnsupportedPositionVersion(agent_api.Conflict, ValueError):
@@ -54,6 +54,8 @@ async def save_card(session, root, term_id, payload):
         t.require(isinstance(fields, dict), 'Неверные изменяемые поля')
         fields = core.normalize_client_field_changes(dict(fields))
         item = await _edit_fields(session, root, item, fields)
+    if 'request_type' in changes:
+        item = await _edit_request_type(session, root, item, core.validate_request_type(changes['request_type']))
     if 'vat_condition' in changes:
         value = changes['vat_condition']
         t.require(isinstance(value, str) and value in core.VAT_VALUES, 'Неверное условие НДС')
@@ -209,6 +211,14 @@ async def _edit_fields(session, root, item, fields):
             await _history(session, 'public_text', term_id, 'save', revision)
             updated = await _current_card(session, root, date, term_id)
     return updated
+
+
+async def _edit_request_type(session, root, item, value):
+    # An internal mark of the card: it neither changes nor stales the text that is sent to clients.
+    if value == item['request_type']:
+        return item
+    await _history(session, 'request_type', item['term_id'], 'set', core.request_type_event(item, value))
+    return await _current_card(session, root, item['date'], item['term_id'])
 
 
 async def _edit_vat(session, root, item, value):

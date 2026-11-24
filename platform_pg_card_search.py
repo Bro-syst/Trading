@@ -77,7 +77,8 @@ async def _card(session, root, filters, row, invoice, risks):
         'inn': row['inn'], 'inn_status': row['inn_status'],
         'identity_confirmation': core.confirmation_metadata(identity),
         'company_vat': await platform_pg_offer_fields.company_vat(session, company_id),
-        'vat_condition': condition, 'terms': term, 'client_fields': fields, 'groups_stale': groups_stale,
+        'vat_condition': condition, 'terms': term, 'client_fields': fields,
+        'request_type': core.request_type_value(edits['request_type_data']), 'groups_stale': groups_stale,
         **await platform_pg_offer_fields.price_info(session, term_id, term),
         'message_id': row['message_id'], 'source_path': row['source_path'],
         'source_chat_id': row['chat_id'], 'source_chat': row['source_chat'],
@@ -109,7 +110,9 @@ async def _revisions(session, term_id):
             MAX(id) FILTER (WHERE entity='client_fields' AND action='edit'
                         AND CAST(data AS jsonb)#>'{changes,subject}' IS NOT NULL) AS subject_revision,
             (SELECT data FROM history WHERE entity='client_fields' AND entity_id=:id AND action='edit'
-             ORDER BY id DESC LIMIT 1) AS fields_data
+             ORDER BY id DESC LIMIT 1) AS fields_data,
+            (SELECT data FROM history WHERE entity='request_type' AND entity_id=:id AND action='set'
+             ORDER BY id DESC LIMIT 1) AS request_type_data
         FROM history WHERE entity_id=:id AND entity IN ('term','client_fields')
     """), {'id': term_id})).mappings().one()
 

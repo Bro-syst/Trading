@@ -7,6 +7,7 @@ import { unknownLabels } from '../model/unknownLabels'
 import { searchCards } from '../api/tradingApi'
 import { fetchChats, fetchQueue, type QueueTask } from '../api/tradingTransferApi'
 import { cardSchema } from '../model/tradingSchema'
+import { requestTypeLabels, requestTypeOf } from '../model/requestType'
 import { OfferCard } from './OfferCard'
 import { hasAnyDocumentWork, hasDocumentWork } from './DocumentUpload'
 import { TransferPreparation } from './TransferPreparation'
@@ -686,6 +687,13 @@ function Queue({
                                     : item.offer_type === 'company'
                                       ? 'Компания'
                                       : 'Неизвестный тип'}
+                                  {' · '}
+                                  <span
+                                    className={`request-type request-type-${requestTypeOf(item.request_type)}`}
+                                    title="Тип запроса"
+                                  >
+                                    {requestTypeLabels[requestTypeOf(item.request_type)]}
+                                  </span>
                                 </summary>
                                 <p>
                                   Источник: {item.source_chat} · {display(item.source_time)} ·{' '}

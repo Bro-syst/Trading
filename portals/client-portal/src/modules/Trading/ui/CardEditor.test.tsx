@@ -71,6 +71,39 @@ test('sends only changed fields with exact card revisions and returns success', 
     { skipAuthRefresh: true },
   )
 })
+test('the request type is the first field, defaults to receive payment and is sent alone when changed', async () => {
+  const onSaved = vi.fn()
+  post.mockResolvedValue({ data: { item: { ...current, request_type: 'send_payment' } } })
+  render(<CardEditor card={card} onSaved={onSaved} />)
+  const select = screen.getByLabelText('Тип запроса')
+  expect(select).toHaveValue('receive_payment')
+  expect(select.closest('form')!.querySelector('select, input')).toBe(select)
+  expect(screen.getByRole('button', { name: 'Сохранить поля' })).toBeDisabled()
+  await userEvent.selectOptions(select, 'send_payment')
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить поля' }))
+  await waitFor(() => expect(onSaved).toHaveBeenCalled())
+  expect(post).toHaveBeenCalledWith(
+    '/api/client/v1/trading/terms/1/card',
+    {
+      date: card.date,
+      version: 'v1',
+      public_revision: 5,
+      comment_revision: 6,
+      review_revision: null,
+      changes: { request_type: 'send_payment' },
+    },
+    { skipAuthRefresh: true },
+  )
+})
+test('choosing the saved request type again leaves nothing to save', async () => {
+  render(<CardEditor card={{ ...card, request_type: 'send_payment' }} onSaved={vi.fn()} />)
+  const select = screen.getByLabelText('Тип запроса')
+  expect(select).toHaveValue('send_payment')
+  await userEvent.selectOptions(select, 'receive_payment')
+  expect(screen.getByRole('button', { name: 'Сохранить поля' })).toBeEnabled()
+  await userEvent.selectOptions(select, 'send_payment')
+  expect(screen.getByRole('button', { name: 'Сохранить поля' })).toBeDisabled()
+})
 test.each([{ status: 409 }, { kind: 'network' }, { status: 500 }])(
   'blocks repeat until fresh unfiltered card and explicit comparison: %o',
   async (error) => {

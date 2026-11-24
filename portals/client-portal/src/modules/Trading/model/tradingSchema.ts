@@ -8,6 +8,7 @@ export const cardSchema = z
     source_chat: z.string(),
     date: z.string(),
     offer_type: z.string(),
+    request_type: z.string().optional(),
     terms: z.record(z.unknown()),
     client_fields: z.record(z.unknown()),
     unknown: z.array(z.string()),

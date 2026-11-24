@@ -105,6 +105,31 @@ def client_fields(db,term_id):
     row=db.execute("SELECT data FROM history WHERE entity='client_fields' AND entity_id=? AND action='edit' ORDER BY id DESC LIMIT 1",(term_id,)).fetchone()
     return json.loads(row['data'])['after'] if row else {}
 
+
+# «Тип запроса» is an internal sign of the card: it is never put into the text that is sent to clients.
+REQUEST_TYPES=('receive_payment','send_payment')
+DEFAULT_REQUEST_TYPE='receive_payment'
+
+
+def validate_request_type(value):
+    t.require(isinstance(value,str) and value in REQUEST_TYPES,'Неверный тип запроса')
+    return value
+
+
+def request_type_value(data):
+    """The latest saved value, or the default when the type was never set."""
+    value=json.loads(data).get('value') if data is not None else None
+    return value if value in REQUEST_TYPES else DEFAULT_REQUEST_TYPE
+
+
+def request_type(db,term_id):
+    row=db.execute("SELECT data FROM history WHERE entity='request_type' AND entity_id=? AND action='set' ORDER BY id DESC LIMIT 1",(term_id,)).fetchone()
+    return request_type_value(row['data'] if row else None)
+
+
+def request_type_event(item,value):
+    return {'date':item['date'],'before':item['request_type'],'value':value,'source':'пользователь'}
+
 def bank_key_status(fields):
     """Check the specified checksum only; this does not verify the bank or account."""
     bik=fields.get('bik'); account=fields.get('account')
@@ -422,6 +447,8 @@ def queue_finalize_item(x, card, event, edit_revision, comment_revision):
     if comment_revision is not None: version_data={'item':version_data,'client_comment_revision':comment_revision}
     x['version']=t.sha(t.canonical(version_data).encode())
     x['bank_key_status']=bank_key_status(card['client_fields'] if card else {})
+    # Shown in the queue line only: it is not part of the task version.
+    x['request_type']=card['request_type'] if card else DEFAULT_REQUEST_TYPE
 
 def queue(db,root,chat,date,create=True):
     if create: sync_tasks(db,chat,date)
@@ -822,7 +849,8 @@ def search_source_intact(root, message):
 
 
 def search_item_version(item, state, reviewed, source_intact, risks, message, termrow, classification, edit_revision):
-    version_item={k:v for k,v in item.items() if k not in ('match','unknown','vat_condition','groups_stale') and not (k=='client_fields' and not v)}
+    # request_type is an internal mark: changing it must neither stale the client text nor conflict with other edits.
+    version_item={k:v for k,v in item.items() if k not in ('match','unknown','vat_condition','groups_stale','request_type') and not (k=='client_fields' and not v)}
     version_data={'item':version_item,'invoice_state':state,'invoice_reviewed':reviewed,'source_intact':source_intact,'risks':risks,'message':dict(message),'term':dict(termrow)}
     if classification is not None: version_data['classification']=classification
     if edit_revision is not None: version_data['client_fields_revision']=edit_revision
@@ -856,7 +884,7 @@ def search(db, root, p):
         except ValueError: intact=False
         if not intact: unknown.append('source_missing_or_changed')
         if not mismatch:
-            result.append({'term_id':r['term_id'],'company_id':r['company_id'],'company':r['name'],'inn':r['inn'],'inn_status':r['inn_status'],'identity_confirmation':confirmation(db,'company',r['company_id'],'identity_decision'),'company_vat':vat(db,r['company_id']),'vat_condition':condition,'terms':term,'client_fields':fields,'groups_stale':groups_stale,**price_info(db,r['term_id'],term),'message_id':r['message_id'],'source_path':r['source_path'],'source_chat_id':r['chat_id'],'source_chat':r['source_chat'],'source_platform':t.chat_platform(db,r['chat_id']),'date':r['date'],'offer_type':'invoice' if invoice else 'company','invoice':invoice,'possible_invoice_matches':invoice_matches(db,invoice['id']) if invoice else [],'documents':documents(db,root,r['company_id'],invoice['id'] if invoice else None,False),'company_documents':documents(db,root,r['company_id']),'match':'possible' if unknown else 'full','unknown':list(dict.fromkeys(unknown))})
+            result.append({'term_id':r['term_id'],'company_id':r['company_id'],'company':r['name'],'inn':r['inn'],'inn_status':r['inn_status'],'identity_confirmation':confirmation(db,'company',r['company_id'],'identity_decision'),'company_vat':vat(db,r['company_id']),'vat_condition':condition,'terms':term,'client_fields':fields,'request_type':request_type(db,r['term_id']),'groups_stale':groups_stale,**price_info(db,r['term_id'],term),'message_id':r['message_id'],'source_path':r['source_path'],'source_chat_id':r['chat_id'],'source_chat':r['source_chat'],'source_platform':t.chat_platform(db,r['chat_id']),'date':r['date'],'offer_type':'invoice' if invoice else 'company','invoice':invoice,'possible_invoice_matches':invoice_matches(db,invoice['id']) if invoice else [],'documents':documents(db,root,r['company_id'],invoice['id'] if invoice else None,False),'company_documents':documents(db,root,r['company_id']),'match':'possible' if unknown else 'full','unknown':list(dict.fromkeys(unknown))})
     for item in result:
         # Bind the preview to both displayed data and the underlying invoice/document state.
         inv=item['invoice']
@@ -1009,7 +1037,7 @@ def edit_invoice(db,root,term_id,p):
 
 def manual_offer_operation(p):
     required={'operation_id','date','chat_id','offer_type','company','company_vat','source_text','source_rate','markup','fields','vat_condition','groups','color','comment','invoice'}
-    t.require(isinstance(p,dict) and set(p)==required,'Неверные поля предложения')
+    t.require(isinstance(p,dict) and set(p)-{'request_type'}==required,'Неверные поля предложения')
     operation=p['operation_id']
     t.require(isinstance(operation,str) and re.fullmatch(r'[A-Za-z0-9_-]{16,128}',operation),'Нужен идентификатор операции')
     return operation
@@ -1021,6 +1049,7 @@ def validate_manual_offer_source(date, chat_id):
 
 def validate_manual_offer_fields(p):
     t.require(p['offer_type'] in ('company','invoice'),'Выберите тип предложения')
+    if 'request_type' in p: validate_request_type(p['request_type'])
     c=p['company']; t.require(isinstance(c,dict) and set(c)=={'id','name','inn'},'Неверные данные компании')
     t.require(isinstance(c['name'],str) and c['name'].strip() and len(c['name'])<=500,'Укажите название компании')
     t.require(c['inn'] is None or isinstance(c['inn'],str) and re.fullmatch(r'[0-9]{10}|[0-9]{12}',c['inn']),'ИНН должен содержать 10 или 12 цифр')
@@ -1047,6 +1076,7 @@ def manual_card_save_payload(item,p):
     changes={'vat_condition':p['vat_condition'],'classification':{'groups':p['groups'],'color':p['color'],'groups_changed':True,'color_changed':True},'client_comment':p['comment']}
     if p['source_rate'] is not None: changes['source_rate']=p['source_rate']
     if p['markup'] is not None: changes['markup']=p['markup']
+    if p.get('request_type',DEFAULT_REQUEST_TYPE)!=DEFAULT_REQUEST_TYPE: changes['request_type']=p['request_type']
     if p['company_vat'] is not None: changes['company_vat']=p['company_vat']
     nonempty={k:v for k,v in fields.items() if v is not None}
     if nonempty: changes['client_fields']=nonempty
@@ -1094,7 +1124,7 @@ def create_manual_offer(db,root,p):
     db.execute('INSERT INTO operations VALUES(?,?,?)',(key,digest,t.canonical(result)))
     return {**result,'item':item,'duplicate':False}
 
-CARD_SECTIONS = {'client_fields','vat_condition','classification','client_comment','review','invoice','offer_type','company','company_vat','markup','source_rate'}
+CARD_SECTIONS = {'client_fields','request_type','vat_condition','classification','client_comment','review','invoice','offer_type','company','company_vat','markup','source_rate'}
 
 
 def validate_card_save(term_id,p,allowed=CARD_SECTIONS):
@@ -1198,6 +1228,11 @@ def save_card(db,root,term_id,p):
         fields=changes['client_fields']
         t.require(isinstance(fields,dict),'Неверные изменяемые поля')
         item=edit_client_fields(db,root,term_id,{'date':date,'version':item['version'],'revision':item['public_text']['revision'],'fields':dict(fields)})['item']
+    if 'request_type' in changes:
+        value=validate_request_type(changes['request_type'])
+        if value!=item['request_type']:
+            t.hist(db,'request_type',term_id,'set',request_type_event(item,value))
+            item=next(x for x in search(db,root,{'date':date})['items'] if x['term_id']==term_id)
     if 'vat_condition' in changes:
         item=classify_vat(db,root,term_id,{'date':date,'version':item['version'],'vat_condition':changes['vat_condition']})['item']
     if 'classification' in changes:

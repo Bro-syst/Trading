@@ -6,6 +6,7 @@ import { usePersistedValue } from '../model/persistedState'
 import { cardDraftKey, storageOwner } from '../model/storageKeys'
 import { bankKeyLabels, bankKeyStatus } from '../model/bankKey'
 import { cardSchema } from '../model/tradingSchema'
+import { requestTypeLabels, requestTypeOf } from '../model/requestType'
 import { CardDetails } from './CardDetails'
 import { CardEditor } from './CardEditor'
 import { PublicTextEditor } from './PublicTextEditor'
@@ -242,6 +243,9 @@ export const OfferCard = memo(function OfferCard({
         <span>
           {card.inn ? `ИНН ${card.inn}` : 'ИНН не указан'}
           {identityNote ? ` · ${identityNote}` : ''}
+        </span>
+        <span className={`request-type request-type-${requestTypeOf(card.request_type)}`} title="Тип запроса">
+          {requestTypeLabels[requestTypeOf(card.request_type)]}
         </span>
       </span>
       <span className="offer-source">

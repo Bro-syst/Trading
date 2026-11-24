@@ -63,6 +63,18 @@ test('shows compact facts and reveals all existing actions using keyboard', asyn
   expect(screen.getByRole('button', { name: 'Загрузить файлы' })).toBeVisible()
   expect(screen.getByLabelText('Комментарий для клиента')).toBeVisible()
 })
+test('shows the request type in the compact card: receive payment by default, send payment when set', () => {
+  const first = mount()
+  const summary = screen.getByText('Пример', { selector: 'strong' }).closest('summary')!
+  expect(within(summary).getByTitle('Тип запроса')).toHaveTextContent('Получить оплату')
+  first.unmount()
+  mount({ ...card, request_type: 'send_payment' })
+  const next = screen.getByText('Пример', { selector: 'strong' }).closest('summary')!
+  expect(within(next).getByTitle('Тип запроса')).toHaveTextContent('Отправить оплату')
+  expect(within(next).queryByText(/Получить оплату/)).not.toBeInTheDocument()
+  // the mark is internal: it is not a part of the text that is sent
+  expect(within(next).getByText(/Текст для получателя/)).not.toHaveTextContent(/оплату/)
+})
 test('keeps an unsaved draft when the card is collapsed and reopened', async () => {
   mount()
   const summary = screen.getByText('Пример', { selector: 'strong' }).closest('summary')!

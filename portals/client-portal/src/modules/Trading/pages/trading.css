@@ -1275,3 +1275,28 @@
 .upload-form .upload-row {
   flex: 1 1 18rem;
 }
+
+/* Тип запроса: внутренняя пометка, в рассылаемый текст не попадает */
+.request-type {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--link);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.request-type-send_payment {
+  color: inherit;
+}
+.offer-title > .request-type {
+  color: var(--link);
+  font-size: 0.75rem;
+}
+.offer-title > .request-type-send_payment {
+  color: inherit;
+}
