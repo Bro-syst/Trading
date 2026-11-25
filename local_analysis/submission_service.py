@@ -476,7 +476,17 @@ class SubmissionService:
                                               {"schema_version": 3, "inn": inn, "name": None, "cursor": None, "limit": 1})
         except Exception:
             return False
-        return isinstance(found, dict) and bool(found.get("items"))
+        if not (isinstance(found, dict) and found.get("items")):
+            return False
+        # The position itself may already be on the server (an earlier write, another writer): the server then answers
+        # «existing» or a conflict by position id whatever the company, and that answer is the operator's to read.
+        try:
+            self.writer._show(template)
+        except DefiniteRejection as error:
+            return error.code == "not_found"
+        except Exception:
+            return False
+        return False
 
     def _forget_company_decision(self, task_id, position_id):
         """Drop the stored decision: the next send resolves the company anew and finds the existing one."""

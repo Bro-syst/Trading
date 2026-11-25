@@ -7,14 +7,14 @@ from unittest import TestCase
 from uuid import uuid4
 
 from local_analysis.store import LocalStore
-from local_analysis.submission import AgentTarget, UnknownReply
+from local_analysis.submission import AgentTarget, DefiniteRejection, UnknownReply
 from local_analysis.submission_service import SubmissionService, empty_position
 
 INN = '4826139275'
 
 
 class StaleCompanyCreateTest(TestCase):
-    def run_case(self, action, *, found=False, lookup_fails=False, inn=INN, retry=False):
+    def run_case(self, action, *, found=False, lookup_fails=False, inn=INN, retry=False, position_exists=False, show_fails=False):
         """Queue one position whose decision is `action` and run the writer; the server search answers `found`."""
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -30,6 +30,11 @@ class StaleCompanyCreateTest(TestCase):
             writes = []
             service.writer.write = lambda *args, **kwargs: writes.append(args) or {'state': 'unknown', 'step': 'step'}
             service._fresh = lambda *args, **kwargs: None
+            def show(confirmation):
+                if show_fails: raise UnknownReply()
+                if position_exists: return {'position': {}}
+                raise DefiniteRejection('not_found')
+            service.writer._show = show
             template = {'position_id': 'position', 'installation_namespace': str(uuid4()),
                         'card': {'company': {'name': 'ООО Ромашка', 'inn': inn, 'inn_status': 'unverified', 'existing_id': None}},
                         'enrichment': {'company_resolution': {'action': action, 'existing_company_id': None, 'existing_company_revision': None, 'reason': 'выбор'}}}
@@ -66,6 +71,14 @@ class StaleCompanyCreateTest(TestCase):
         self.assertEqual(self.run_case('create', found=True, inn=None).searches, [])
         self.assertEqual(self.run_case('create', found=True, inn='123').searches, [])
         self.assertEqual(self.run_case('use_existing', found=True).writes, 1)
+
+    def test_a_position_already_on_the_server_is_left_to_the_server(self):
+        # The same position written earlier (with its company): the server answers «existing» or a conflict, not the app.
+        outcome = self.run_case('create', found=True, position_exists=True)
+        self.assertEqual((outcome.writes, outcome.decisions), (1, 1))
+        # Whether the position is there is unknown: the send is not refused either.
+        outcome = self.run_case('create', found=True, show_fails=True)
+        self.assertEqual((outcome.writes, outcome.decisions), (1, 1))
 
     def test_unavailable_search_does_not_block_the_send(self):
         # The server stays the final guard; an unanswered search is not a reason to refuse.
