@@ -1,5 +1,6 @@
 """Local approval and durable queue for the v3 position writer."""
 from datetime import datetime, timezone
+import re
 import secrets
 import json
 from threading import Thread
@@ -396,6 +397,10 @@ class SubmissionService:
 
                 if not reconcile:
                     self._fresh(row["task_id"], snapshot, item, pid)
+                    # A send that was already started keeps its bytes; a new one first checks the decision about the company.
+                    if not retry_unknown and self._company_taken(item):
+                        self._forget_company_decision(row["task_id"], pid)
+                        raise Fault(409, "company_exists")
                 outcome = self.writer.write(identifier, item["template"], item["sources"], item["files"],
                                             compare=compare, reconcile=reconcile, retry_unknown=retry_unknown,
                                             before_write=lambda: self._fresh(row["task_id"], snapshot, item, pid),
@@ -453,6 +458,30 @@ class SubmissionService:
                     db.execute("INSERT OR REPLACE INTO restored_resumable VALUES (?,?)",
                                (identifier, self.store.encode(steps)))
             db.execute("UPDATE submissions SET state=?,result=? WHERE id=?", (final, self.store.encode(results), identifier))
+
+    def _company_taken(self, item):
+        """True when the decision is «create the company» but a company with this INN is already on the server.
+
+        The operator decided when the company was not there yet (for example another request of the same company
+        was sent in between). Creating it again would duplicate the company: the server refuses it only for a
+        verified INN, and the analysis app sends unverified ones. An unanswered search is not a reason to refuse:
+        the server stays the final guard."""
+        template = item["template"]
+        action = ((template.get("enrichment") or {}).get("company_resolution") or {}).get("action")
+        inn = ((template.get("card") or {}).get("company") or {}).get("inn")
+        if action != "create" or not isinstance(inn, str) or not re.fullmatch(r"(?:[0-9]{10}|[0-9]{12})", inn):
+            return False
+        try:
+            found = self.target.checked_query(self.target.instance_ref, "company-find",
+                                              {"schema_version": 3, "inn": inn, "name": None, "cursor": None, "limit": 1})
+        except Exception:
+            return False
+        return isinstance(found, dict) and bool(found.get("items"))
+
+    def _forget_company_decision(self, task_id, position_id):
+        """Drop the stored decision: the next send resolves the company anew and finds the existing one."""
+        with self.store.transaction() as db:
+            db.execute("DELETE FROM company_resolutions WHERE task_id=? AND position_id=?", (task_id, position_id))
 
     def _fresh(self, task_id, snapshot, item, pid):
         with self.store.connect() as db:

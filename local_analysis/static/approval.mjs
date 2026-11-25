@@ -189,6 +189,9 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
     for (const item of submission.positions || []) {
       const section = element("section", undefined, "approval-result");
       section.append(element("h3", statusText[item.state] || item.state));
+      // Rejected means nothing was confirmed on the server: the draft is editable again, a new send decides everything anew
+      // (for example a company that appeared meanwhile is then found and chosen instead of being created twice).
+      if (item.state === "rejected") section.append(element("p", "На сервер ничего не записано. Отправьте заявку заново: компания и остальные данные будут проверены по текущему состоянию сервера.", "notice notice-warning"));
       const list = element("dl", undefined, "detail-list");
       addField(list, "ID позиции", item.position_id);
       addField(list, "Карточка на сервере", item.server_ids?.offer_id);

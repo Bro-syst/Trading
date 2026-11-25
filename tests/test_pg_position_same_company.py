@@ -123,6 +123,16 @@ class SameCompanyPostgresTests(SourcePostgresTests):
         self.assertEqual((companies, offers), (1, 2))
         self.assertEqual(purposes, [FIRST, SECOND])
 
+        # Creating a request does not change the company: a company choice made earlier stays valid for the next request.
+        async with self.sessions() as session:
+            after = await session.scalar(text('SELECT revision FROM companies WHERE id=:id'), {'id': created['company_id']})
+        self.assertEqual(after, revision)
+        third = reassign(with_purpose(payload, 'Оплата по Договору оказания услуг'))
+        third['enrichment']['company_resolution'] = copy.deepcopy(attached['enrichment']['company_resolution'])
+        third['card']['company']['existing_id'] = created['company_id']
+        third['card']['company']['expected_version'] = str(revision)
+        self.assertEqual((await confirm(third))['company_id'], created['company_id'])
+
         # The repeat checks work by position, not by content: the same request again is «existing»,
         # the same position with another purpose is a conflict, the second request again is «existing».
         self.assertEqual((await confirm(first))['outcome'], 'existing')
@@ -145,3 +155,13 @@ class SameCompanyPostgresTests(SourcePostgresTests):
         # The server does not compare contents: a fully identical request under another position id is created.
         self.assertEqual(again['outcome'], 'created')
         self.assertNotEqual(again['offer_id'], created['offer_id'])
+
+    async def test_second_create_with_an_unverified_inn_makes_a_second_company(self):
+        """The server refuses a second «create» only for a verified INN; the analysis app sends unverified ones,
+        so it checks for an existing company itself before writing (SubmissionService._company_taken)."""
+        payload, with_purpose, reassign, confirm = await self._two_requests()
+        payload['card']['company'].update(inn_status='unverified', confirmation_kind=None, confirmation_source=None)
+        await confirm(with_purpose(payload, FIRST))
+        await confirm(reassign(with_purpose(payload, SECOND)))
+        async with self.sessions() as session:
+            self.assertEqual(await session.scalar(text('SELECT count(*) FROM companies')), 2)
