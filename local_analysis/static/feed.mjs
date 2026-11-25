@@ -113,6 +113,28 @@ function rateDifference(source, final) {
 
 const MAPPING_REASON = 'Привязка чата оператором';
 
+/** The message as the operator forwards it: one header line with its origin, then the original text unchanged.
+    The header is a single line, so deleting it leaves exactly the text. */
+export function copyText(message, chatName) {
+  const files = (message.attachments || []).map(file => file.name || 'без названия');
+  const head = `«${chatName || 'Чат без названия'}» — ${message.author || 'автор неизвестен'}, ${formatTime(message.sent_at).replace(', ', ' ')}`
+    + (files.length ? ` · ${files.length === 1 ? 'файл' : 'файлы'}: ${files.join(', ')}` : '') + ':';
+  const body = message.text === null || message.text === undefined || message.text === '' ? '(сообщение без текста)' : message.text;
+  return `${head}\n${body}`;
+}
+
+async function writeClipboard(text) {
+  if (globalThis.navigator?.clipboard?.writeText) {
+    try { await globalThis.navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }
+  }
+  // Older browsers or a denied permission: a hidden text area and the copy command.
+  if (typeof document.execCommand !== 'function' || !document.body) return false;
+  const area = document.createElement('textarea');
+  area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+  document.body.append(area); area.select();
+  try { return document.execCommand('copy'); } finally { area.remove(); }
+}
+
 export function createFeed({api, onTask, notify, onNavigate = () => {}, initialDay = 'today', now = () => new Date()}) {
   const root = element('div', 'feed-root');
   const dayBar = element('div', 'day-bar');
@@ -912,6 +934,18 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       back.disabled = !canMark([message], 'reopen');
       actions.append(back);
     }
+    const chatName = state.chats.find(chat => chat.id === message.chat_id)?.name;
+    const copy = action('Копировать', async () => {
+      const done = await writeClipboard(copyText(message, chatName));
+      if (!done) return notify('Не удалось скопировать: браузер не дал доступ к буферу обмена.');
+      // The label confirms the copy in place; a re-render would drop an open undo notice.
+      copy.textContent = 'Скопировано';
+      const timer = setTimeout(() => { copy.textContent = 'Копировать'; }, 1500);
+      timer.unref?.();
+    }, 'button-text message-copy');
+    copy.title = 'Скопировать текст с первой строкой «откуда»: чат, автор и время. Чтобы переслать только текст, удалите первую строку.';
+    // In the heading, next to the time: the action row below keeps its place.
+    head.append(copy);
     if (message.version_state?.view !== 'viewed') {
       const markViewed = action('Отметить просмотренным', () => run(async () => {
         const op = await save(`/chats/${encodeURIComponent(message.chat_id)}/messages/${encodeURIComponent(message.id)}/view`,

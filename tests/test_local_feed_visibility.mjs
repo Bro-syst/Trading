@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createFeed} from '../local_analysis/static/feed.mjs';
+import {copyText, createFeed} from '../local_analysis/static/feed.mjs';
 
 class Node {
   constructor(tag) {
@@ -83,6 +83,22 @@ assert.ok(!has(card('v4'), n => n.tagName === 'button' && n.textContent === 'С�
 assert.ok(has(card('v5'), n => n.tagName === 'button' && n.textContent === 'Вернуть в обработку'));
 assert.ok(!has(card('v3'), n => n.tagName === 'button' && n.textContent === 'Отметить просмотренным'));
 assert.ok(has(card('v1'), n => n.tagName === 'button' && n.textContent === 'Отметить просмотренным'));
+
+// "Copy" puts the origin on the first line and the text unchanged below it, with nothing saved or sent.
+const copied = [];
+Object.defineProperty(globalThis.navigator, 'clipboard', {configurable: true, value: {writeText: async text => { copied.push(text); }}});
+const before = requests.length;
+const copyButton = cardButton('v1', 'Копировать');
+await copyButton.fire('click');
+assert.equal(copied.length, 1);
+const [first, ...rest] = copied[0].split('\n');
+assert.match(first, /^«Источник» — Источник, \d\d\.\d\d\.\d{4} \d\d:\d\d:$/);
+assert.equal(rest.join('\n'), 'Условия по компании');
+assert.equal(copyButton.textContent, 'Скопировано');
+assert.equal(requests.length, before);
+assert.equal(copyText({text: 'Строка 1\nСтрока 2', author: 'Kancev', sent_at: null, attachments: [{name: 'карточка.pdf'}, {name: null}]}, 'Treasury /11.26'),
+  '«Treasury /11.26» — Kancev, Время неизвестно · файлы: карточка.pdf, без названия:\nСтрока 1\nСтрока 2');
+assert.equal(copyText({text: '', author: null, sent_at: null, attachments: []}, null), '«Чат без названия» — автор неизвестен, Время неизвестно:\n(сообщение без текста)');
 
 // One tap hides a message, a selected one leaves the selection, and the undo brings it back.
 const pick = find(card('v6'), n => n.attributes['aria-label'] === 'Выбрать сообщение');

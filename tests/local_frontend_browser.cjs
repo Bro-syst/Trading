@@ -93,6 +93,16 @@ async function main() {
     assert.equal(await page.evaluate(() => Boolean(window.fixtureXss)), false, 'source content must be rendered as text');
     assert.equal(await messages.locator('img').count(), 0, 'source content must not create HTML elements');
     assert.ok(await messages.count() >= 3, 'fixture needs three synthetic messages');
+    // "Copy" puts the origin line and the original text into the clipboard; captured here instead of the system clipboard.
+    await page.evaluate(() => { window.copiedText = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => { window.copiedText.push(text); }}}); });
+    const copyCard = messages.filter({hasText: 'Условия источника'}).first();
+    await copyCard.getByRole('button', {name: 'Копировать', exact: true}).click();
+    await copyCard.getByRole('button', {name: 'Скопировано', exact: true}).waitFor({state: 'visible'});
+    const copied = await page.evaluate(() => window.copiedText);
+    assert.equal(copied.length, 1);
+    assert.match(copied[0].split('\n')[0], /^«Вымышленный чат» — .+, \d\d\.\d\d\.\d{4} \d\d:\d\d.*:$/);
+    assert.ok(copied[0].split('\n').slice(1).join('\n').includes('Условия источника'));
+    await shot('0-feed');
     for (const text of ['Условия источника', 'Срок выдачи', 'Назначение платежа']) {
       await messages.filter({hasText: text}).getByLabel('Выбрать сообщение', {exact:true}).check();
     }

@@ -214,6 +214,8 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
                        'The company name, the INN and the incoming rate are required: look for each of them first. '
                        'terms.vat_condition and terms.company_vat take one of: НДС 22%, НДС 20%, НДС 10%, НДС 7%, НДС 5%, НДС 0%, Безотчёт, Без НДС, не указан. '
                        'One message about one payment or one company is one position: for an invoice return a single position of kind invoice that holds the company, bank and invoice fields together, do not split the company into a second position. '
+                       'A message that lists several companies or payments one after another (for example two companies, each with its own name and INN) gives one position per company or payment, each with its own fields and the same source id; '
+                       'a list of payment purposes or services under one company stays in that company\'s position. '
                        'Preserve provenance, uncertainty, conflicts and leading zeros. Use dialogue_ids for every field relying on user dialogue; do not infer its scope. Schema: ' + json.dumps(schema, ensure_ascii=False, separators=(',', ':')))
         if len(instruction) + len(text) > 200000: return fail('resource_limit')
         payload = {'model':MODEL, 'provider':{'order':[PROVIDER], 'allow_fallbacks':False}, 'messages':[{'role':'system','content':instruction}, {'role':'user','content':[{'type':'text','text':text}] + images}]}
