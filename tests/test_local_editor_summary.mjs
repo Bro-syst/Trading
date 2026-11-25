@@ -50,7 +50,7 @@ positions = [position(noRate())];
 let view = open();
 await view.load(task);
 assert.ok(!all(form(view)).some(n => n.tagName === 'label' && n.className === 'field required' && /Входящая ставка/.test(n.children[0].textContent)));
-assert.match(text(find(view.element, n => n.className === 'editor-header') ), /входящая ставка: не указана/);
+assert.match(text(find(view.element, n => n.className === 'editor-header') ), /Входящая ставка: не указана/);
 assert.doesNotMatch(find(view.element, n => n.className === 'footer-note' || n.className === 'editor-footer').textContent, /Входящая ставка/);
 // "Prepare" is not refused for the missing rate.
 await find(view.element, n => n.tagName === 'button' && n.textContent === 'Отправить на сервер').fire('click');
@@ -67,7 +67,7 @@ view.stop();
 // The header shows the rates saved in the open position.
 positions = [position(card())];
 view = open(); await view.load(task);
-assert.match(text(find(view.element, n => n.className === 'editor-header')), /входящая ставка: 7\.5 · исходящая ставка: 7\.5/);
+assert.match(text(find(view.element, n => n.className === 'editor-header')), /Входящая ставка: 7\.5.*Исходящая ставка: 7\.5/);
 
 // Saving folds the form into a summary with a button to edit it again.
 patches.length = 0; notices.length = 0;

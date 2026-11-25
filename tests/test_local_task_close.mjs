@@ -43,6 +43,19 @@ await view.load(tasks.t1);
 const close = find(view.element, n => n.tagName === 'button' && n.textContent === 'Закрыть задачу');
 await close.fire('click');
 assert.deepEqual(closed, ['t1']);
+// The controls are icon buttons: the label stays for screen readers, the hint says what happens.
+assert.match(close.className, /icon-btn icon-close/);
+assert.equal(close.attributes['aria-label'], 'Закрыть задачу');
+assert.match(close.title, /состояние задачи не меняется/);
+const toggle = find(view.element, n => n.tagName === 'button' && n.className.includes('screen-toggle'));
+assert.equal(toggle.attributes['aria-label'], 'Свернуть');
+assert.match(toggle.className, /icon-collapse/);
+const defer = find(view.element, n => n.tagName === 'button' && n.className.includes('task-defer'));
+assert.equal(defer.attributes['aria-label'], 'Отложить задачу');
+// The facts of the task are chips; an unset value is marked as empty.
+const chips = all(view.element).filter(n => /\bchip\b/.test(n.className));
+assert.deepEqual(chips.map(n => n.textContent), ['Тип: не определён', 'Входящая ставка: 7', 'Исходящая ставка: 9']);
+assert.deepEqual(chips.map(n => n.className.includes('chip-empty')), [true, false, false]);
 // A form filled only from the task parameters is not unsaved work.
 assert.equal(find(form(), n => n.tagName === 'input' && n.name === 'terms.final_rate').value, '9', 'the form holds the prefill');
 assert.equal(view.hasUnsaved(), false);

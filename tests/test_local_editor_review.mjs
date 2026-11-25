@@ -104,9 +104,9 @@ assert.deepEqual(prepared[0][1], ['A']);
 assert.equal(view.element.className, 'editor editor-full', 'the window stays; the confirmation opens over it');
 
 // The window can be folded and opened by hand.
-await find(view.element, n => n.className === 'screen-toggle').fire('click');
+await find(view.element, n => n.className.includes('screen-toggle')).fire('click');
 assert.equal(view.element.className, 'editor');
-await find(view.element, n => n.className === 'screen-toggle').fire('click');
+await find(view.element, n => n.className.includes('screen-toggle')).fire('click');
 assert.equal(view.element.className, 'editor editor-full');
 view.stop();
 

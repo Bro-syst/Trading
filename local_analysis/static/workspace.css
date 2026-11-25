@@ -314,11 +314,46 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
 /* Full-screen review: the source with marked fragments on the left, the prefilled form on the right. */
 .editor[hidden] { display: none; }
 body.editor-open { overflow: hidden; }
-.editor-full { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 0; border-radius: 0; border: 0; background: var(--base); overflow: hidden; }
-.editor-full .editor-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.editor-full .editor-header h2 { margin: 0; font-size: 1.15rem; }
-.editor-full .editor-header p { margin: 0; font-size: .86rem; }
-.editor-full .editor-header .screen-toggle { margin-left: auto; }
+.editor-full { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 12px; padding: 0 20px; border-radius: 0; border: 0; background: var(--base); overflow: hidden; }
+
+/* Task header: title and facts on the left, quiet controls on the right. */
+.editor-header { display: grid; gap: 6px; }
+.editor-header > p { margin: 0; font-size: .86rem; }
+.editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.editor-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; flex: 1 1 260px; }
+.editor-heading h2 { margin: 0; font-size: 1.15rem; line-height: 1.3; }
+.editor-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; background: #eef2f5; color: #3f4f5a; font-size: .78rem; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+.chip-empty { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.chip-warn { background: #fff4d6; color: #6b4300; }
+.editor-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: none; }
+/* Icons are drawn from masks, so they take the colour of the text and follow hover and focus. */
+.editor button.icon-btn, .editor button.task-defer { border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); }
+.editor button.icon-btn::before, .editor button.task-defer::before {
+  content: ''; flex: none; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+.editor button.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; font-size: 0; border-radius: 10px; }
+.editor button.task-defer { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; margin-right: 8px; border-radius: 10px; font-size: .86rem; font-weight: 500; position: relative; }
+.editor button.task-defer::before { width: 16px; height: 16px; }
+.editor button.task-defer::after { content: ''; position: absolute; right: -5px; top: 9px; bottom: 9px; width: 1px; background: var(--line-strong); }
+.editor button.icon-btn:hover:not(:disabled), .editor button.task-defer:hover:not(:disabled) { background: #eef2f5; border-color: transparent; color: var(--ink); }
+.editor button.icon-close:hover:not(:disabled) { background: #fdeceb; color: var(--danger); }
+.editor button.icon-btn:focus-visible, .editor button.task-defer:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon-close { --icon: url("icon-close.svg"); }
+.icon-collapse { --icon: url("icon-collapse.svg"); }
+.icon-expand { --icon: url("icon-expand.svg"); }
+.task-defer { --icon: url("icon-clock.svg"); }
+.task-resume { --icon: url("icon-resume.svg"); }
+@media (max-width: 640px) {
+  .editor-bar { flex-wrap: nowrap; align-items: flex-start; }
+  .editor-heading { flex-basis: 0; }
+  .editor button.task-defer { width: 36px; padding: 0; margin-right: 0; justify-content: center; font-size: 0; }
+  .editor button.task-defer::before { width: 18px; height: 18px; }
+  .editor button.task-defer::after { display: none; }
+}
+/* Full screen: the header is a white bar across the window. */
+.editor-full .editor-header { margin: 0 -20px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 8px 16px -14px rgba(15, 28, 36, .3); }
 .review-layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(300px, 2fr) minmax(420px, 3fr); gap: 14px; }
 .review-source, .review-main { min-height: 0; min-width: 0; overflow-y: auto; padding: 2px 6px 24px 2px; }
 .review-source { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; align-content: start; display: grid; gap: 10px; }

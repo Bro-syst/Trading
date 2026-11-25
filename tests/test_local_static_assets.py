@@ -31,8 +31,9 @@ class StaticAssetsTest(unittest.TestCase):
             (root / 'archive' / '_события').mkdir(parents=True)
             app = create_app(root / 'archive', root / 'state.sqlite', namespace=str(uuid4()), password='synthetic',
                              origin='http://127.0.0.1:8769')
-            files = sorted(path.name for path in STATIC.iterdir() if path.suffix in ('.mjs', '.css'))
+            files = sorted(path.name for path in STATIC.iterdir() if path.suffix in ('.mjs', '.css', '.svg'))
             self.assertIn('bank-check.mjs', files)
+            self.assertIn('icon-close.svg', files)
             # Every relative import of a served module is itself a served file.
             imported = {name for file in files if file.endswith('.mjs')
                         for name in re.findall(r"from '\./([\w.-]+\.mjs)'", (STATIC / file).read_text(encoding='utf-8'))}

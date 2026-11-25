@@ -89,6 +89,12 @@ export function createEditor({ api, onPrepare, notify, onClose = null }) {
     if (cls) node.className = cls;
     return node;
   };
+  // A square icon button: the icon is drawn by the style sheet, the label stays as text for screen readers, the hint explains the effect.
+  const iconButton = (label, icon, hint, run) => {
+    const node = button(label, run, `icon-btn icon-${icon}`);
+    node.title = hint; node.setAttribute('aria-label', label);
+    return node;
+  };
   const button = (text, run, cls = '') => {
     const node = el('button', text, cls);
     node.type = 'button';
@@ -1700,12 +1706,20 @@ export function createEditor({ api, onPrepare, notify, onClose = null }) {
     element.replaceChildren();
     if (!task || !detail) { element.className = 'editor'; document.body?.classList?.remove('editor-open'); return; }
     const header = el('header', null, 'editor-header');
-    header.append(el('h2', task.title || 'Разбор заявки'));
+    // Title and facts on the left, controls on the right; notes about the sources go under them.
+    const bar = el('div', null, 'editor-bar'), heading = el('div', null, 'editor-heading'), tools = el('div', null, 'editor-tools');
+    heading.append(el('h2', task.title || 'Разбор заявки'));
     // The rates of the open position (what is saved in its card); the task's own parameters are the fallback.
     const headTerms = detail.positions.find(p => p.position_id === active)?.card.terms || {};
-    header.append(el('p', 'Тип: ' + ({company:'компания',invoice:'счёт'}[task.kind] || 'не определён') +
-      ' · входящая ставка: ' + (headTerms.source_rate ?? task.source_rate ?? 'не указана') +
-      ' · исходящая ставка: ' + (headTerms.final_rate ?? task.final_rate ?? 'не указана')));
+    const kindName = {company:'компания',invoice:'счёт'}[task.kind];
+    const sourceRate = headTerms.source_rate ?? task.source_rate, finalRate = headTerms.final_rate ?? task.final_rate;
+    const chip = (label, value, empty) => el('span', `${label}: ${value ?? empty}`, 'chip' + (value == null ? ' chip-empty' : ''));
+    const meta = el('div', null, 'editor-meta');
+    meta.append(chip('Тип', kindName, 'не определён'), chip('Входящая ставка', sourceRate, 'не указана'), chip('Исходящая ставка', finalRate, 'не указана'));
+    if (task.state === 'deferred') meta.append(el('span', 'Отложена', 'chip chip-warn'));
+    heading.append(meta);
+    bar.append(heading, tools);
+    header.append(bar);
     if (task.instruction) header.append(el('p', task.instruction));
     if (detail.source_changed) header.append(el('p', 'Исходные сообщения или файлы изменились. Обновите выбор перед записью.', 'warning'));
     for (const edit of detail.source_edits || []) {
@@ -1714,27 +1728,36 @@ export function createEditor({ api, onPrepare, notify, onClose = null }) {
       header.append(el('p', edit.current_text == null ? 'Актуальный текст недоступен.' : 'Актуальный текст: ' + edit.current_text));
     }
     if (!materialsComplete) header.append(el('p', 'Не удалось полностью прочитать ленту. Показаны последние полученные материалы.', 'warning'));
-    if (task.state !== 'completed') header.append(button(task.state === 'deferred' ? 'Вернуть задачу в работу' : 'Отложить задачу', async () => {
-      const action = task.state === 'deferred' ? 'resume' : 'defer';
-      try {
-        await submit(path() + '/disposition', {expected_revision:task.revision,position_ids:[],messages:[],action,reason:null});
-      } catch (error) {
-        if (error?.status >= 400 && error?.status < 500) pending.delete(JSON.stringify(['POST', path() + '/disposition', {expected_revision:task.revision,position_ids:[],messages:[],action,reason:null}]));
-        throw error;
-      }
-      await refresh();
-      notify(action === 'defer' ? 'Задача отложена.' : 'Задача возвращена в работу.');
-    }));
+    if (task.state !== 'completed') {
+      const deferred = task.state === 'deferred', label = deferred ? 'Вернуть задачу в работу' : 'Отложить задачу';
+      const defer = button(label, async () => {
+        const action = task.state === 'deferred' ? 'resume' : 'defer';
+        try {
+          await submit(path() + '/disposition', {expected_revision:task.revision,position_ids:[],messages:[],action,reason:null});
+        } catch (error) {
+          if (error?.status >= 400 && error?.status < 500) pending.delete(JSON.stringify(['POST', path() + '/disposition', {expected_revision:task.revision,position_ids:[],messages:[],action,reason:null}]));
+          throw error;
+        }
+        await refresh();
+        notify(action === 'defer' ? 'Задача отложена.' : 'Задача возвращена в работу.');
+      }, deferred ? 'task-defer task-resume' : 'task-defer');
+      // On a narrow screen only the icon is shown: the label stays for screen readers and as a hint.
+      defer.title = label; defer.setAttribute('aria-label', label);
+      tools.append(defer);
+    }
     const position = detail.positions.find(p => p.position_id === active);
     // Once recognised drafts exist the task takes the whole window: source on one side, the filled form on the other.
     const full = fullScreen && detail.positions.length > 0 && Boolean(position);
     element.className = full ? 'editor editor-full' : 'editor';
     document.body?.classList?.toggle('editor-open', full);
     if (detail.positions.length) {
-      header.append(button(full ? 'Свернуть' : 'На весь экран', async () => { fullScreen = !full; render(); }, 'screen-toggle'));
+      const toggle = iconButton(full ? 'Свернуть' : 'На весь экран', full ? 'collapse' : 'expand',
+        full ? 'Свернуть: показать ленту рядом с задачей' : 'На весь экран: убрать ленту', async () => { fullScreen = !full; render(); });
+      toggle.className += ' screen-toggle';
+      tools.append(toggle);
     }
     // Closing only takes the task off the screen; its state on the service does not change.
-    if (onClose) header.append(button('Закрыть задачу', async () => { await onClose(task); }, 'task-close'));
+    if (onClose) tools.append(iconButton('Закрыть задачу', 'close', 'Закрыть задачу: убрать с экрана, состояние задачи не меняется', async () => { await onClose(task); }));
     element.append(header);
     const layout = full ? el('div', null, 'review-layout') : element;
     const sourcePane = full ? el('aside', null, 'review-source') : element;

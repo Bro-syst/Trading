@@ -66,9 +66,10 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     app.state.store, app.state.archive = store, archive
     sessions, attempts = {}, []
     message_cursor_secret = secrets.token_bytes(32)
+    media_types = {'.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml'}
     assets = {
-        f'/assets/{name}': 'text/javascript' if name.endswith('.mjs') else 'text/css'
-        for name in ('workspace.mjs', 'feed.mjs', 'intake.mjs', 'prefill.mjs', 'bank-check.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'groups.mjs', 'requests-export.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
+        f'/assets/{name}': media_types[name[name.rindex('.'):]]
+        for name in ('icon-close.svg', 'icon-collapse.svg', 'icon-expand.svg', 'icon-clock.svg', 'icon-resume.svg', 'workspace.mjs', 'feed.mjs', 'intake.mjs', 'prefill.mjs', 'bank-check.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'groups.mjs', 'requests-export.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
     }
     static = Path(__file__).with_name('static')
     ui_routes = re.compile(rb'/|/chats/[0-9a-fA-F-]{36}(?:/tasks/[0-9a-fA-F-]{36})?')
