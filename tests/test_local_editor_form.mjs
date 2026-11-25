@@ -41,7 +41,8 @@ const form = () => find(view.element, n => n.tagName === 'form' && n.className =
 // Every server field is still editable exactly once; the invoice link reason is no longer asked.
 const names = all(form()).filter(n => ['input', 'select', 'textarea'].includes(n.tagName) && n.name).map(n => n.name);
 assert.equal(names.length, new Set(names).size, 'no field twice');
-assert.equal(names.length, 33);
+assert.equal(names.length, 34);
+assert.ok(names.includes('request_type'), 'the request type is editable');
 assert.ok(!names.includes('invoice.link_reason'));
 for (const key of ['company.name', 'company.inn', 'bank.bik', 'bank.account', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color', 'invoice.number', 'invoice.amount', 'client_text']) assert.ok(names.includes(key), key);
 

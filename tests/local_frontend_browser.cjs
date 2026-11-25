@@ -126,7 +126,7 @@ async function main() {
 
     const form = page.locator('.card-form');
     await form.waitFor({state:'visible'});
-    await form.locator('select').first().selectOption('company');
+    await form.locator('label', {hasText:'Тип заявки'}).locator('select').selectOption('company');
     await form.locator('[name="company.name"]').fill('Синтетическая компания');
     // The INN is required before a position can be prepared (the form refuses with «Заполните обязательные поля»).
     await form.locator('[name="company.inn"]').fill('0012345673');

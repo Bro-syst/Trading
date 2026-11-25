@@ -1,5 +1,6 @@
 import {checkRates} from './rates.mjs';
 import {createIntake, isManualChat, manualName} from './intake.mjs';
+import {showRequestsExport} from './requests-export.mjs';
 /* Chat and message selection for the local review application. */
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -138,6 +139,9 @@ async function writeClipboard(text) {
 export function createFeed({api, onTask, notify, onNavigate = () => {}, initialDay = 'today', now = () => new Date()}) {
   const root = element('div', 'feed-root');
   const dayBar = element('div', 'day-bar');
+  // The export of the chosen day opens under the day bar and stays open while the feed refreshes.
+  const exportBox = element('section', 'requests-export');
+  exportBox.hidden = true;
   const layout = element('div', 'feed-layout');
   const sidebar = element('aside', 'chat-sidebar');
   // Title, search and sort live outside the rebuilt list, so typing is never interrupted by a re-render.
@@ -174,7 +178,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
   const selectionSlot = element('div', 'selection-slot');
   main.append(intake.element, panel, selectionSlot);
   layout.append(sidebar, main);
-  root.append(dayBar, layout, undoBar);
+  root.append(dayBar, exportBox, layout, undoBar);
   const state = {
     chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
@@ -627,6 +631,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const allButton = action('Все дни', () => setGlobal({mode: 'all'}), 'filter-button');
     allButton.classList.toggle('active', state.global.mode === 'all');
     dayBar.append(todayButton, allButton);
+    dayBar.append(action('Выгрузить заявки', () => showRequestsExport(exportBox, {api, day: field.value || today, notify}), 'button-secondary'));
     const own = state.overrides.size;
     dayBar.append(element('span', 'muted', 'Для всех чатов · местное время' +
       (own ? ` · свой день в чатах: ${own}` : '')));

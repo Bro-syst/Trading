@@ -4,6 +4,11 @@
   "description": "Проект v3; дополнения OCR/DaData и решения оператора. Не действующий API.",
   "x-prefix": "/local/v1",
   "x-routes": {
+    "GET /requests-export": {
+      "request": null,
+      "response": "#/$defs/RequestsExportResponse",
+      "session_required": true
+    },
     "GET /product-groups": {
       "request": null,
       "response": "#/$defs/ProductGroupsResponse",
@@ -410,6 +415,47 @@
     ]
   },
   "$defs": {
+    "RequestType": {
+      "enum": [
+        "receive_payment",
+        "send_payment"
+      ]
+    },
+    "RequestsExportResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "text": {
+          "type": "string"
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "receive_payment": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "send_payment": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "receive_payment",
+            "send_payment"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema_version",
+        "text",
+        "counts"
+      ],
+      "additionalProperties": false
+    },
     "ProductGroupsResponse": {
       "type": "object",
       "properties": {
@@ -1801,6 +1847,9 @@
         "card": {
           "$ref": "#/$defs/DraftCard"
         },
+        "request_type": {
+          "$ref": "#/$defs/RequestType"
+        },
         "client_text": {
           "anyOf": [
             {
@@ -3154,6 +3203,9 @@
             "company",
             "invoice"
           ]
+        },
+        "request_type": {
+          "$ref": "#/$defs/RequestType"
         },
         "company": {
           "type": "object",

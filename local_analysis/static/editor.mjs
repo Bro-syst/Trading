@@ -5,6 +5,10 @@ import {DELIVERY_VALUES, highlightParts, planPrefill, VAT_VALUES} from './prefil
 import {automaticBankDecision, bankNote} from './bank-check.mjs';
 import {suggestGroups} from './groups.mjs';
 
+// Receive or send a payment; a request without a choice receives one.
+const REQUEST_TYPES = [['receive_payment', 'Получить оплату'], ['send_payment', 'Отправить оплату']];
+const requestTypeOf = position => position.request_type === 'send_payment' ? 'send_payment' : 'receive_payment';
+
 export function suggestSelection(identity, candidate) {
   const company = {};
   for (const field of ['inn', 'kpp', 'ogrn']) {
@@ -621,7 +625,7 @@ export function createEditor({ api, onPrepare, notify }) {
         for (const item of groupSuggestion) groups.push({item_id: crypto.randomUUID(), value: item.group});
       }
       const hasPrefill = (suggestedKind !== (position.card.kind || '')) || fields.some(([key]) => values[key] !== getValue(position, key)) || groupSuggestion.length > 0;
-      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups, groupSuggestion, claims: attached, prefill, kind: suggestedKind, dirty: hasPrefill };
+      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups, groupSuggestion, claims: attached, prefill, kind: suggestedKind, requestType: requestTypeOf(position), dirty: hasPrefill };
       draftValues.set(position.position_id, cache);
     }
     return cache;
@@ -637,7 +641,8 @@ export function createEditor({ api, onPrepare, notify }) {
     const colour = {green: 'зелёный', yellow: 'жёлтый'};
     const percent = key => value(key) ? value(key) + ' %' : '';
     const items = [
-      ['Тип', {company: 'Компания', invoice: 'Счёт'}[cache.kind] || 'не выбран'],
+      ['Тип запроса', Object.fromEntries(REQUEST_TYPES)[cache.requestType]],
+      ['Тип заявки', {company: 'Компания', invoice: 'Счёт'}[cache.kind] || 'не выбран'],
       ['Компания', value('company.name')], ['ИНН', value('company.inn')], ['КПП', value('company.kpp')], ['ОГРН / ОГРНИП', value('company.ogrn')],
       ['БИК', value('bank.bik')], ['Расчётный счёт', value('bank.account')],
       ['Входящая ставка', percent('terms.source_rate') || 'не указана (торг)'], ['Наценка, п.п.', value('terms.markup_pp')],
@@ -670,7 +675,9 @@ export function createEditor({ api, onPrepare, notify }) {
     const form = el('form', null, 'card-form');
     const formHead = el('div', null, 'form-head');
     formHead.append(el('h3', 'Данные заявки'));
-    form.append(formHead);
+    // The two choices that decide how the request is handled stand first, above every field.
+    const types = el('div', null, 'form-types');
+    form.append(formHead, types);
     // The "what is left" line follows the typing: it is rebuilt from the current values on every edit.
     const describeForm = () => {
       const planned = Object.entries(cache.prefill || {});
@@ -713,7 +720,14 @@ export function createEditor({ api, onPrepare, notify }) {
     kind.value = cache.kind;
     let syncKind = () => {};
     kind.addEventListener('change', () => { cache.kind = kind.value; cache.dirty = true; syncKind(); });
-    kindLabel.append(kind); formHead.append(kindLabel);
+    kindLabel.append(kind);
+    const requestLabel = el('label', 'Тип запроса');
+    const requestType = el('select'); requestType.name = 'request_type';
+    for (const [value, label] of REQUEST_TYPES) { const option = el('option', label); option.value = value; requestType.append(option); }
+    requestType.value = cache.requestType;
+    requestType.addEventListener('change', () => { cache.requestType = requestType.value; cache.dirty = true; });
+    requestLabel.append(requestType);
+    types.append(requestLabel, kindLabel);
     const inputs = {};
     const rateWarning = el('p', '', 'warning');
     const rateSuggestion = el('p', '', 'hint');
@@ -917,6 +931,7 @@ export function createEditor({ api, onPrepare, notify }) {
         }
       }
       if (cache.kind !== (position.card.kind || '')) changes.kind = cache.kind || null;
+      if (cache.requestType !== requestTypeOf(position)) changes.request_type = cache.requestType;
       const initialGroups = (position.card.group_items || []).map(item => item.item_id).sort();
       const currentGroups = cache.groups.map(item => item.item_id).sort();
       if (JSON.stringify(initialGroups) !== JSON.stringify(currentGroups)) {

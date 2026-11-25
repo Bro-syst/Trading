@@ -68,7 +68,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     message_cursor_secret = secrets.token_bytes(32)
     assets = {
         f'/assets/{name}': 'text/javascript' if name.endswith('.mjs') else 'text/css'
-        for name in ('workspace.mjs', 'feed.mjs', 'intake.mjs', 'prefill.mjs', 'bank-check.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'groups.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
+        for name in ('workspace.mjs', 'feed.mjs', 'intake.mjs', 'prefill.mjs', 'bank-check.mjs', 'editor.mjs', 'rates.mjs', 'company-details.mjs', 'groups.mjs', 'requests-export.mjs', 'approval.mjs', 'response-validation.mjs', 'response-routes.mjs', 'response-validators.mjs', 'workspace.css')
     }
     static = Path(__file__).with_name('static')
     ui_routes = re.compile(rb'/|/chats/[0-9a-fA-F-]{36}(?:/tasks/[0-9a-fA-F-]{36})?')
@@ -120,13 +120,15 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                 claim_query = re.fullmatch(r'/local/v1/tasks/[A-Za-z0-9_-]+/claim-composition', path) and all(
                     k in ('source_version_id', 'cursor', 'limit') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
+                # The export of a day takes the same half-open UTC interval and the browser offset for the times shown.
+                export_query = request.url.path == '/local/v1/requests-export' and {k for k, _ in pairs} == {'from', 'to', 'offset'} and len(pairs) == 3
                 # The chat list may count a day: a half-open UTC interval [from, to) chosen by the browser.
                 chats_query = request.url.path == '/local/v1/chats' and len({k for k, _ in pairs}) == len(pairs) and all(
                     k in ('refresh', 'from', 'to') for k, _ in pairs
                 ) and all(v == 'force' for k, v in pairs if k == 'refresh')
                 valid = request.method == 'GET' and (
                     preview and len(pairs) == 1 and pairs[0][0] == 'version_id' and pairs[0][1]
-                    or chats_query
+                    or chats_query or export_query
                     or freshness and pairs == [('refresh', 'force')]
                     or target_query or submissions_query or messages_query or cursor_query or task_query or claim_query
                 )

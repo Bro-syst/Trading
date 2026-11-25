@@ -129,6 +129,15 @@ def read_page(db, store, request, scope, sql, params, *, state_filter=False):
 
 def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_hook=None,company_search_hook=None,body_parser=None,target_client=None):
     page_key(store)
+    @app.get('/local/v1/requests-export')
+    def requests_export(request:Request):
+        from .requests_export import export_day, parse_interval
+        query=request.query_params
+        try: start,end,zone=parse_interval(query.get('from'),query.get('to'),query.get('offset'))
+        except ValueError: raise Fault(400,'invalid_input')
+        with store.connect() as db:
+            return {'schema_version':3, **export_day(db,archive,start,end,zone)}
+
     @app.get('/local/v1/product-groups')
     def product_groups():
         from web_core import product_groups as load_groups, product_group_keywords
@@ -230,8 +239,10 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
             require(draft['status'] not in ('already_accounted','submitting','saved','partial','unknown'),'blocked')
             reason=b['reason']; require(reason is None or isinstance(reason,str) and 0<len(reason)<=4096)
             changes=b['changes']; require(isinstance(changes,dict) and bool(changes))
-            require(set(changes) <= {'kind','company','bank','terms','invoice','client_text','provenance','group_items'})
-            if set(changes)-{'client_text'}: require('provenance' in changes and isinstance(changes['provenance'],list))
+            require(set(changes) <= {'kind','request_type','company','bank','terms','invoice','client_text','provenance','group_items'})
+            if set(changes)-{'client_text','request_type'}: require('provenance' in changes and isinstance(changes['provenance'],list))
+            # Request type: receive or send a payment. Kept beside the card, so the server snapshot is unchanged.
+            if 'request_type' in changes: require(changes['request_type'] in ('receive_payment','send_payment'))
             allowed={'company':{'name','inn','kpp','ogrn','existing_id','expected_version'},'bank':{'bik','account','decision'},'terms':{'source_rate','source_rate_original','markup_pp','final_rate','subject','payment_purpose','delivery_original','delivery_days_min','delivery_days_max','delivery_day_type','vat_condition','company_vat','restrictions','amount','minimum','currency','color','conditions','groups'},'invoice':{'number','date','due_date','amount','currency','subject','vat','description','link_reason'}}
             pending=[]
             group_change=None
@@ -303,7 +314,7 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
                     if field=='delivery_day_type': require(value in (None,'working','calendar','unspecified'))
                     pending.append((group,field,value))
             if 'client_text' in changes: require(changes['client_text'] is None or isinstance(changes['client_text'],str) and len(changes['client_text'])<=16384)
-            require(bool(pending) or 'client_text' in changes or 'kind' in changes or company_choice is not None or group_change is not None or bank_has_decision)
+            require(bool(pending) or 'client_text' in changes or 'kind' in changes or 'request_type' in changes or company_choice is not None or group_change is not None or bank_has_decision)
             # Only exact, previously saved candidates can supply source assertions.
             accepted={}
             for claim in changes.get('provenance', []):
@@ -419,6 +430,10 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
                             'after': bank_decision, 'bik': bank['bik'], 'account': bank['account'],
                             'check': actual, 'reason': reason, 'actor_ref': 'local-operator', 'at': timestamp()})))
             if 'client_text' in changes: draft['client_text']=changes['client_text']
+            if 'request_type' in changes and changes['request_type']!=draft.get('request_type','receive_payment'):
+                db.execute('INSERT INTO events(task_id,kind,data) VALUES (?,?,?)',(task_id,'request_type_edit',store.encode(
+                    {'position_id':position_id,'before':draft.get('request_type'),'after':changes['request_type'],'reason':reason,'at':timestamp()})))
+            if 'request_type' in changes: draft['request_type']=changes['request_type']
             if draft['dadata_assessment'] is not None: draft['dadata_assessment_freshness']='stale'
             old_compare={k:v for k,v in original_card.items() if k not in ('provenance','issues')}
             new_compare={k:v for k,v in draft['card'].items() if k not in ('provenance','issues')}

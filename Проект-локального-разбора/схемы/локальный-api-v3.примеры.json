@@ -37,6 +37,30 @@
     }
   },
   {
+    "name": "Выгрузка заявок за день: поступления и списания",
+    "schema": "RequestsExportResponse",
+    "valid": true,
+    "data": { "schema_version": 3, "text": "Заявки за 25.11.2026\n", "counts": { "receive_payment": 1, "send_payment": 0 } }
+  },
+  {
+    "name": "Выгрузка без счётчика списаний недопустима",
+    "schema": "RequestsExportResponse",
+    "valid": false,
+    "data": { "schema_version": 3, "text": "", "counts": { "receive_payment": 0 } }
+  },
+  {
+    "name": "Правка типа запроса без других полей",
+    "schema": "DraftPatch",
+    "valid": true,
+    "data": { "request_type": "send_payment" }
+  },
+  {
+    "name": "Неизвестный тип запроса недопустим",
+    "schema": "DraftPatch",
+    "valid": false,
+    "data": { "request_type": "refund" }
+  },
+  {
     "name": "Каталог групп для редактора",
     "schema": "ProductGroupsResponse",
     "valid": true,

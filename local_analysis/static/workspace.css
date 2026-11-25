@@ -236,6 +236,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
 .card-form .form-head h3 { margin: 0; }
 .card-form .form-head label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .85rem; font-weight: 600; color: #34454f; }
 .card-form .form-head select { width: auto; min-width: 150px; height: 36px; }
+.card-form .form-types { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.card-form .form-types label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 700; color: var(--accent-strong); }
+.card-form .form-types select { width: auto; min-width: 190px; height: 38px; font-weight: 600; }
 
 /* Product groups: compact chips that wrap, instead of a column of checkboxes. */
 .card-form fieldset.groups { gap: 6px; padding: 8px 12px 12px; }
@@ -370,3 +373,8 @@ mark { background: #fff0a8; color: inherit; border-radius: 3px; padding: 0 2px; 
 .review-column > .review-main { flex: 1 1 auto; }
 .review-column > .editor-footer { position: static; background: var(--base); padding: 10px 6px 12px 2px; }
 @media (max-width: 900px) { .review-column { overflow: visible; } .review-column > .editor-footer { position: sticky; bottom: 0; } }
+
+/* Export of the requests of one day. */
+.requests-export { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; }
+.requests-export .export-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.requests-export .export-text { width: 100%; min-height: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; line-height: 1.45; white-space: pre; }
