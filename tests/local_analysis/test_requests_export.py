@@ -225,5 +225,53 @@ class ExportEdgeCasesTest(unittest.TestCase):
             self.assertIn('request_type_edit', kinds())
         asyncio.run(run())
 
+
+class ExportEditedMessageAndClockChangeTest(unittest.TestCase):
+    """An edited message keeps the day and time it was sent; a day with a clock change uses the offset of its start."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); root = Path(self.tmp.name)
+        events = root / 'archive' / '_события'; events.mkdir(parents=True)
+        sent, edited = DAY + 23 * 3600, DAY + 26 * 3600  # sent 25.11 23:00Z, edited 26.11 02:00Z
+        updates = [{'update_id': 1, 'message': {'message_id': 1, 'date': sent, 'chat': {'id': 2, 'title': 'Чат'}, 'text': 'первая версия'}},
+                   {'update_id': 2, 'edited_message': {'message_id': 1, 'date': sent, 'edit_date': edited, 'chat': {'id': 2, 'title': 'Чат'}, 'text': 'правка'}},
+                   # 30.03.2025 in Berlin: 23 hours, 23:00Z (UTC+1) to 22:00Z (UTC+2); the message is at 23:30 local summer time.
+                   {'update_id': 3, 'message': {'message_id': 3, 'date': 1743370200, 'chat': {'id': 2, 'title': 'Чат'}, 'text': 'synthetic'}}]
+        for update in updates: (events / f"{update['update_id']}.json").write_text(json.dumps({'update': update}))
+        self.origin = 'http://127.0.0.1:8769'
+        self.app = create_app(root / 'archive', root / 'state.db', namespace=str(uuid.uuid4()), password='synthetic', origin=self.origin)
+        store = self.app.state.store
+        index = self.app.state.archive.index().values()
+        edited_version = next(v for v in index if v['kind'] == 'edited_message')
+        berlin = next(v for v in index if v['telegram_message_id'] == 3)
+        for version, name in [(edited_version, 'ООО Правка'), (berlin, 'ООО Берлин')]:
+            tid = str(uuid.uuid4())
+            task = {'id': tid, 'chat_id': version['chat_id'], 'revision': str(uuid.uuid4()), 'state': 'needs_review',
+                    'message_versions': [version['id']], 'file_versions': [], 'run_id': None}
+            draft = empty_draft(str(uuid.uuid4()), str(uuid.uuid4()), 'company'); draft['card']['company']['name'] = name
+            with store.transaction() as db:
+                db.execute('INSERT INTO tasks VALUES (?,?,?,?,?)', (tid, task['chat_id'], task['revision'], task['state'], store.encode(task)))
+                db.execute('INSERT INTO drafts VALUES (?,?,?)', (tid, draft['position_id'], store.encode(draft)))
+                db.execute('INSERT INTO membership VALUES (?,?,?,?)', (tid, version['message_id'], version['id'], version['sha256']))
+
+    def tearDown(self): self.tmp.cleanup()
+
+    def test_edited_version_and_short_day(self):
+        async def run():
+            _, headers, session = await call(self.app, 'POST', '/local/v1/login', {'password': 'synthetic'}, [('origin', self.origin)])
+            read = [('cookie', headers[b'set-cookie'].decode().split(';')[0])]
+            # The task holds only the edited version: the day and the time are those of sending, not of the edit.
+            _, body = await get(self.app, '/local/v1/requests-export?from=2025-11-25T00:00:00Z&to=2025-11-26T00:00:00Z&offset=0', read)
+            self.assertIn('ООО Правка', body['text'])
+            self.assertIn('сообщение 25.11.2025 23:00', body['text'])
+            _, next_day = await get(self.app, '/local/v1/requests-export?from=2025-11-26T00:00:00Z&to=2025-11-27T00:00:00Z&offset=0', read)
+            self.assertNotIn('ООО Правка', next_day['text'])
+            # A 23-hour day is accepted; the browser sends the offset of the day's start, and every time is shown with it.
+            status, short = await get(self.app, '/local/v1/requests-export?from=2025-03-29T23:00:00.000Z&to=2025-03-30T22:00:00.000Z&offset=60', read)
+            self.assertEqual(status, 200, short)
+            self.assertTrue(short['text'].startswith('Заявки за 30.03.2025'))
+            self.assertIn('сообщение 30.03.2025 22:30', short['text'])  # 21:30Z at UTC+1, though Berlin is at UTC+2 by then
+        asyncio.run(run())
+
+
 if __name__ == '__main__':
     unittest.main()

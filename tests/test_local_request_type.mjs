@@ -95,4 +95,11 @@ assert.equal(box.hidden, true);
 const failed = await showRequestsExport(box, {api: async () => { throw new Error('нет связи'); }, day: '2026-11-25'});
 assert.equal(failed, null);
 assert.ok(all(box).some(n => /Не удалось выгрузить заявки: нет связи/.test(n.textContent)));
+// A day with a clock change: the interval is the real local day (23 or 25 hours) and the offset is that of its start.
+const zone = process.env.TZ;
+process.env.TZ = 'Europe/Berlin';
+const spring = new URL('http://x' + dayQuery('2025-03-30')).searchParams, autumn = new URL('http://x' + dayQuery('2025-10-26')).searchParams;
+if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+assert.deepEqual([spring.get('from'), spring.get('to'), spring.get('offset')], ['2025-03-29T23:00:00.000Z', '2025-03-30T22:00:00.000Z', '60']);
+assert.deepEqual([autumn.get('from'), autumn.get('to'), autumn.get('offset')], ['2025-10-25T22:00:00.000Z', '2025-10-26T23:00:00.000Z', '120']);
 console.log('request type at the top, saved and shown; export of a day built and shown passed');
