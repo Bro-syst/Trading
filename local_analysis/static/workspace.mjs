@@ -78,8 +78,9 @@ async function api(path, {method = 'GET', body, key, raw, name, validate = true}
   return value;
 }
 
-const feed = createFeed({api, onTask, notify, onNavigate: openChat});
-const editor = createEditor({api, onPrepare: (task, ids, materials, options) => approval.open(task, ids, materials, options), notify});
+const feed = createFeed({api, onTask, notify, onNavigate: openChat, canLeave: confirmLeave, taskOpen: () => !editor.element.hidden});
+const editor = createEditor({api, onPrepare: (task, ids, materials, options) => approval.open(task, ids, materials, options), notify,
+  onClose: task => { if (confirmLeave()) openChat(task.chat_id); }});
 const approval = createApproval({api, notify, onSaved: async () => {
   try {
     await Promise.all([feed.refresh(), editor.refresh()]);
@@ -110,8 +111,19 @@ function showSignIn() {
 }
 
 const routePattern = /^\/chats\/([0-9a-f-]{36})(?:\/tasks\/([0-9a-f-]{36}))?$/i;
+// The address of what is on the screen: "back" that the operator cancels returns to it.
+let shownPath = location.pathname;
 function writeRoute(path) {
   if (location.pathname !== path) history.pushState(null, '', path);
+  shownPath = path;
+}
+
+// Leaving the open task (closing it, another task, another chat, "back") asks first when the operator's edits are unsaved.
+// They stay in this tab and come back when the task is opened again; only a reload or a closed tab loses them.
+const LEAVE_TEXT = 'В открытой задаче есть несохранённые правки. Они останутся в этой вкладке до перезагрузки страницы. Закрыть задачу?';
+function confirmLeave(nextTaskId = null) {
+  if (editor.element.hidden || (nextTaskId && nextTaskId === recordsTask?.id) || !editor.hasUnsaved()) return true;
+  return window.confirm(LEAVE_TEXT);
 }
 
 function clearRecords() {
@@ -150,6 +162,7 @@ async function onTask(task, materials = [], options = {}) {
 
 async function openRoute() {
   const sequence = ++routeSequence;
+  shownPath = location.pathname;
   clearRecords();
   approval.close();
   editor.stop?.();
@@ -308,7 +321,15 @@ byId('diagnostics').addEventListener('toggle', event => {
 });
 byId('refresh-diagnostics').addEventListener('click', refreshDiagnostics);
 
-window.addEventListener('popstate', () => { if (csrf) openRoute().catch(notify); });
+window.addEventListener('popstate', () => {
+  if (!csrf) return;
+  if (!confirmLeave(location.pathname.match(routePattern)?.[2] || null)) { history.pushState(null, '', shownPath); return; }
+  openRoute().catch(notify);
+});
+// A reload or a closed tab loses unsaved edits of every task of this page: the browser asks first.
+window.addEventListener('beforeunload', event => {
+  if (csrf && editor.hasUnsaved({all: true})) { event.preventDefault(); event.returnValue = ''; }
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && csrf) { feed.refresh().catch(notify); refreshCollector(); }
 });

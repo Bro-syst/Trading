@@ -136,7 +136,7 @@ async function writeClipboard(text) {
   try { return document.execCommand('copy'); } finally { area.remove(); }
 }
 
-export function createFeed({api, onTask, notify, onNavigate = () => {}, initialDay = 'today', now = () => new Date()}) {
+export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave = () => true, taskOpen = () => false, initialDay = 'today', now = () => new Date()}) {
   const root = element('div', 'feed-root');
   const dayBar = element('div', 'day-bar');
   // The export of the chosen day opens under the day bar and stays open while the feed refreshes.
@@ -262,6 +262,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const shown = effective(chatId);
     if (shown.mode === 'day' && shown.day !== localDay(now())) state.overrides.set(chatId, {mode: 'today'});
     const count = result.messages.length;
+    if (!canLeave()) return showToast(`Добавлено сообщений: ${count}. Чат: ${manualName(result.chat)}; открытая задача осталась на экране.`);
     onNavigate(chatId);
     await navigate(chatId);
     showToast(`Добавлено сообщений: ${count}. Чат: ${manualName(result.chat)}.`);
@@ -536,6 +537,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     if ([...pending.keys()].some(key => key.startsWith('["/tasks",') && key !== taskFingerprint)) {
       return notify('Исход предыдущего создания неизвестен. Верните прежний выбор и повторите с прежним ключом или выполните сверку.');
     }
+    if (!canLeave()) return;
     let op;
     try { op = await save('/tasks', body); } catch (error) {
       if (error?.status === 409 && error?.code === 'overlap' && Array.isArray(error.fields?.conflicting_task_ids)) {
@@ -548,6 +550,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     }
     state.overlap = [];
     const materials = state.messages.filter(message => versions.includes(message.source_version_id));
+    // The selection has become the task: new marks start a new set and do not overlap this task.
+    state.selectedMessages.clear(); state.selectedFiles.clear();
     // Saving the selection and starting the analysis are one step for the operator.
     await onTask(op.result.task, materials, {analyze: true});
     op.done();
@@ -582,7 +586,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       const counted = state.fresh && chat.countsKey === filterKey(scope);
       const known = value => counted ? (value ?? '?') : '?';
       const suffix = scope.mode === 'day' ? ` за ${formatDay(scope.day)}` : ' за все дни';
-      const item = action('', () => run(async () => { onNavigate(chat.id); await navigate(chat.id); }), 'chat-item');
+      const item = action('', () => run(async () => { if (!canLeave()) return; onNavigate(chat.id); await navigate(chat.id); }), 'chat-item');
       if (state.active === chat.id) item.classList.add('active');
       const own = state.overrides.get(chat.id);
       item.title = [`Необработано${suffix}: ${known(chat.unanalysed)}`, `Вопросы: ${chat.questions ?? '?'}`, `Непросмотрено${suffix}: ${known(chat.unseen)}`,
@@ -978,6 +982,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       else if (!membership.items.length && !membership.next_cursor) list.append(element('p', '', 'Для этой версии задач не найдено.'));
       for (const task of membership.items) {
         list.append(action(`Задача · ${task.task_state}`, () => run(async () => {
+          if (!canLeave(task.task_id)) return;
           const response = await api(`/tasks/${encodeURIComponent(task.task_id)}`);
           await onTask(response.task, state.messages.filter(item => response.task.message_versions.includes(item.source_version_id)));
         }), 'button-text'));
@@ -1049,6 +1054,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
         notify('Задача отложена.');
       }), 'button-secondary'));
       for (const id of state.overlap) box.append(action(`Открыть задачу ${id}`, () => run(async () => {
+        if (!canLeave(id)) return;
         const result = await api(`/tasks/${encodeURIComponent(id)}`);
         await onTask(result.task, state.messages.filter(message => result.task.message_versions.includes(message.source_version_id)));
       }), 'button-secondary'));
@@ -1062,7 +1068,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       buttons.append(button);
     }
     box.append(buttons);
-    if (!nothing) box.append(element('small', 'selection-note', '«Разобрать» откроет задачу и запросит согласие на отправку в модель. Параметры не обязательны.'));
+    if (!nothing) box.append(element('small', 'selection-note', '«Разобрать» откроет задачу и запросит согласие на отправку в модель. Параметры не обязательны.'
+      + (taskOpen() ? ' Будет создана новая задача; открытая справа закроется.' : '')));
     const params = element('div', 'parameters');
     const kindLabel = element('label', 'field');
     kindLabel.append(element('span', '', 'Тип'));
@@ -1144,6 +1151,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       section.append(element('h3', '', 'Задачи'));
       for (const task of state.tasks) {
         const taskButton = action(`${task.title || 'Задача'} · ${task.state}`, () => run(async () => {
+          if (!canLeave(task.id)) return;
           const result = await api(`/tasks/${encodeURIComponent(task.id)}`);
           await onTask(result.task, state.messages.filter(message =>
             result.task.message_versions.includes(message.source_version_id)));

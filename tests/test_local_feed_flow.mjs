@@ -64,6 +64,9 @@ await button('Разобрать').fire('click');
 assert.equal(tasks.length, 1);
 assert.deepEqual(tasks[0][2], {analyze: true});
 assert.equal(tasks[0][0].id, 'task');
+// The selection has become the task: the marks are cleared, so the next marks start a new set.
+assert.equal(bar().dataset.empty, 'true');
+pick('v1');
 
 // A failed refresh is explained where it cannot scroll away, and one tap repairs it.
 failing = true;
@@ -94,4 +97,23 @@ assert.ok(has(oldServer.element, n => n.className === 'chat-scope' && n.textCont
 assert.ok(!has(oldServer.element, n => n.className === 'sync-status'));
 assert.deepEqual(list(oldServer.element).filter(n => n.className === 'pill').map(n => `${n.dataset.kind}:${n.textContent}`), ['unknown:?']);
 oldServer.stop();
-console.log('analysis flow: one step to start, optional parameters, visible refresh failure passed');
+
+// With a task open on the right, "Разобрать" says it will close it, and nothing is created when the operator stays.
+let leaveAnswer = false, posted = 0;
+const asked = [];
+const guarded = createFeed({api: async (path, options) => { if (path === '/tasks') posted++; return api(path, options); },
+  onTask: (...args) => { tasks.push(args); }, notify: () => {}, initialDay: 'all',
+  canLeave: id => { asked.push(id ?? null); return leaveAnswer; }, taskOpen: () => true});
+await guarded.load('chat');
+const guardedButton = text => find(guarded.element, n => n.tagName === 'button' && n.textContent === text);
+const guardedPick = id => { const box = find(find(guarded.element, n => n.dataset.sourceVersion === id), n => n.attributes['aria-label'] === 'Выбрать сообщение'); box.checked = true; box.fire('change'); };
+guardedPick('v1');
+assert.ok(has(guarded.element, n => n.className === 'selection-note' && n.textContent.includes('открытая справа закроется')));
+const before = tasks.length;
+await guardedButton('Разобрать').fire('click');
+assert.deepEqual([posted, tasks.length - before, asked], [0, 0, [null]], 'the operator stayed: no task is created');
+leaveAnswer = true;
+await guardedButton('Разобрать').fire('click');
+assert.deepEqual([posted, tasks.length - before], [1, 1]);
+guarded.stop();
+console.log('analysis flow: one step to start, optional parameters, visible refresh failure, leaving the open task passed');

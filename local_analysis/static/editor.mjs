@@ -28,7 +28,11 @@ export function suggestSearchGuard() {
   }};
 }
 
-export function createEditor({ api, onPrepare, notify }) {
+// What the operator changed in a form, as opposed to what the model or the task parameters filled in.
+const formKey = cache => JSON.stringify([cache.values, cache.groups, cache.kind, cache.requestType, cache.rateClears]);
+const operatorEdited = cache => Boolean(cache?.dirty) && formKey(cache) !== cache.initial;
+
+export function createEditor({ api, onPrepare, notify, onClose = null }) {
   const element = document.createElement('section');
   element.className = 'editor';
   element.setAttribute('aria-label', 'Заявки');
@@ -626,6 +630,8 @@ export function createEditor({ api, onPrepare, notify }) {
       }
       const hasPrefill = (suggestedKind !== (position.card.kind || '')) || fields.some(([key]) => values[key] !== getValue(position, key)) || groupSuggestion.length > 0;
       cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups, groupSuggestion, claims: attached, prefill, kind: suggestedKind, requestType: requestTypeOf(position), dirty: hasPrefill };
+      // The form as first shown: a prefill alone is rebuilt from the model's answer and is not the operator's edit.
+      cache.initial = formKey(cache);
       draftValues.set(position.position_id, cache);
     }
     return cache;
@@ -948,17 +954,17 @@ export function createEditor({ api, onPrepare, notify }) {
         // The server requires a reason for linking an invoice; it is an audit note, not a question for the operator.
         changes.invoice.link_reason = position.card.invoice?.link_reason || 'Счёт указан оператором при ручном вводе';
       }
-      const submittedForm = JSON.stringify([cache.values, cache.groups, cache.kind, cache.requestType, cache.rateClears]);
+      const submittedForm = formKey(cache);
       const submittedClears = {...cache.rateClears};
       const submittedTask = task.id, submittedRevision = cache.revision, expectedGeneration = generation + 1;
       save.disabled = true;
       try {
         const response = await submit(positionPath(position), { expected_revision: submittedRevision, changes, reason: 'Уточнение оператора' }, 'PATCH');
         const current = task?.id === submittedTask && generation === expectedGeneration && draftValues.get(position.position_id) === cache && cache.revision === submittedRevision;
-        const changedDuringSave = submittedForm !== JSON.stringify([cache.values, cache.groups, cache.kind, cache.requestType, cache.rateClears]);
+        const changedDuringSave = submittedForm !== formKey(cache);
         if (current) for (const [key, sequence] of Object.entries(submittedClears)) if (cache.rateClears[key] === sequence) delete cache.rateClears[key];
         if (current && !changedDuringSave) draftValues.delete(position.position_id);
-        else if (current && response.draft?.position_id === position.position_id && response.draft.revision) cache.revision = response.draft.revision;
+        else if (current && response.draft?.position_id === position.position_id && response.draft.revision) { cache.revision = response.draft.revision; cache.initial = submittedForm; }
         // Saved completely: the form folds into a short summary (it stays open while a required field is empty).
         if (!changedDuringSave && !missingRequired(cache).length) formClosed.add(position.position_id);
         await refresh();
@@ -1727,6 +1733,8 @@ export function createEditor({ api, onPrepare, notify }) {
     if (detail.positions.length) {
       header.append(button(full ? 'Свернуть' : 'На весь экран', async () => { fullScreen = !full; render(); }, 'screen-toggle'));
     }
+    // Closing only takes the task off the screen; its state on the service does not change.
+    if (onClose) header.append(button('Закрыть задачу', async () => { await onClose(task); }, 'task-close'));
     element.append(header);
     const layout = full ? el('div', null, 'review-layout') : element;
     const sourcePane = full ? el('aside', null, 'review-source') : element;
@@ -1833,6 +1841,9 @@ export function createEditor({ api, onPrepare, notify }) {
     restoreUi(ui);
     lastSignature = signature();
   };
-  const hasUnsaved = () => Boolean(dialogueDraft.trim()) || Array.from(draftValues.values()).some(value => value.dirty);
+  // Unsaved input of the operator: an edited form or an unsent reply. With `all`, the hidden tasks of this page count too.
+  const unsavedIn = (values, reply) => Boolean(reply?.trim()) || Array.from(values?.values() || []).some(operatorEdited);
+  const hasUnsaved = ({all = false} = {}) => Boolean(task) && unsavedIn(draftValues, dialogueDraft)
+    || all && Array.from(taskStates).some(([id, saved]) => id !== task?.id && unsavedIn(saved.draftValues, saved.dialogueDraft));
   return {element, load, refresh, stop, hasUnsaved, analyze};
 }
