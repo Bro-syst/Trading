@@ -659,7 +659,7 @@ export function createEditor({ api, onPrepare, notify }) {
       const chips = el('div', null, 'group-chips readonly');
       for (const item of cache.groups) chips.append(el('span', item.value, 'group-chip selected'));
       box.append(chips);
-    }
+    } else box.append(el('p', 'Товарные группы: не выбраны. Выбрать — «Изменить».', 'summary-text'));
     if (value('client_text')) box.append(el('p', value('client_text'), 'summary-text'));
     if (!missingRequired(cache).length && !['already_accounted','submitting','saved','partial','unknown'].includes(position.status)) box.append(el('p', 'Следующий шаг — «Отправить на сервер».', 'summary-next'));
     container.append(box);
@@ -838,6 +838,46 @@ export function createEditor({ api, onPrepare, notify }) {
     rateCalc.append(rateWarning, rateSuggestion, applyRate);
     terms.append(rateCalc);
     terms.append(el('p', 'Сохранённый итог остаётся указанным значением. Для нового расчёта очистите его и примените расчёт.', 'hint'));
+    const buildGroups = () => {
+      const groupSection = el('fieldset', null, 'groups');
+      groupSection.append(el('legend', 'Товарные группы'));
+      if (productGroups) {
+        // Compact chips instead of a column of checkboxes; a chosen group is highlighted.
+        const suggested = new Map((cache.groupSuggestion || []).map(item => [item.group, item]));
+        if (suggested.size) {
+          const reasons = [...suggested.values()].map(item => {
+            const quoted = item.words.length ? item.words : item.model ? [item.model] : [];
+            return item.group + (quoted.length ? ' (' + quoted.map(word => '«' + word + '»').join(', ') + ')' : '');
+          });
+          groupSection.append(el('p', 'Отмечено автоматически: ' + reasons.join('; ') + '. Проверьте и сохраните.', 'group-note'));
+        }
+        const chips = el('div', null, 'group-chips');
+        for (const name of productGroups) {
+          const label = el('label', null, suggested.has(name) ? 'group-chip suggested' : 'group-chip');
+          const checkbox = el('input'); checkbox.type = 'checkbox';
+          checkbox.checked = cache.groups.some(item => item.value === name);
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) cache.groups.push({item_id: crypto.randomUUID(), value: name});
+            else cache.groups = cache.groups.filter(item => item.value !== name);
+            cache.dirty = true;
+          });
+          label.append(checkbox, el('span', name)); chips.append(label);
+        }
+        groupSection.append(chips);
+      } else {
+        // The list is read once per opened task; a failed read can be repeated here without reopening it.
+        groupSection.append(el('p', 'Справочник товарных групп не загрузился.', 'warning'));
+        groupSection.append(button('Загрузить заново', async () => {
+          const catalog = await api('/product-groups').catch(() => null);
+          if (!catalog) { notify('Справочник товарных групп по-прежнему недоступен'); return; }
+          productGroups = catalog.items ?? null; productGroupWords = catalog.keywords ?? {};
+          render();
+        }, 'button-secondary'));
+      }
+      form.append(groupSection);
+    };
+    // Groups follow the price and terms: they come from the same purpose and must not hide below the rare fields.
+    buildGroups();
     const invoiceBox = group('Счёт', ['invoice.number', 'invoice.amount'], 'grid');
     invoiceBox.hidden = cache.kind !== 'invoice';
     group('Текст для клиента', ['client_text']);
@@ -856,35 +896,6 @@ export function createEditor({ api, onPrepare, notify }) {
     extra.append(extraGrid, extraInvoice);
     form.append(extra);
     syncKind = () => { invoiceBox.hidden = kind.value !== 'invoice'; extraInvoice.hidden = kind.value !== 'invoice'; };
-    const groupSection = el('fieldset', null, 'groups');
-    groupSection.append(el('legend', 'Товарные группы'));
-    if (productGroups) {
-      // Compact chips instead of a column of checkboxes; a chosen group is highlighted.
-      const suggested = new Map((cache.groupSuggestion || []).map(item => [item.group, item]));
-      if (suggested.size) {
-        const reasons = [...suggested.values()].map(item => {
-          const quoted = item.words.length ? item.words : item.model ? [item.model] : [];
-          return item.group + (quoted.length ? ' (' + quoted.map(word => '«' + word + '»').join(', ') + ')' : '');
-        });
-        groupSection.append(el('p', 'Отмечено автоматически: ' + reasons.join('; ') + '. Проверьте и сохраните.', 'group-note'));
-      }
-      const chips = el('div', null, 'group-chips');
-      for (const name of productGroups) {
-        const label = el('label', null, suggested.has(name) ? 'group-chip suggested' : 'group-chip');
-        const checkbox = el('input'); checkbox.type = 'checkbox';
-        checkbox.checked = cache.groups.some(item => item.value === name);
-        checkbox.addEventListener('change', () => {
-          if (checkbox.checked) cache.groups.push({item_id: crypto.randomUUID(), value: name});
-          else cache.groups = cache.groups.filter(item => item.value !== name);
-          cache.dirty = true;
-        });
-        label.append(checkbox, el('span', name)); chips.append(label);
-      }
-      groupSection.append(chips);
-    } else {
-      groupSection.append(el('p', 'Справочник товарных групп недоступен. Повторно откройте задачу.'));
-    }
-    form.append(groupSection);
     const save = el('button', 'Сохранить изменения', 'primary'); save.type = 'submit'; form.append(save);
     // Saves the form; true when saved or nothing was left to save, false when the service refused.
     const performSave = async () => {

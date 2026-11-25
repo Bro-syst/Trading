@@ -106,4 +106,39 @@ positions = [position(card({terms: {...card().terms, payment_purpose: null}}))];
 view = await open();
 assert.deepEqual(chipState(view).filter(chip => chip.checked).map(chip => chip.name), ['Металлы и металлолом']);
 view.stop();
+
+// The groups come right after the price and terms, not below the rare fields.
+positions = [position(card())]; history = [];
+view = await open();
+const legends = all(form(view)).filter(n => n.tagName === 'legend').map(n => n.textContent);
+assert.equal(legends[legends.indexOf('Цена и условия для клиента') + 1], 'Товарные группы', legends.join(' / '));
+view.stop();
+
+// A saved position without groups says so in its summary, and "Изменить" opens the chips.
+positions = [position(card())]; history = [{task_revision: 'r', decisions: [{position_id: 'A', subject: {field: 'terms.groups'}}]}];
+view = await open();
+await form(view).fire('submit');
+const summaryBox = find(view.element, n => n.className === 'card-summary');
+assert.ok(all(summaryBox).some(n => /Товарные группы: не выбраны/.test(n.textContent)));
+await find(summaryBox, n => n.tagName === 'button' && n.textContent === 'Изменить').fire('click');
+assert.equal(chipState(view).length, groups.length);
+view.stop();
+
+// A dictionary that failed to load can be loaded again from the form, without reopening the task.
+let failCatalog = true;
+const flaky = async (path, options) => {
+  if (path === '/product-groups' && failCatalog) throw Error('temporarily unavailable');
+  return api(path, options);
+};
+positions = [position(card())]; history = [];
+const flakyNotices = [];
+view = createEditor({api: flaky, onPrepare() {}, notify: value => flakyNotices.push(String(value))}); await view.load(task);
+const retry = () => find(form(view), n => n.tagName === 'button' && n.textContent === 'Загрузить заново');
+assert.ok(all(form(view)).some(n => n.textContent === 'Справочник товарных групп не загрузился.'));
+await retry().fire('click');
+assert.deepEqual(flakyNotices, ['Справочник товарных групп по-прежнему недоступен']);
+failCatalog = false;
+await retry().fire('click');
+assert.equal(chipState(view).length, groups.length);
+view.stop();
 console.log('product groups: dictionary words, general words ignored, form suggestion and its limits passed');

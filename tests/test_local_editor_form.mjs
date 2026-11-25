@@ -45,9 +45,9 @@ assert.equal(names.length, 33);
 assert.ok(!names.includes('invoice.link_reason'));
 for (const key of ['company.name', 'company.inn', 'bank.bik', 'bank.account', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color', 'invoice.number', 'invoice.amount', 'client_text']) assert.ok(names.includes(key), key);
 
-// The main groups follow the client text; everything rare is folded.
+// The main sections, product groups right after the price and terms; everything rare is folded.
 const legends = all(form()).filter(n => n.tagName === 'legend').map(n => n.textContent);
-assert.deepEqual(legends.slice(0, 5), ['Компания', 'Реквизиты для оплаты', 'Цена и условия для клиента', 'Счёт', 'Текст для клиента']);
+assert.deepEqual(legends.slice(0, 6), ['Компания', 'Реквизиты для оплаты', 'Цена и условия для клиента', 'Товарные группы', 'Счёт', 'Текст для клиента']);
 const extra = find(form(), n => n.tagName === 'details' && n.className === 'form-extra');
 assert.equal(extra.open, false, 'empty rare fields stay folded');
 const mainKeys = ['company.name', 'company.inn', 'company.kpp', 'company.ogrn', 'bank.bik', 'bank.account', 'terms.source_rate', 'terms.source_rate_original', 'terms.markup_pp', 'terms.final_rate', 'terms.subject', 'terms.delivery_original', 'terms.vat_condition', 'terms.company_vat', 'terms.color', 'invoice.number', 'invoice.amount', 'client_text'];
