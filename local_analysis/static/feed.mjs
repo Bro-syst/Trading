@@ -305,9 +305,12 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
   const safeNotify = (error) => notify(error?.message || 'Не удалось выполнить действие. Повторите попытку.');
   const selected = () => state.messages.filter(message => state.selectedMessages.has(message.source_version_id));
   const activeChat = () => state.chats.find(chat => chat.id === state.active);
+  // The «overlap with another task» answer belongs to the selection that was sent; a changed selection starts without it
+  // (the next «Разобрать» asks the server again), otherwise the button stays blocked for every other choice.
   const selectMessage = (message, enabled) => {
     if (enabled) state.selectedMessages.add(message.source_version_id);
     else state.selectedMessages.delete(message.source_version_id);
+    state.overlap = [];
     render();
   };
   const selectFile = (file, enabled) => {
@@ -318,6 +321,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
     }
     if (enabled) state.selectedFiles.add(file.version_id);
     else state.selectedFiles.delete(file.version_id);
+    state.overlap = [];
     render();
   };
   const run = async (fn) => {
@@ -457,6 +461,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
     state.active = id;
     state.messages = [];
     state.nextCursor = null;
+    state.overlap = [];
     state.selectedMessages.clear();
     state.selectedFiles.clear();
     state.mappingOpen = false;

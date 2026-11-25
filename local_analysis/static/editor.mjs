@@ -527,7 +527,11 @@ export function createEditor({ api, onPrepare, notify, onClose = null }) {
     container.append(panel);
   };
   const showRun = container => {
-    if (!task.run_id) return;
+    if (!task.run_id) {
+      // No run yet: the operator may have declined the question about sending the data to the model.
+      if (!detail.positions.length) container.append(el('p', 'Разбор не запущен: выбранное ещё не отправлено в модель. Нажмите «Запустить разбор» — перед отправкой будет вопрос о согласии. Можно и добавить пустую заявку вручную.', 'muted'));
+      return;
+    }
     if (!ocrSnapshotKnown || !lastRun) {
       container.append(el('p', 'Состояние анализа и актуальность неизвестны. Обновите задачу.', 'warning'));
       container.append(button('Проверить снова', async () => { await refresh(); await poll(task.run_id); }));
