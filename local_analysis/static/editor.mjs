@@ -948,14 +948,14 @@ export function createEditor({ api, onPrepare, notify }) {
         // The server requires a reason for linking an invoice; it is an audit note, not a question for the operator.
         changes.invoice.link_reason = position.card.invoice?.link_reason || 'Счёт указан оператором при ручном вводе';
       }
-      const submittedForm = JSON.stringify([cache.values, cache.groups, cache.kind, cache.rateClears]);
+      const submittedForm = JSON.stringify([cache.values, cache.groups, cache.kind, cache.requestType, cache.rateClears]);
       const submittedClears = {...cache.rateClears};
       const submittedTask = task.id, submittedRevision = cache.revision, expectedGeneration = generation + 1;
       save.disabled = true;
       try {
         const response = await submit(positionPath(position), { expected_revision: submittedRevision, changes, reason: 'Уточнение оператора' }, 'PATCH');
         const current = task?.id === submittedTask && generation === expectedGeneration && draftValues.get(position.position_id) === cache && cache.revision === submittedRevision;
-        const changedDuringSave = submittedForm !== JSON.stringify([cache.values, cache.groups, cache.kind, cache.rateClears]);
+        const changedDuringSave = submittedForm !== JSON.stringify([cache.values, cache.groups, cache.kind, cache.requestType, cache.rateClears]);
         if (current) for (const [key, sequence] of Object.entries(submittedClears)) if (cache.rateClears[key] === sequence) delete cache.rateClears[key];
         if (current && !changedDuringSave) draftValues.delete(position.position_id);
         else if (current && response.draft?.position_id === position.position_id && response.draft.revision) cache.revision = response.draft.revision;

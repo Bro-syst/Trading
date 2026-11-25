@@ -430,17 +430,21 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
                             'after': bank_decision, 'bik': bank['bik'], 'account': bank['account'],
                             'check': actual, 'reason': reason, 'actor_ref': 'local-operator', 'at': timestamp()})))
             if 'client_text' in changes: draft['client_text']=changes['client_text']
+            # The request type lives beside the card: alone it changes neither the card nor its review state.
+            type_only=set(changes)=={'request_type'}
+            if type_only and changes['request_type']==draft.get('request_type','receive_payment'):
+                return 200,{'schema_version':3,'draft':draft,'decisions':decisions}
             if 'request_type' in changes and changes['request_type']!=draft.get('request_type','receive_payment'):
                 db.execute('INSERT INTO events(task_id,kind,data) VALUES (?,?,?)',(task_id,'request_type_edit',store.encode(
                     {'position_id':position_id,'before':draft.get('request_type'),'after':changes['request_type'],'reason':reason,'at':timestamp()})))
             if 'request_type' in changes: draft['request_type']=changes['request_type']
-            if draft['dadata_assessment'] is not None: draft['dadata_assessment_freshness']='stale'
+            if draft['dadata_assessment'] is not None and not type_only: draft['dadata_assessment_freshness']='stale'
             old_compare={k:v for k,v in original_card.items() if k not in ('provenance','issues')}
             new_compare={k:v for k,v in draft['card'].items() if k not in ('provenance','issues')}
             if old_compare!=new_compare:
                 from .prior_cards import invalidate_separate
                 invalidate_separate(draft)
-            if draft['status'] in ('ready','checked'): draft['status']='needs_review'
+            if draft['status'] in ('ready','checked') and not type_only: draft['status']='needs_review'
             from .prior_cards import current_scope
             draft['prior_card_scope']=current_scope(db,task['chat_id'])
             draft['revision']=store.revision(); task['revision']=store.revision(); store.save_task(db,task)

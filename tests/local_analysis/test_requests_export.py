@@ -139,5 +139,91 @@ class RequestTypeAndExportTest(unittest.TestCase):
             with self.assertRaises(ValueError): parse_interval(*args)
 
 
+class ExportEdgeCasesTest(unittest.TestCase):
+    """Task days, missing sources, several drafts, long texts; a request-type-only edit keeps the review state."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); root = Path(self.tmp.name)
+        events = root / 'archive' / '_события'; events.mkdir(parents=True)
+        # Message 2 is earlier than message 1 though it is listed second in the task.
+        for number, date in [(1, DAY + 12 * 3600), (2, DAY - 2 * 3600), (3, DAY + 13 * 3600)]:
+            (events / f'{number}.json').write_text(json.dumps({'update': {'update_id': number, 'message': {
+                'message_id': number, 'date': date, 'chat': {'id': 2, 'title': 'Чат'}, 'text': 'synthetic'}}}))
+        self.origin = 'http://127.0.0.1:8769'
+        self.app = create_app(root / 'archive', root / 'state.db', namespace=str(uuid.uuid4()), password='synthetic', origin=self.origin)
+        store = self.app.state.store
+        by_id = {s['telegram_message_id']: s for s in self.app.state.archive.index().values()}
+        def add(sources, names, missing=()):
+            tid = str(uuid.uuid4())
+            versions = [by_id[n]['id'] for n in sources] + list(missing)
+            task = {'id': tid, 'chat_id': by_id[sources[0]]['chat_id'] if sources else 'c', 'revision': str(uuid.uuid4()), 'state': 'needs_review',
+                    'message_versions': versions, 'file_versions': [], 'run_id': None}
+            drafts = []
+            for name in names:
+                draft = empty_draft(str(uuid.uuid4()), str(uuid.uuid4()), 'company'); draft['card']['company']['name'] = name
+                drafts.append(draft)
+            with store.transaction() as db:
+                db.execute('INSERT INTO tasks VALUES (?,?,?,?,?)', (tid, task['chat_id'], task['revision'], task['state'], store.encode(task)))
+                for draft in drafts: db.execute('INSERT INTO drafts VALUES (?,?,?)', (tid, draft['position_id'], store.encode(draft)))
+                for n in sources:
+                    db.execute('INSERT INTO membership VALUES (?,?,?,?)', (tid, by_id[n]['message_id'], by_id[n]['id'], by_id[n]['sha256']))
+            return tid, drafts
+        self.add = add
+
+    def tearDown(self): self.tmp.cleanup()
+
+    async def login(self):
+        _, headers, session = await call(self.app, 'POST', '/local/v1/login', {'password': 'synthetic'}, [('origin', self.origin)])
+        cookie = ('cookie', headers[b'set-cookie'].decode().split(';')[0])
+        return [cookie], [cookie, ('origin', self.origin), ('x-csrf-token', session['csrf_token'])]
+
+    def test_task_day_missing_sources_several_drafts_long_text(self):
+        self.add([1, 2], ['ООО Ранняя'])  # earliest message 2 is on the day before
+        self.add([3], ['ООО Я', 'ООО Б', 'ООО А'])  # three requests of one message, sorted by company
+        self.add([], ['ООО Без сообщений'], missing=['absent-version'])
+        long_tid, (long_draft,) = self.add([3], ['ООО Длинный текст'])
+        long_text = 'строка ' * 5000
+        with self.app.state.store.transaction() as db:
+            long_draft['client_text'] = long_text
+            db.execute('UPDATE drafts SET data=? WHERE task_id=? AND id=?', (self.app.state.store.encode(long_draft), long_tid, long_draft['position_id']))
+        async def run():
+            read, _ = await self.login()
+            _, body = await get(self.app, '/local/v1/requests-export?from=2025-11-25T00:00:00Z&to=2025-11-26T00:00:00Z&offset=0', read)
+            text = body['text']
+            self.assertEqual(body['counts'], {'receive_payment': 4, 'send_payment': 0})
+            self.assertNotIn('ООО Ранняя', text)
+            self.assertNotIn('ООО Без сообщений', text)
+            order = [text.index(name) for name in ('ООО А', 'ООО Б', 'ООО Длинный текст', 'ООО Я')]
+            self.assertEqual(order, sorted(order))
+            self.assertIn(long_text.strip(), text)
+            _, before = await get(self.app, '/local/v1/requests-export?from=2025-11-24T00:00:00Z&to=2025-11-25T00:00:00Z&offset=0', read)
+            self.assertIn('ООО Ранняя', before['text'])
+            # A day with a clock change lasts 25 hours: accepted.
+            status, _ = await get(self.app, '/local/v1/requests-export?from=2025-11-25T00:00:00Z&to=2025-11-26T01:00:00Z&offset=0', read)
+            self.assertEqual(status, 200)
+        asyncio.run(run())
+
+    def test_request_type_alone_keeps_review_state_and_same_value_is_no_change(self):
+        tid, (draft,) = self.add([3], ['ООО Готова'])
+        store = self.app.state.store
+        draft['status'] = 'ready'; draft['dadata_assessment'] = {'synthetic': True}; draft['dadata_assessment_freshness'] = 'fresh'
+        with store.transaction() as db:
+            db.execute('UPDATE drafts SET data=? WHERE task_id=? AND id=?', (store.encode(draft), tid, draft['position_id']))
+        path = f'/local/v1/tasks/{tid}/drafts/{draft["position_id"]}'
+        def kinds():
+            with store.connect() as db: return [k for (k,) in db.execute('SELECT kind FROM events WHERE task_id=? ORDER BY id', (tid,))]
+        async def run():
+            _, auth = await self.login()
+            same = await call(self.app, 'PATCH', path, {'expected_revision': draft['revision'], 'changes': {'request_type': 'receive_payment'}, 'reason': None}, auth + [('idempotency-key', 'same')])
+            self.assertEqual(same[0], 200)
+            self.assertEqual(same[2]['draft']['revision'], draft['revision'])
+            self.assertNotIn('request_type', same[2]['draft'])
+            self.assertEqual(kinds(), [])
+            changed = await call(self.app, 'PATCH', path, {'expected_revision': draft['revision'], 'changes': {'request_type': 'send_payment'}, 'reason': None}, auth + [('idempotency-key', 'send')])
+            self.assertEqual(changed[0], 200, changed[2])
+            saved = changed[2]['draft']
+            self.assertEqual((saved['request_type'], saved['status'], saved['dadata_assessment_freshness']), ('send_payment', 'ready', 'fresh'))
+            self.assertIn('request_type_edit', kinds())
+        asyncio.run(run())
+
 if __name__ == '__main__':
     unittest.main()

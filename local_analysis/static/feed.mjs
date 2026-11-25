@@ -631,7 +631,9 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const allButton = action('Все дни', () => setGlobal({mode: 'all'}), 'filter-button');
     allButton.classList.toggle('active', state.global.mode === 'all');
     dayBar.append(todayButton, allButton);
-    dayBar.append(action('Выгрузить заявки', () => showRequestsExport(exportBox, {api, day: field.value || today, notify}), 'button-secondary'));
+    // The export is always of one day: the chosen one, or today in the "today" and "all days" modes — named on the button.
+    const exportDay = field.value || today;
+    dayBar.append(action(`Выгрузить заявки за ${formatDay(exportDay)}`, () => showRequestsExport(exportBox, {api, day: exportDay, notify}), 'button-secondary'));
     const own = state.overrides.size;
     dayBar.append(element('span', 'muted', 'Для всех чатов · местное время' +
       (own ? ` · свой день в чатах: ${own}` : '')));
