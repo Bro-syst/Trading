@@ -149,6 +149,8 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
     allowed_claims={'company.name','company.inn','company.kpp','company.ogrn','bank.bik','bank.account','terms.source_rate','terms.source_rate_original','terms.final_rate','terms.markup_pp','terms.subject','terms.payment_purpose','terms.delivery_original','terms.delivery_days_min','terms.delivery_days_max','terms.delivery_day_type','terms.vat_condition','terms.company_vat','terms.color','terms.conditions','terms.restrictions','terms.amount','terms.minimum','terms.currency','terms.groups','invoice.number','invoice.date','invoice.due_date','invoice.amount','invoice.currency','invoice.subject','invoice.vat','invoice.description'}
 
     def apply_response(db,task,run_id,result):
+        from web_core import product_groups
+        known_groups=set(product_groups())
         row=db.execute('SELECT data,context FROM runs WHERE id=? AND task_id=?',(run_id,task['id'])).fetchone(); require(bool(row),'not_found',404)
         run=json.loads(row['data']); ctx=json.loads(row['context'])
         ocr_rows=db.execute('SELECT ocr_documents FROM runs WHERE id=?',(run_id,)).fetchone()
@@ -177,6 +179,8 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
             require(pid not in used_positions); used_positions.add(pid)
             for claim in item['fields']:
                 exact(claim,['name','value','source_type','reference_id','excerpt','page','uncertain','dialogue_ids'])
+                # A product group outside the dictionary is dropped, not fatal: groups are suggestions only.
+                if claim['name']=='terms.groups' and claim['value'] not in known_groups: continue
                 require(claim['name'] in allowed_claims and (claim['value'] is None or isinstance(claim['value'],str) and len(claim['value'])<=16384) and (claim['excerpt'] is None or isinstance(claim['excerpt'],str) and len(claim['excerpt'])<=16384) and isinstance(claim['uncertain'],bool) and isinstance(claim['dialogue_ids'],list) and len(claim['dialogue_ids'])==len(set(claim['dialogue_ids'])))
                 for dialogue_id in claim['dialogue_ids']:
                     require(any(d['dialogue_id']==dialogue_id and d['role']=='user' and pid in d['position_ids'] for d in ctx['dialogue']))

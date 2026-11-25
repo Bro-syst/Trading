@@ -3,6 +3,7 @@ import {checkRates} from './rates.mjs';
 import {renderCompanyData} from './company-details.mjs';
 import {DELIVERY_VALUES, highlightParts, planPrefill, VAT_VALUES} from './prefill.mjs';
 import {automaticBankDecision, bankNote} from './bank-check.mjs';
+import {suggestGroups} from './groups.mjs';
 
 export function suggestSelection(identity, candidate) {
   const company = {};
@@ -52,6 +53,9 @@ export function createEditor({ api, onPrepare, notify }) {
   let dialogueDraft = '';
   let sourceSelection = new Map();
   let productGroups = null;
+  let productGroupWords = {};
+  // Positions where the operator has already decided about groups; null while the history is unknown.
+  let groupDecided = null;
   let priorReasons = new Map();
   let priorCriteria = new Map();
   let priorEpoch = 0;
@@ -131,18 +135,23 @@ export function createEditor({ api, onPrepare, notify }) {
     detail = result;
     task = detail.task;
     const claims = new Map();
+    const decided = new Set();
     try {
       let cursor = null; const visited = new Set();
       do {
         const history = await api('/tasks/' + encodeURIComponent(requestedTask) + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
         if (!task || task.id !== requestedTask || generation !== requestedGeneration) return null;
-        for (const event of history.items || []) for (const item of event.accepted_claims || []) claims.set(item.decision_id, item.claim);
+        for (const event of history.items || []) {
+          for (const item of event.accepted_claims || []) claims.set(item.decision_id, item.claim);
+          for (const decision of event.decisions || []) if (decision?.subject?.field === 'terms.groups') decided.add(decision.position_id);
+        }
         cursor = history.next_cursor || null;
         if (cursor && visited.has(cursor)) throw new Error('Повтор курсора истории');
         if (cursor) visited.add(cursor);
       } while (cursor);
       acceptedClaims = claims;
-    } catch { acceptedClaims = new Map(); }
+      groupDecided = decided;
+    } catch { acceptedClaims = new Map(); groupDecided = null; }
     ocrSnapshotKnown = known;
     lastRun = matchingRun;
     try {
@@ -257,6 +266,7 @@ export function createEditor({ api, onPrepare, notify }) {
     const catalog = await api('/product-groups').catch(() => null);
     if (generation !== requestedGeneration) return;
     productGroups = catalog?.items ?? null;
+    productGroupWords = catalog?.keywords ?? {};
     await refresh();
     if (generation !== requestedGeneration) return;
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -598,8 +608,20 @@ export function createEditor({ api, onPrepare, notify }) {
       const automaticFinal = !values['terms.final_rate'] && !explicitlyCleared('terms.final_rate') && rates.calculated !== undefined;
       if (automaticFinal) values['terms.final_rate'] = rates.calculated;
       const suggestedKind = position.card.kind || task.kind || '';
-      const hasPrefill = (suggestedKind !== (position.card.kind || '')) || fields.some(([key]) => values[key] !== getValue(position, key));
-      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups: (position.card.group_items || []).map(item => ({...item})), claims: attached, prefill, kind: suggestedKind, dirty: hasPrefill };
+      const groups = (position.card.group_items || []).map(item => ({...item}));
+      // Groups are suggested only for a position nobody has decided about yet: no groups and no group decisions.
+      let groupSuggestion = [];
+      if (productGroups && !groups.length && groupDecided && !groupDecided.has(position.position_id)) {
+        const single = (detail.positions || []).length === 1;
+        groupSuggestion = suggestGroups({
+          purpose: ['terms.payment_purpose', 'terms.subject', 'invoice.subject', 'invoice.description'].map(key => values[key]),
+          messages: single ? task.message_versions.map(id => materials.find(item => item.source_version_id === id)?.text) : [],
+          claims: position.raw_claims || [], groups: productGroups, keywords: productGroupWords,
+        });
+        for (const item of groupSuggestion) groups.push({item_id: crypto.randomUUID(), value: item.group});
+      }
+      const hasPrefill = (suggestedKind !== (position.card.kind || '')) || fields.some(([key]) => values[key] !== getValue(position, key)) || groupSuggestion.length > 0;
+      cache = { revision: position.revision, values, automaticFinal, rateClears: {}, rateEditSequence: 0, finalCleared: explicitlyCleared('terms.final_rate'), groups, groupSuggestion, claims: attached, prefill, kind: suggestedKind, dirty: hasPrefill };
       draftValues.set(position.position_id, cache);
     }
     return cache;
@@ -838,9 +860,17 @@ export function createEditor({ api, onPrepare, notify }) {
     groupSection.append(el('legend', 'Товарные группы'));
     if (productGroups) {
       // Compact chips instead of a column of checkboxes; a chosen group is highlighted.
+      const suggested = new Map((cache.groupSuggestion || []).map(item => [item.group, item]));
+      if (suggested.size) {
+        const reasons = [...suggested.values()].map(item => {
+          const quoted = item.words.length ? item.words : item.model ? [item.model] : [];
+          return item.group + (quoted.length ? ' (' + quoted.map(word => '«' + word + '»').join(', ') + ')' : '');
+        });
+        groupSection.append(el('p', 'Отмечено автоматически: ' + reasons.join('; ') + '. Проверьте и сохраните.', 'group-note'));
+      }
       const chips = el('div', null, 'group-chips');
       for (const name of productGroups) {
-        const label = el('label', null, 'group-chip');
+        const label = el('label', null, suggested.has(name) ? 'group-chip suggested' : 'group-chip');
         const checkbox = el('input'); checkbox.type = 'checkbox';
         checkbox.checked = cache.groups.some(item => item.value === name);
         checkbox.addEventListener('change', () => {

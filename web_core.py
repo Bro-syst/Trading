@@ -510,6 +510,25 @@ def product_groups():
     t.require(groups and len(groups)==len(set(groups)), 'Некорректный справочник товарных групп')
     return groups
 
+def product_group_keywords():
+    """Words for automatic suggestion, from the third column of the same dictionary.
+
+    Each entry is the beginning of a word (several words: a phrase), lower case, «ё» as «е».
+    Groups without words are absent. A suggestion is never a decision: the operator confirms it.
+    """
+    lines=(Path(__file__).resolve().parent/'ТОВАРНЫЕ-ГРУППЫ.md').read_text(encoding='utf-8').splitlines()
+    names=set(product_groups()); result={}
+    for line in lines:
+        if not line.startswith('| ') or line.count('|') < 4: continue
+        cells=[cell.strip() for cell in line.split('|')[1:-1]]
+        if len(cells) < 3 or cells[0] not in names: continue
+        words=[]
+        for item in cells[2].split(';'):
+            item=' '.join(item.lower().replace('ё','е').split())
+            if item and item not in words: words.append(item)
+        if words: result[cells[0]]=words
+    return result
+
 VAT_VALUES = ('НДС 22%', 'НДС 20%', 'НДС 10%', 'НДС 7%', 'НДС 5%', 'НДС 0%', 'Безотчёт', 'Без НДС', 'не указан')
 
 def vat_condition(term):

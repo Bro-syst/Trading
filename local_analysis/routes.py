@@ -131,8 +131,8 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
     page_key(store)
     @app.get('/local/v1/product-groups')
     def product_groups():
-        from web_core import product_groups as load_groups
-        return {'schema_version':3,'items':load_groups()}
+        from web_core import product_groups as load_groups, product_group_keywords
+        return {'schema_version':3,'items':load_groups(),'keywords':product_group_keywords()}
 
     @app.post('/local/v1/tasks/{task_id}/links/preview')
     async def links_preview(request:Request,task_id:str):

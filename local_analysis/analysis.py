@@ -202,7 +202,13 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
                     out = io.BytesIO(); im.convert('RGB').save(out, format='JPEG')
                 images.append({'type':'image_url','image_url':{'url':'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode('ascii')}})
         if len(images) > 30: return fail('resource_limit')
-        text = json.dumps({'selected_context': selected, 'ocr_documents': pages}, ensure_ascii=False, separators=(',', ':'))
+        try:
+            from web_core import product_groups, product_group_keywords
+            words = product_group_keywords()
+            catalog = [{'name': name, 'words': words.get(name, [])} for name in product_groups()]
+        except Exception:
+            catalog = []  # Without the dictionary the model proposes no groups; the operator chooses them.
+        text = json.dumps({'selected_context': selected, 'ocr_documents': pages, 'product_groups': catalog}, ensure_ascii=False, separators=(',', ':'))
         if len(text) > 200000: return fail('resource_limit')
         schema_file = next((Path(__file__).resolve().parent.parent / 'Проект-локального-разбора' / 'схемы').glob('ответ-агента-v3.schema.json'))
         schema = json.loads(schema_file.read_text(encoding='utf-8'))
@@ -216,7 +222,10 @@ def analyze(context, extraction_results, cancellation, *, api_key, transport=Non
                        'One message about one payment or one company is one position: for an invoice return a single position of kind invoice that holds the company, bank and invoice fields together, do not split the company into a second position. '
                        'A message that lists several companies or payments one after another (for example two companies, each with its own name and INN) gives one position per company or payment, each with its own fields and the same source id; '
                        'a list of payment purposes or services under one company stays in that company\'s position. '
-                       'Preserve provenance, uncertainty, conflicts and leading zeros. Use dialogue_ids for every field relying on user dialogue; do not infer its scope. Schema: ' + json.dumps(schema, ensure_ascii=False, separators=(',', ':')))
+                       'Preserve provenance, uncertainty, conflicts and leading zeros. Use dialogue_ids for every field relying on user dialogue; do not infer its scope. '
+                       'Product groups: for each group of product_groups that the payment purpose or the subject of a request names, return one terms.groups field '
+                       'whose value is exactly that group name and whose excerpt is the verbatim words naming it (words of the group are hints, not a closed list). '
+                       'Generic words alone (товар, материалы, сырьё, продукция, услуги) do not name a group; never derive a group from the company name. Schema: ' + json.dumps(schema, ensure_ascii=False, separators=(',', ':')))
         if len(instruction) + len(text) > 200000: return fail('resource_limit')
         payload = {'model':MODEL, 'provider':{'order':[PROVIDER], 'allow_fallbacks':False}, 'messages':[{'role':'system','content':instruction}, {'role':'user','content':[{'type':'text','text':text}] + images}]}
         body = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')

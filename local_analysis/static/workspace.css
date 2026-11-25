@@ -248,6 +248,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19rem; overflo
 .group-chip:has(> input:checked) > span, .group-chip.selected { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 650; }
 .group-chip:has(> input:focus-visible) > span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .group-chips.readonly .group-chip { cursor: default; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: .86rem; font-weight: 650; }
+.group-chip.suggested > span { border-style: dashed; }
+.group-note { margin: 0 0 4px; font-size: .84rem; color: var(--muted); }
 
 /* The rate calculation: the line and its button in one row. */
 .card-form .rate-calc { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; }
