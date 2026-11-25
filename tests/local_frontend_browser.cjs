@@ -133,6 +133,17 @@ async function main() {
     await form.locator('[name="bank.bik"]').fill('123456789');
     await form.locator('[name="bank.account"]').fill('40700000000000000007');
     await form.locator('[name="company.kpp"]').fill('001234567');
+    // Unsaved operator edits: closing the task asks first; staying keeps the task and its input on the screen.
+    const asked = [];
+    page.once('dialog', dialog => { asked.push(dialog.message()); dialog.dismiss(); });
+    await page.getByRole('button', {name:'Закрыть задачу', exact:true}).click();
+    await page.waitForFunction(() => !document.querySelector('.task-close')?.disabled);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /несохранённые правки/);
+    assert.match(new URL(page.url()).pathname, /\/tasks\//);
+    assert.equal(await form.locator('[name="company.name"]').inputValue(), 'Синтетическая компания');
+    // A reload would lose them: the page asks the browser to confirm.
+    assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', {cancelable: true}))), true);
     await form.locator('[name="company.ogrn"]').fill('0012345678906');
     assert.equal(await form.locator('[name="terms.source_rate"]').inputValue(), '3.5');
     assert.equal(await form.locator('[name="terms.final_rate"]').inputValue(), '4.5');
