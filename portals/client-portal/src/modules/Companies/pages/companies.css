@@ -71,6 +71,12 @@
   font-size: 1.35rem;
   line-height: 1.25;
 }
+.cc-head-side {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
 .cc-status {
   padding: 0.2rem 0.75rem;
   border-radius: 999px;
