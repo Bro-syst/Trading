@@ -89,6 +89,8 @@ async def ensure_version(session, payload, version):
     row = (await session.execute(text("""SELECT contract_version FROM s1_position
         WHERE installation_namespace=:ns AND position_id=:id"""),
         {'ns': UUID(payload['installation_namespace']), 'id': UUID(payload['position_id'])})).first()
+    if row is not None and row[0] == 4 and version != 4:
+        raise LookupError('position not found')
     if row is not None and row[0] != version:
         raise UnsupportedPositionVersion('unsupported_position_version')
 
@@ -130,6 +132,8 @@ async def position_confirm(session, root, payload, saved):
         {'ns': namespace, 'id': identifier})).mappings().one_or_none()
     fingerprint = creation_fingerprint(payload)
     if row:
+        if row['contract_version'] == 4:
+            raise LookupError('position not found')
         if row['contract_version'] != 2:
             raise UnsupportedPositionVersion('unsupported_position_version')
         if row['creation_fingerprint'] != fingerprint:
@@ -139,6 +143,7 @@ async def position_confirm(session, root, payload, saved):
                 'current_position_show': {'installation_namespace': str(namespace), 'position_id': str(identifier)}}
     # Match the source registration lock order before locking a company.
     source_ids = [UUID(link['source_version_id']) for link in payload['source_links']]
+    await sources.require_telegram_sources(session, source_ids)
     mappings = (await session.execute(text('''SELECT DISTINCT o.archive_namespace,o.telegram_chat_id
         FROM s1_source_event e JOIN s1_source_observation o ON o.id=e.observation_id
         WHERE e.source_version_id=ANY(:ids)'''), {'ids': source_ids})).mappings().all()

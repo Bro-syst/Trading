@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 
 import platform_pg_documents
 import platform_pg_invoices
+import platform_pg_messages
 import platform_pg_offer_fields
 import platform_pg_risks
 import trading as t
@@ -25,8 +26,8 @@ _CARD_ROWS = text("""
         ORDER BY id DESC LIMIT 1
     ) platform ON true
     LEFT JOIN LATERAL (
-        SELECT data,at FROM history WHERE entity='company' AND entity_id=c.id AND action='identity_decision'
-        ORDER BY id DESC LIMIT 1
+        SELECT h.data,h.at FROM history h WHERE h.entity='company' AND h.entity_id=c.id AND h.action='identity_decision'
+        {identity_filter} ORDER BY h.id DESC LIMIT 1
     ) identity ON true
     WHERE t.active=1 AND m.date=:date ORDER BY c.name COLLATE "C", t.id
 """)
@@ -36,7 +37,12 @@ async def search(session, root, payload):
     """Return complete, undecorated cards using the caller's single read snapshot."""
     filters = core.parse_search_filters(payload)
     day = filters['date']
-    rows = (await session.execute(_CARD_ROWS, {'date': day})).mappings().all()
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    identity_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
+    statement = text(str(_CARD_ROWS).replace('WHERE t.active=1', 'WHERE t.active=1' + predicate)
+                     .replace('{identity_filter}', identity_filter))
+    rows = (await session.execute(statement, {'date': day})).mappings().all()
     risks = await platform_pg_risks.reasons(session, root, rows[0]['chat_id'], day) if rows else {}
     t.require(filters['offer_type'] in (None, '', 'all', 'company', 'invoice'), 'invalid offer type')
     result = []

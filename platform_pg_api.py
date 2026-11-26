@@ -11,12 +11,15 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+
+from platform_pg_legacy_visibility import wa_schema
 from starlette.requests import ClientDisconnect
 
 import agent_api
 from fastapi_diagnostics import install_diagnostics
 import platform_database
 import platform_pg_agent_operations
+import platform_pg_write_gateway
 import platform_pg_card_search
 import platform_pg_chats
 import platform_pg_documents
@@ -33,7 +36,7 @@ import trading
 import web_http
 
 
-def register_agent_routes(app, session_factory, *, source_root=None):
+def register_agent_routes(app, session_factory, *, source_root=None, _synthetic_wa=False):
     source_root = Path(source_root).expanduser().resolve() if source_root is not None else None
     query_commands = {'entity-version', 'operation-status', 'sources', 'history'}
     v3_queries = {'capabilities', 'company-find', 'company-dadata-lookup', 'company-dadata-suggest', 'company-dadata-details', 'prior-card-find'}
@@ -41,12 +44,22 @@ def register_agent_routes(app, session_factory, *, source_root=None):
     v3_writes = set()
     v2_queries = {'capabilities'}
     v2_writes = set()
+    # Only an isolated test harness may construct this provisional dispatcher.
+    # create_app never enables it and no environment variable enables writes.
+    wa_preview = _synthetic_wa
+    wa_queries = {'wa-source-mapping-get-v2', 'wa-source-operation-get-v2', 'wa-source-event-get-v2', 'wa-source-observation-get-v2',
+                  'wa-source-find-v2', 'wa-source-history-v2'} if wa_preview else set()
+    wa_writes = {'wa-source-mapping-set-v2'} if wa_preview else set()
+    if wa_preview and source_root is not None:
+        wa_queries.update(('wa-source-file-get-v2', 'wa-source-file-read-v2'))
+        wa_writes.update(('wa-source-event-register-v2', 'wa-source-file-stage-v2', 'wa-source-file-publish-v2', 'wa-source-attachment-register-v2'))
     if experimental:
         v2_queries.update(('position-show', 'position-decisions-list', 'position-provenance-history'))
         v2_writes.update(('position-confirm', 'position-text-save', 'position-update', 'position-links-update'))
         v3_queries.update(('position-show', 'position-enrichment-history'))
         v3_writes.update(('position-confirm', 'position-text-save', 'position-update', 'position-links-update'))
     query_commands.update(v3_queries | v2_queries)
+    query_commands.update(wa_queries)
     v1_queries = {'source-mapping-list', 'source-event-find'}
     v1_writes = set()
     if source_root is not None:
@@ -58,6 +71,7 @@ def register_agent_routes(app, session_factory, *, source_root=None):
     write_commands.update(('pricing', 'company-vat'))
     write_commands.update(v1_writes)
     write_commands.update(v3_writes | v2_writes)
+    write_commands.update(wa_writes)
 
     command_versions = {}
     for version, commands in ((1, v1_queries | v1_writes), (2, v2_queries | v2_writes), (3, v3_queries | v3_writes)):
@@ -107,7 +121,8 @@ def register_agent_routes(app, session_factory, *, source_root=None):
             resolved_v2 = command in (v2_queries if query else v2_writes) and type(data.get('schema_version')) is int and data['schema_version'] == 2
             resolved_v3 = command in (v3_queries if query else v3_writes) and type(data.get('schema_version')) is int and data['schema_version'] == 3
             resolved_v1 = command in (v1_queries if query else v1_writes) and type(data.get('schema_version')) is int and data['schema_version'] == 1
-            if resolved_v1 or resolved_v2 or resolved_v3:
+            resolved_wa = command in (wa_queries if query else wa_writes)
+            if resolved_v1 or resolved_v2 or resolved_v3 or resolved_wa:
                 def reject_duplicates(pairs):
                     obj = {}
                     for name, value in pairs:
@@ -115,7 +130,82 @@ def register_agent_routes(app, session_factory, *, source_root=None):
                         obj[name] = value
                     return obj
                 json.loads(body, object_pairs_hook=reject_duplicates, parse_constant=lambda value: (_ for _ in ()).throw(ValueError('invalid JSON number')))
-            trading.require(command in ('ingest-attachment', 'document-upload', 'source-file-stage') or length <= 1000000, 'request too large')
+            trading.require(command in ('ingest-attachment', 'document-upload', 'source-file-stage', 'wa-source-file-stage-v2') or length <= 1000000, 'request too large')
+            if resolved_wa:
+                import platform_pg_wa_mapping as wa_mapping
+                import platform_pg_wa_operations as wa_operations
+                import platform_pg_wa_events as wa_events
+                import platform_pg_wa_files as wa_files
+                import platform_pg_wa_queries as wa_pages
+
+                def wa_error(status, code):
+                    return response(status, {'schema_version': 2, 'error': {'code': code,
+                        'message': 'Операция недоступна или не прошла проверку', 'fields': None,
+                        'request_id': str(uuid4())}})
+
+                try:
+                    if type(data.get('schema_version')) is not int or data['schema_version'] != 2:
+                        return wa_error(400, 'unsupported_version')
+                    # The draft has not been registered in the released schema.
+                    # A v19 database must never be modified by these handlers.
+                    if query:
+                        async with session_factory() as wa_session:
+                            await wa_session.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY'))
+                            if not await wa_schema(wa_session):
+                                return wa_error(400, 'capability_missing')
+                            if command == 'wa-source-mapping-get-v2':
+                                result = await wa_mapping.mapping_get(wa_session, data)
+                            elif command == 'wa-source-event-get-v2':
+                                result = await wa_events.event_get(wa_session, data)
+                                encoded = await wa_events.event_response_bytes(wa_session, result, data['event_id'])
+                                if len(encoded) > 1000000:
+                                    raise platform_pg_sources_v1.ResultTooLarge('event exceeds response limit')
+                                return Response(encoded, status_code=200, headers={
+                                    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+                                    'Content-Type': 'application/json; charset=utf-8'})
+                            elif command == 'wa-source-observation-get-v2':
+                                result = await wa_events.observation_get(wa_session, data)
+                            elif command in ('wa-source-file-get-v2', 'wa-source-file-read-v2'):
+                                result = await wa_files.read_file(wa_session, source_root, {'command': command, 'payload': data})
+                            elif command in ('wa-source-find-v2', 'wa-source-history-v2'):
+                                result = await wa_pages.pages(wa_session, {'command': command, 'payload': data})
+                            else:
+                                result = await wa_operations.operation_get(wa_session, data)
+                            maximum = 28 * 1024 * 1024 if command == 'wa-source-file-read-v2' else 1000000
+                            if len(web_http.encode_json_response(result)) > maximum:
+                                raise platform_pg_sources_v1.ResultTooLarge('response exceeds limit')
+                            return response(200, result)
+                    ids = headers.get_all('Idempotency-Key', [])
+                    trading.require(len(ids) == 1, 'idempotency key required')
+                    if command == 'wa-source-event-register-v2':
+                        result = await wa_operations.execute_event(session_factory, source_root, bytes(body), ids[0])
+                    elif command in ('wa-source-file-stage-v2', 'wa-source-file-publish-v2', 'wa-source-attachment-register-v2'):
+                        result = await wa_operations.execute_file(session_factory, source_root, bytes(body), ids[0])
+                    else:
+                        result = await wa_operations.execute_mapping(session_factory, bytes(body), ids[0], actor_ref='agent')
+                    return response(200, result)
+                except platform_pg_write_gateway.WriteGatewayBusy:
+                    return wa_error(503, 'write_gateway_busy')
+                except wa_operations.UnsupportedSchema:
+                    return wa_error(400, 'capability_missing')
+                except wa_mapping.InstanceMismatch:
+                    return wa_error(409, 'instance_mismatch')
+                except wa_mapping.ChatPlatformConflict:
+                    return wa_error(409, 'chat_platform_conflict')
+                except wa_events.UnsupportedSourceFormat:
+                    return wa_error(422, 'unsupported_source_format')
+                except agent_api.Conflict as exc:
+                    code = {'idempotency conflict': 'idempotency_conflict', 'mapping conflict': 'mapping_conflict',
+                            'source uncertain': 'source_uncertain', 'precondition failed': 'precondition_failed'}.get(str(exc), 'precondition_failed')
+                    return wa_error(409, code)
+                except LookupError:
+                    return wa_error(404, 'not_found')
+                except platform_pg_sources_v1.ResultTooLarge:
+                    return wa_error(422, 'result_too_large')
+                except (ValueError, TypeError, KeyError) as exc:
+                    code = {'raw hash mismatch': 'hash_mismatch', 'file mismatch': 'file_mismatch',
+                            'file manifest mismatch': 'file_mismatch'}.get(str(exc), 'invalid_source')
+                    return wa_error(422, code)
             if query:
                 async with session_factory() as session:
                     if resolved_v3 or resolved_v2 or resolved_v1 or command in ('import-preview', 'search', 'card-search', 'common-preview', 'history',
@@ -237,6 +327,12 @@ def register_agent_routes(app, session_factory, *, source_root=None):
                 session_factory, command, data, key, source_root=source_root,
             )
             return response(200, result)
+        except platform_pg_write_gateway.WriteGatewayBusy:
+            if resolved_v1 or resolved_v2 or resolved_v3:
+                version = 1 if resolved_v1 else 2 if resolved_v2 else 3
+                return response(503, {'schema_version': version, 'error': {'code': 'unavailable',
+                    'message': 'Данные временно недоступны', 'fields': None, 'request_id': str(uuid4())}})
+            return response(503, {'error': 'write_gateway_busy'})
         except agent_api.Conflict as exc:
             if str(exc) == 'Изменение позиции этой версией не поддерживается':
                 return response(409, {'error': str(exc)})

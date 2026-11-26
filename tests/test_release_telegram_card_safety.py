@@ -79,7 +79,8 @@ class CardEditSafety(unittest.IsolatedAsyncioTestCase):
 
     async def test_lock_card_rejects_s1_position_and_out_of_range(self):
         self.session.scalar.side_effect = [5, 7, 1]
-        with self.assertRaises(cards.UnsupportedPositionVersion):
+        with patch.object(cards, 'wa_schema', AsyncMock(return_value=False)), \
+             self.assertRaises(cards.UnsupportedPositionVersion):
             await cards._lock_card(self.session, 7)
         self.assertEqual(self.session.scalar.await_count, 3)
         self.session.scalar.reset_mock()

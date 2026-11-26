@@ -3,9 +3,12 @@ import json
 
 from sqlalchemy import text
 
+from platform_pg_legacy_visibility import wa_schema
+
 import platform_pg_card_search
 import platform_pg_chats
 import platform_pg_documents
+import platform_pg_messages
 import platform_pg_preview
 import platform_pg_queue
 import trading as t
@@ -20,6 +23,18 @@ async def _share_rows(session, task):
 
 def _share_snapshot(rows):
     return {str(row['id']): json.loads(row['data']) for row in rows}
+
+
+async def require_legacy_block(session, block_id):
+    wa = await wa_schema(session)
+    if not wa:
+        return
+    row = (await session.execute(text('SELECT items,documents FROM blocks WHERE id=:id'), {'id': block_id})).mappings().one_or_none()
+    if row is None:
+        return
+    items, documents = json.loads(row['items']), json.loads(row['documents'])
+    await platform_pg_messages.require_legacy_terms_and_documents(
+        session, [item['term_id'] for item in items], [item['id'] for item in documents])
 
 
 async def prepare(session, root, payload):
@@ -86,6 +101,9 @@ async def block(session, root, block_id):
     t.require(row is not None, f'blocks {block_id} not found')
     t.require(row['version'] is not None, 'Блок не относится к веб-приложению')
     items = json.loads(row['items'])
+    documents = json.loads(row['documents'])
+    await platform_pg_messages.require_legacy_terms_and_documents(
+        session, [item['term_id'] for item in items], [item['id'] for item in documents])
     queue = await platform_pg_queue.queue(session, root, row['chat_id'], row['date'], create=False)
     tasks = {item['id']: item for item in queue}
     stale = any(item['id'] not in tasks or tasks[item['id']]['version'] != item['version'] for item in items)
@@ -113,7 +131,7 @@ async def block(session, root, block_id):
     chat = await platform_pg_chats._chat(session, row['chat_id'])
     return {'id': block_id, 'chat_id': row['chat_id'], 'chat': chat['name'], 'date': row['date'],
             'items': items, 'text': row['text'], 'task_ids': [item['id'] for item in items],
-            'documents': json.loads(row['documents']), 'document_candidates': list(candidates.values()),
+            'documents': documents, 'document_candidates': list(candidates.values()),
             'version': row['version'], 'stale': stale,
             'warnings': [{'term_id': item['term_id'], 'reason': core.SHARE_ADDRESS_WARNING}
                          for item in items if item.get('share_snapshot') and not item.get('share_base_snapshot')]}

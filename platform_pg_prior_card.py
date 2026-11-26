@@ -11,6 +11,7 @@ import re
 from sqlalchemy import text
 
 import platform_pg_sources_v1 as sources
+import platform_pg_messages
 import trading
 import web_http
 
@@ -83,7 +84,9 @@ async def find(session, payload):
     exists = await session.scalar(text('SELECT 1 FROM chats WHERE id=:chat'), {'chat': payload['chat_id']})
     trading.require(exists is not None, 'chat unavailable')
     filt = payload['filter']; trading.require(isinstance(filt, dict), 'invalid filter')
-    params = {'chat': payload['chat_id']}; query = _ROWS
+    params = {'chat': payload['chat_id']}
+    query = _ROWS + await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    query += await platform_pg_messages.legacy_term_filter(session, 't.id')
     cursor, scope, limit, query_text = None, None, 1, None
     if filt.get('kind') == 'by_term':
         sources._object(filt, ('kind','term_id'))

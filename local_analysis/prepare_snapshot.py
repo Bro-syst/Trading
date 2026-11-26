@@ -84,21 +84,38 @@ def build_snapshot(db,store,task,position_ids,target):
     mapped=json.loads(mapping['data']);scope=json.loads(mapping['scope'])
     _require(mapped['revision']==target['mapping_revision'] and mapped['target_chat_id']==target['target_chat_id'] and scope['target_instance_ref']==target['instance_ref'])
     row=db.execute('SELECT state,data FROM claim_checks WHERE task_id=?',(task['id'],)).fetchone();_require(bool(row) and row['state']=='current')
-    checks=json.loads(row['data']);_require(checks['task_revision']==task['revision'] and isinstance(checks.get('zone'),str))
-    try: records,warnings=archive_snapshot(store.archive,ZoneInfo(checks['zone']))
-    except Exception: raise Fault(503,'archive_unavailable')
-    if warnings: raise Fault(503,'archive_unavailable')
+    checks=json.loads(row['data']);_require(checks['task_revision']==task['revision'])
+    is_whatsapp = getattr(store.archive,'source','telegram') == 'whatsapp'
+    index=store.archive.index()
+    if is_whatsapp:
+        _require(checks.get('source') == 'whatsapp' and scope.get('target_platform') == 'whatsapp')
+        records={}
+        for v in index.values():
+            if v['current']:
+                key=(v['source_chat_id'],v['source_message_id'])
+                records[key]=store.archive.context(v['id'])
+    else:
+        _require(isinstance(checks.get('zone'),str))
+        try: records,warnings=archive_snapshot(store.archive,ZoneInfo(checks['zone']))
+        except Exception: raise Fault(503,'archive_unavailable')
+        if warnings: raise Fault(503,'archive_unavailable')
     component_by_member={}
     for comp in checks['components']:
         _require(bool(re.fullmatch(r'[0-9a-f]{64}',comp['fingerprint'])))
         for member in comp['members']:
             key=tuple(member);_require(key not in component_by_member)
-            record=records.get(key);_require(record and record['fingerprint']==comp['fingerprint'] and not record['problems'] and set(map(tuple,record['context_members']))==set(map(tuple,comp['members'])))
+            record=records.get(key)
+            members=record.get('members') if is_whatsapp and record else record.get('context_members') if record else None
+            _require(record and record['fingerprint']==comp['fingerprint'] and not record['problems'] and set(map(tuple,members))==set(map(tuple,comp['members'])))
             component_by_member[key]=comp['fingerprint']
-    index=store.archive.index();hashes={r['version_id']:r['source_hash'] for r in db.execute('SELECT version_id,source_hash FROM membership WHERE task_id=?',(task['id'],))}
+    hashes={r['version_id']:r['source_hash'] for r in db.execute('SELECT version_id,source_hash FROM membership WHERE task_id=?',(task['id'],))}
     for vid in task['message_versions']:
         v=index.get(vid);_require(v and v['current'] and v['chat_id']==task['chat_id'] and hashes.get(vid)==v['sha256'])
     positions=[];blocking=[];position_warnings=[]
+    if is_whatsapp:
+        for vid in task['message_versions']:
+            if not index[vid]['sent_at']:
+                blocking.append(_issue('source_time_unknown','Не подтверждено время исходного сообщения',[vid]))
     for pid in position_ids:
         row=db.execute('SELECT data FROM drafts WHERE task_id=? AND id=?',(task['id'],pid)).fetchone()
         if not row: raise Fault(404,'not_found')
@@ -123,7 +140,9 @@ def build_snapshot(db,store,task,position_ids,target):
             vid=link['source_version_id'];v=index.get(vid)
             _require(v and vid in task['message_versions'] and v['current'] and hashes.get(vid)==v['sha256'])
             if link['attachment_version_id'] is None:
-                key=(int(v['telegram_chat_id']),v['telegram_message_id']);fingerprint=component_by_member.get(key);_require(bool(fingerprint))
+                key=(v['source_chat_id'],v['source_message_id']) if is_whatsapp else (int(v['telegram_chat_id']),v['telegram_message_id'])
+                fingerprint=component_by_member.get(key);_require(bool(fingerprint))
+                if is_whatsapp: _require(link['basis'] in ('whatsapp','user'),'blocked',422)
                 sources.append({'local_source_version_id':vid,'source_fingerprint':fingerprint,'role':link['role'],'basis':link['basis'],'decision_id':link['decision_id']})
             else:
                 f=v.get('file');_require(f and f['version_id']==link['attachment_version_id'] and f['received']=='saved' and f['version_id'] in task['file_versions'])
@@ -154,7 +173,8 @@ def build_snapshot(db,store,task,position_ids,target):
                 decision=decision_by_id.get(source['decision_id']);subject=decision['subject'] if decision else {}
                 _require(decision and source['scope']==[pid] and decision['decided_at']==source['decided_at'] and subject.get('type')=='field' and subject.get('field')==evidence['field'] and subject.get('item_id')==evidence['item_id'] and subject.get('value')==evidence['value'] and decision['decision_id'] not in superseded and subject.get('outcome')==('clear' if evidence['value'] is None else 'set'),'blocked',422)
             elif typ=='message':
-                source_id=source['local_source_version_id'];m=index.get(source_id,{}).get('message',{});text=m.get('text',m.get('caption'))
+                source_id=source['local_source_version_id'];v=index.get(source_id,{})
+                m=v.get('message',{});text=v.get('text') if is_whatsapp else m.get('text',m.get('caption'))
                 _require(source_id in source_ids and isinstance(text,str) and isinstance(source['quote'],str) and type(source['start']) is int and type(source['end']) is int and 0<=source['start']<=source['end']<=len(text) and text[source['start']:source['end']]==source['quote'],'blocked',422)
             elif typ=='file':_require(source['local_attachment_version_id'] in {x['local_attachment_version_id'] for x in files} and (source['page'] is not None or source['region'] or source['quote']),'blocked',422)
             else:raise Fault(422,'blocked')
@@ -202,5 +222,9 @@ def build_snapshot(db,store,task,position_ids,target):
         positions.append({'position_id':pid,'draft_revision':draft['revision'],'card':card,'client_text':draft['client_text'],'sources':sources,'files':files,'instruction_scope':copy.deepcopy(task['instruction_scope']),'decisions':decisions,'enrichment':enrichment})
     task_input={k:copy.deepcopy(task[k]) for k in ('title','instruction','instruction_scope','kind','source_rate','final_rate','markup_pp','chat_id','message_versions','file_versions')}
     snapshot={'id':str(uuid.uuid4()),'hash':'','task_revision':task['revision'],'target':copy.deepcopy(target),'positions':positions,'task_input':task_input}
+    if is_whatsapp:
+        ids={index[vid]['source_chat_id'] for vid in task['message_versions']}
+        _require(len(ids)==1)
+        snapshot['source_identity']={'platform':'whatsapp','archive_namespace':str(store.archive.namespace),'session_id':store.archive.session,'source_chat_id':next(iter(ids))}
     snapshot['hash']=snapshot_hash(snapshot)
     return {'snapshot':snapshot,'blocking':blocking,'warnings':position_warnings}

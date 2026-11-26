@@ -12,6 +12,7 @@ import web_core as core
 
 async def confirm(session, root, block_id, payload):
     key, digest = core.confirmation_operation(block_id, payload)
+    await platform_pg_blocks.require_legacy_block(session, block_id)
     await session.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))'), {'key': key})
     existing = (await session.execute(text('SELECT payload_hash,result FROM operations WHERE key=:key'),
                                       {'key': key})).mappings().first()
@@ -78,6 +79,8 @@ async def correction(session, payload):
         WHERE sends.id=:send_id
     """), {'send_id': send_id})
     t.require(recipient is not None, f'sends {send_id} not found')
+    block_id = await session.scalar(text('SELECT block_id FROM sends WHERE id=:id'), {'id': send_id})
+    await platform_pg_blocks.require_legacy_block(session, block_id)
     t.validate_correction(payload)
     await platform_pg_chats._chat(session, recipient, lock=True)
     correction_id = await session.scalar(text("""

@@ -4,6 +4,7 @@ Requires explicit PG_SLICE_TEST_URL; each test creates and drops its own schema.
 """
 import asyncio
 import base64
+import copy
 import http.client
 import importlib.util
 import json
@@ -18,7 +19,7 @@ from urllib.parse import urlencode
 import web_core
 import unittest
 from contextlib import closing
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import test_invoice_independent as fixture
@@ -5641,6 +5642,94 @@ class PostgreSQLHTTPParity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fresh[1]['tasks'][0]['terms']['rate'], '9.00')
         self.assertNotEqual(fresh[1]['tasks'][0]['version'], snapshot[1]['tasks'][0]['version'])
 
+    async def test_pg_queue_serializes_under_wa_write_gateway(self):
+        # With the WA schema the gateway serializes the queue instead of the
+        # repeatable-read retry above (platform_pg_write_gateway).
+        import platform_pg_write_gateway
+        wa_on = patch.object(platform_pg_write_gateway, 'wa_schema', AsyncMock(return_value=True))
+        wa_on.start()
+        self.addCleanup(wa_on.stop)
+        import platform_pg_queue
+
+        day, browser, _ = await self._configure_card_edit()
+        await self._seed_offer_projection_rows((
+            ("INSERT INTO chats(id,name,recipient) VALUES (20,'Queue receiver',1)", {}),
+        ))
+        path = '/api/tasks?date='+day+'&chat_id=20'
+        with patch.object(platform_pg_queue, '_project_task', side_effect=ValueError('projection failed')):
+            self.assertEqual(await self.asgi(path, {}, browser, method='GET'), (409, {'error': 'projection failed'}))
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(text('SELECT count(*) FROM tasks')), 0)
+            self.assertEqual(await db.scalar(text("SELECT count(*) FROM history WHERE entity='task'")), 0)
+
+        original_sync = platform_pg_queue.sync_tasks
+        first_inserted, release_first, second_entered = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        attempts = []
+
+        async def synchronized(session, chat, date):
+            attempts.append(chat)
+            if len(attempts) == 1:
+                await original_sync(session, chat, date)
+                first_inserted.set()
+                await asyncio.wait_for(release_first.wait(), 5)
+            else:
+                second_entered.set()
+                await original_sync(session, chat, date)
+
+        with patch.object(platform_pg_queue, 'sync_tasks', synchronized):
+            first = asyncio.create_task(self.asgi(path, {}, browser, method='GET'))
+            await asyncio.wait_for(first_inserted.wait(), 5)
+            second = asyncio.create_task(self.asgi(path, {}, browser, method='GET'))
+            with self.assertRaises(asyncio.TimeoutError):
+                await asyncio.wait_for(second_entered.wait(), 0.2)
+            release_first.set()
+            results = await asyncio.wait_for(asyncio.gather(first, second), 5)
+        self.assertEqual(attempts, [20, 20])
+        self.assertEqual([status for status, _ in results], [200, 200], results)
+        self.assertEqual(results[0], results[1])
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(text('SELECT count(*) FROM tasks')), 1)
+            self.assertEqual(await db.scalar(text("SELECT count(*) FROM history WHERE entity='task'")), 1)
+
+        # The actual card endpoint waits until the queue projection commits.
+        _, search = await self.asgi('/api/search?date='+day, {}, browser, method='GET')
+        card = search['results'][0]
+        payload = self._card_write_payload(card, {'client_fields': {'final_rate': '9,00'}})
+        started, release_projection = asyncio.Event(), asyncio.Event()
+        original_project = platform_pg_queue._project_task
+
+        async def delayed_projection(*args):
+            started.set()
+            await asyncio.wait_for(release_projection.wait(), 5)
+            return await original_project(*args)
+
+        with patch.object(platform_pg_queue, '_project_task', delayed_projection):
+            reading = asyncio.create_task(self.asgi(path, {}, browser, method='GET'))
+            await asyncio.wait_for(started.wait(), 5)
+            writer = asyncio.create_task(self.asgi('/api/terms/1/card', payload, browser))
+            await asyncio.sleep(0.2)
+            self.assertFalse(writer.done())
+            release_projection.set()
+            snapshot, changed = await asyncio.wait_for(asyncio.gather(reading, writer), 5)
+        self.assertEqual(snapshot, results[0])
+        self.assertEqual(changed[0], 200, changed)
+        _, fresh = await self.asgi('/api/search?date='+day, {}, browser, method='GET')
+        self.assertEqual(fresh['results'][0]['final_rate'], '9.00')
+        self.assertNotEqual(fresh['results'][0]['version'], card['version'])
+
+    async def test_pg_gateway_does_not_protect_against_direct_sql_bypass(self):
+        import platform_pg_write_gateway
+
+        await self._configure_card_edit()
+        async with self.sessions() as reader:
+            await platform_pg_write_gateway.acquire(reader)
+            before = await reader.scalar(text('SELECT data FROM terms WHERE id=1'))
+            async with self.sessions.begin() as bypass:
+                await bypass.execute(text("""
+                    UPDATE terms SET data=jsonb_set(CAST(data AS jsonb),'{rate}','"9.00"')::text WHERE id=1
+                """))
+            self.assertNotEqual(before, await reader.scalar(text('SELECT data FROM terms WHERE id=1')))
+
     async def test_pg_browser_block_prepare_read_and_staleness_match_sqlite(self):
         day, browser, legacy = await self._configure_card_edit()
         pg_root = self.root.parent / 'pg-card-edit'
@@ -7276,3 +7365,104 @@ class PostgreSQLHTTPParity(unittest.IsolatedAsyncioTestCase):
         async with self.engine.connect() as conn:
             actual = [[tuple(row) for row in (await conn.execute(text(query))).all()] for query in queries]
         self.assertEqual(actual, expected)
+
+    async def test_wa_mapping_preview_http_is_explicit_and_byte_exact(self):
+        import platform_pg_agent_operations as operations
+        import platform_pg_api
+        import platform_pg_wa_migration_draft as draft
+
+        chat = await operations.execute(self.sessions, 'chat', {'name': 'Synthetic WA', 'platform': 'whatsapp'}, 'syntheticwa00001')
+        async with self.engine.begin() as db:
+            await draft.apply_draft(db, expected_database=make_url(os.environ['PG_SLICE_TEST_URL']).database, source_root=self.root)
+            instance = str(await db.scalar(text('SELECT instance_ref FROM platform_instance')))
+        key = str(uuid4())
+        source = {'platform': 'whatsapp', 'archive_namespace': str(uuid4()), 'session_id': 's', 'source_chat_id': 'g'}
+        data = {'schema_version': 2, 'instance_ref': instance, 'idempotency_key': key, 'source': source,
+                'chat_id': chat['chat_id'], 'expected_revision': None, 'reason': 'test'}
+        request = {'command': 'wa-source-mapping-set-v2', 'payload': data}
+        auth = {'Authorization': 'Bearer ' + KEY}
+        with patch.dict(os.environ, {'TRADING_WA_EXPERIMENTAL': '1'}):
+            from fastapi import FastAPI
+            self.app = FastAPI()
+            platform_pg_api.register_agent_routes(self.app, self.sessions, source_root=self.root, _synthetic_wa=True)
+            status, first = await self.asgi('/agent/v1/execute', request, {**auth, 'Idempotency-Key': key})
+            self.assertEqual(status, 200, first)
+            self.assertEqual(await self.asgi('/agent/v1/execute', request, {**auth, 'Idempotency-Key': key}), (200, first))
+            status, conflict = await self.asgi('/agent/v1/execute', {**request, 'payload': {**data, 'reason': 'changed'}},
+                                                {**auth, 'Idempotency-Key': key})
+            self.assertEqual((status, conflict['error']['code']), (409, 'idempotency_conflict'))
+            status, lookup = await self.asgi('/agent/v1/query', {'command': 'wa-source-operation-get-v2',
+                'payload': {'schema_version': 2, 'instance_ref': instance, 'idempotency_key': key}}, auth)
+            self.assertEqual(status, 200, lookup)
+            self.assertEqual(lookup['payload']['result']['result'], first['payload']['result'])
+            status, readback = await self.asgi('/agent/v1/query', {'command': 'wa-source-mapping-get-v2',
+                'payload': {'schema_version': 2, 'instance_ref': instance, 'source': source}}, auth)
+            self.assertEqual(status, 200, readback)
+            self.assertEqual(readback['payload']['result'], first['payload']['result'])
+            import platform_pg_wa_events as events
+            fixtures = json.loads((Path(__file__).resolve().parent.parent / 'Проект-WhatsApp-контракта' / 'fixtures.json').read_text())
+            event = copy.deepcopy(next(item['value'] for item in fixtures if item['valid'] and item['definition'] == 'request_wa-source-event-register-v2'))
+            event_key = str(uuid4())
+            event['payload'].update(instance_ref=instance, idempotency_key=event_key, mapping={'chat_id': chat['chat_id'], 'revision': '1'})
+            event['payload']['observation'].update(source)
+            event['payload']['event']['raw_event']['session'] = source['session_id']
+            event['payload']['event']['raw_event']['payload']['from'] = source['source_chat_id']
+            import hashlib
+            file_data = b'http synthetic file'
+            file_version, file_id = str(uuid4()), str(uuid4())
+            manifest = {'file_id': file_id, 'version_id': file_version, 'filename': 'fixture.pdf',
+                        'mime_type': 'application/pdf', 'size': len(file_data), 'sha256': hashlib.sha256(file_data).hexdigest()}
+            event['payload']['event']['attachments'] = [manifest]
+            event['payload']['event']['raw_event']['payload'].update(hasMedia=True,
+                media={'filename': manifest['filename'], 'mimetype': manifest['mime_type']})
+            canonical_input = json.dumps(event, ensure_ascii=True).encode()
+            digest = events._event_hash(canonical_input)
+            event['payload']['event']['event_key'] = event['payload']['event']['raw_sha256'] = digest
+            status, registered = await self.asgi('/agent/v1/execute', event, {**auth, 'Idempotency-Key': event_key})
+            self.assertEqual(status, 200, registered)
+            status, event_read = await self.asgi('/agent/v1/query', {'command': 'wa-source-event-get-v2',
+                'payload': {'schema_version': 2, 'instance_ref': instance, 'event_id': registered['payload']['result']['event_id']}}, auth)
+            self.assertEqual(status, 200, event_read)
+            self.assertEqual(event_read['payload']['result']['event'], event['payload']['event'])
+            stage_key = str(uuid4())
+            stage = {'command': 'wa-source-file-stage-v2', 'payload': {'schema_version': 2, 'instance_ref': instance,
+                'idempotency_key': stage_key, 'event_id': registered['payload']['result']['event_id'], 'attachment': manifest,
+                'data_base64': base64.b64encode(file_data).decode(), 'expected_observation_state_revision': '1',
+                'expected_attachment_revision': '1'}}
+            status, staged = await self.asgi('/agent/v1/execute', stage, {**auth, 'Idempotency-Key': stage_key})
+            self.assertEqual(status, 200, staged)
+            publish_key = str(uuid4())
+            publish = {'command': 'wa-source-file-publish-v2', 'payload': {'schema_version': 2, 'instance_ref': instance,
+                'idempotency_key': publish_key, 'event_id': registered['payload']['result']['event_id'], 'version_id': file_version,
+                'blob_id': staged['payload']['result']['blob_id'], 'expected_sha256': manifest['sha256'],
+                'expected_observation_state_revision': '2', 'expected_attachment_revision': '2'}}
+            status, published = await self.asgi('/agent/v1/execute', publish, {**auth, 'Idempotency-Key': publish_key})
+            self.assertEqual(status, 200, published)
+            status, read = await self.asgi('/agent/v1/query', {'command': 'wa-source-file-read-v2', 'payload': {
+                'schema_version': 2, 'instance_ref': instance, 'event_id': registered['payload']['result']['event_id'],
+                'version_id': file_version, 'blob_id': staged['payload']['result']['blob_id']}}, auth)
+            self.assertEqual(status, 200, read)
+            self.assertEqual(base64.b64decode(read['payload']['result']['data_base64']), file_data)
+
+    async def test_wa_preview_refuses_writes_on_v19(self):
+        import platform_pg_api
+        key = str(uuid4())
+        async with self.sessions() as db:
+            instance = str(await db.scalar(text('SELECT instance_ref FROM platform_instance')))
+        payload = {'schema_version': 2, 'instance_ref': instance, 'idempotency_key': key,
+            'source': {'platform': 'whatsapp', 'archive_namespace': str(uuid4()), 'session_id': 's', 'source_chat_id': 'g'},
+            'chat_id': 1, 'expected_revision': None, 'reason': 'test'}
+        with patch.dict(os.environ, {'TRADING_WA_EXPERIMENTAL': '1'}):
+            self.app = platform_pg_api.create_app(self.sessions, source_root=self.root)
+            status, _ = await self.asgi('/agent/v1/execute', {'command': 'wa-source-mapping-set-v2', 'payload': payload},
+                {'Authorization': 'Bearer ' + KEY, 'Idempotency-Key': key})
+            self.assertEqual(status, 422)
+            from fastapi import FastAPI
+            self.app = FastAPI()
+            platform_pg_api.register_agent_routes(self.app, self.sessions, source_root=self.root, _synthetic_wa=True)
+            status, result = await self.asgi('/agent/v1/execute', {'command': 'wa-source-mapping-set-v2', 'payload': payload},
+                {'Authorization': 'Bearer ' + KEY, 'Idempotency-Key': key})
+        self.assertEqual((status, result['error']['code']), (400, 'capability_missing'))
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(text('SELECT version FROM platform_schema_version')), self.migration.VERSION)
+            self.assertIsNone(await db.scalar(text("SELECT to_regclass('s1_wa_mapping')")))

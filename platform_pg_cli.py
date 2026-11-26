@@ -15,6 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 import platform_database
+import platform_pg_write_gateway
 import platform_pg_backup
 import platform_pg_blocks
 import platform_pg_card_search
@@ -98,7 +99,9 @@ async def _write_files(sessions, root, payload, operation):
     async with sessions() as session:
         await session.begin()
         try:
+            await platform_pg_write_gateway.acquire(session)
             await platform_pg_migrate.check_schema(session)
+            root.mkdir(parents=True, exist_ok=True)
             result = await operation(session, root, payload, saved)
         except BaseException:
             try:
@@ -123,7 +126,8 @@ async def execute(root, command, payload):
     t.require(command not in _V1_ONLY,
               'Команда v1 недоступна для v2; используйте web-prepare/web-confirm/web-block')
     t.require(command in _COMMANDS, 'unknown command')
-    root.mkdir(parents=True, exist_ok=True)
+    if command in ('init', 'backup', 'restore'):
+        root.mkdir(parents=True, exist_ok=True)
     source_url = platform_database.database_url()
     url = source_url
     if command == 'restore':
@@ -151,11 +155,17 @@ async def execute(root, command, payload):
             result = await platform_pg_backup.restore(sessions, url, source, destination)
             return {**result, 'path': str(destination.relative_to(root)), 'database': url.database}
         async with sessions.begin() as session:
-            writes = command in _WRITES or command in _ROOT_WRITES or command in ('pricing', 'plan', 'tasks', 'web-confirm')
+            # Export creates report files beneath the instance root and must
+            # not publish them concurrently with another Trading writer.
+            writes = command in _WRITES or command in _ROOT_WRITES or command in ('pricing', 'plan', 'tasks', 'web-confirm', 'export')
             writes = writes or command == 'import' and not payload.get('preview')
             if not writes and (command != 'coverage' or 'record' not in payload):
                 await session.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY'))
+            if writes or command == 'coverage' and 'record' in payload:
+                await platform_pg_write_gateway.acquire(session)
             await platform_pg_migrate.check_schema(session)
+            if writes or command == 'coverage' and 'record' in payload:
+                root.mkdir(parents=True, exist_ok=True)
             if command in _WRITES:
                 return await _WRITES[command](session, payload)
             if command in _ROOT_WRITES:

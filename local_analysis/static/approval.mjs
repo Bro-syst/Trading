@@ -438,7 +438,7 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
           method: "POST", body: { expected_revision: task.revision, position_ids: positionIds }, key: crypto.randomUUID(),
         });
         const snapshot = response.snapshot;
-        if (response.schema_version !== 3 || !snapshot || snapshot.task_revision !== task.revision ||
+        if (![2,3].includes(response.schema_version) || !snapshot || snapshot.task_revision !== task.revision ||
             !snapshot.id || !snapshot.hash || !Array.isArray(snapshot.positions) ||
             snapshot.positions.length !== positionIds.length ||
             positionIds.some((id) => !snapshot.positions.some((position) => position.position_id === id))) {
@@ -456,7 +456,7 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
       const sourceIds = [...new Set(snapshot.positions.flatMap((position) => position.sources.map((source) => source.local_source_version_id)))];
       const previews = await Promise.all(sourceIds.map(async (sourceId) => {
         const preview = await api(`/tasks/${task.id}/snapshots/${snapshot.id}/sources/${sourceId}/raw-preview`);
-        if (preview.schema_version !== 3 || preview.snapshot_id !== snapshot.id || preview.snapshot_hash !== snapshot.hash ||
+        if (![2,3].includes(preview.schema_version) || preview.snapshot_id !== snapshot.id || preview.snapshot_hash !== snapshot.hash ||
             preview.source_version_id !== sourceId || typeof preview.raw_update_json !== "string" ||
             await sha256(preview.raw_update_json) !== preview.raw_update_sha256) {
           throw new Error("Не удалось подтвердить исходное сообщение для передачи.");
@@ -566,12 +566,18 @@ export function createApproval({ api, notify = () => {}, onSaved = () => {} }) {
     addField(target, "Сервер", snapshot.target.label || snapshot.target.origin);
     addField(target, "Экземпляр", snapshot.target.instance_ref);
     addField(target, "Чат архива", snapshot.target.archive_chat_id);
+    if (snapshot.source_identity) {
+      addField(target, "Источник", "WhatsApp");
+      addField(target, "Сессия", snapshot.source_identity.session_id);
+      addField(target, "ID исходного чата", snapshot.source_identity.source_chat_id);
+      addField(target, "Архив", snapshot.source_identity.archive_namespace);
+    }
     addField(target, "Чат приложения", snapshot.target.target_chat_id);
     addField(target, "Версия привязки", snapshot.target.mapping_revision);
     more.append(target);
     for (const position of snapshot.positions) more.append(cardView(position));
     for (const [, files] of fileLists) more.append(details("Файлы позиции", files, true));
-    more.append(element("p", "На сервер передаётся полный исходный Telegram update, включая вложенный контекст. Закройте это окно, чтобы отказаться от отправки.", "notice notice-warning"));
+    more.append(element("p", snapshot.source_identity ? "Проверяется полный исходный webhook WhatsApp. Закройте это окно, чтобы отказаться от отправки." : "На сервер передаётся полный исходный Telegram update, включая вложенный контекст. Закройте это окно, чтобы отказаться от отправки.", "notice notice-warning"));
     for (const preview of previews) {
       const item = (materials || []).find((material) => material.source_version_id === preview.source_version_id);
       const label = item ? `${item.author || "Источник"} · ${item.sent_at || ""}` : preview.source_version_id;

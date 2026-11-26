@@ -125,3 +125,51 @@ release(); await manual; gate = null;
 assert.equal(statusText(), 'Не обработано');
 feed.stop();
 console.log('feed mapping dead ends, history toggle, save guard and quiet refresh passed');
+
+// A newly created UI restores an uncertain mapping from server state, and only
+// retries when the operator clicks, using the original request and key.
+const original = {archive_chat_id:'chat',target_chat_id:7,expected_revision:null,reason:'Синтетика'};
+let pendingMapping = {key:'original-key',body:original}, writes=[];
+const recoveryApi = async (path, options={}) => {
+  if (path === '/chats?refresh=force') return {items:[{id:'chat',name:'WA',source:'whatsapp',source_chat_id:'123@g.us',pending_mapping:pendingMapping}]};
+  if (path === '/chats/chat/messages') return {items:[row]};
+  if (path === '/chats/chat/tasks') return {items:[]};
+  if (path === '/mappings') { writes.push(options); pendingMapping=null; return {mapping:{}}; }
+  throw Error(`unexpected ${path}`);
+};
+const restored = createFeed({api:recoveryApi,onTask:()=>{},notify:()=>{},initialDay:'all'});
+await restored.load('chat');
+assert.equal(writes.length,0);
+assert.ok(hasButton(restored,'Проверить привязку'));
+assert.ok(!hasButton(restored,'Привязать'));
+await button(restored,'Проверить привязку').fire('click');
+assert.equal(writes.length,1);
+assert.equal(writes[0].key,'original-key');
+assert.deepEqual(writes[0].body,original);
+restored.stop();
+
+// A detached restore is reconciled read-only instead of replaying a write.
+let restorePending = {key:'restored-key',body:original,restore:true}, restoreCalls=[];
+const restoreApi = async (path, options={}) => {
+  if (path === '/chats?refresh=force') return {items:[{id:'chat',name:'WA',source:'whatsapp',source_chat_id:'123@g.us',pending_mapping:restorePending}]};
+  if (path === '/chats/chat/messages') return {items:[row]};
+  if (path === '/chats/chat/tasks') return {items:[]};
+  if (path === '/mappings/reconcile-restore') { restoreCalls.push({path,...options}); restorePending=null; return {mapping:{}}; }
+  throw Error(`unexpected ${path}`);
+};
+const restoreFeed = createFeed({api:restoreApi,onTask:()=>{},notify:()=>{},initialDay:'all'});
+await restoreFeed.load('chat');
+assert.equal(restoreCalls.length,0);
+await button(restoreFeed,'Проверить привязку').fire('click');
+assert.deepEqual(restoreCalls[0].body,{key:'restored-key'});
+assert.equal(restoreCalls[0].path,'/mappings/reconcile-restore');
+restoreFeed.stop();
+
+const warningApi = async path => {
+  if (path === '/chats?refresh=force') return {items:[],archive_problems:['archive_event_unreadable']};
+  throw Error(`unexpected ${path}`);
+};
+const damagedFeed = createFeed({api:warningApi,onTask:()=>{},notify:()=>{},initialDay:'all'});
+await damagedFeed.load(null);
+assert.ok(text(damagedFeed,'Часть событий архива повреждена или недоступна. Их влияние неизвестно; обработка заблокирована.'));
+damagedFeed.stop();

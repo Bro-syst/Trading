@@ -1,9 +1,13 @@
 """Registration and card metadata for PostgreSQL invoices."""
 import json
 from sqlalchemy import text
+
+from platform_pg_legacy_visibility import wa_schema
 from starlette.concurrency import run_in_threadpool
 
 from platform_pg_documents import documents, lock_document
+import platform_pg_messages
+import platform_pg_legacy_visibility as visibility
 import trading
 import web_core
 
@@ -15,6 +19,7 @@ async def create(session, payload):
     message_id = payload.get('message_id')
     for identifier in (company_id, message_id):
         trading.require(type(identifier) is int and -(2**63) <= identifier < 2**63, 'invalid invoice reference')
+    await platform_pg_messages._require_legacy_message(session, message_id)
     params = {'company_id': company_id, 'message_id': message_id}
     references = await session.scalar(text("""
         SELECT 1 FROM companies, messages
@@ -51,23 +56,26 @@ async def invoice_for_term(session, term_id):
 
 async def invoice_matches(session, invoice_id):
     trading.require(type(invoice_id) is int and -(2**63) <= invoice_id < 2**63, 'invoices id required')
+    doc_predicate = await platform_pg_messages.legacy_message_filter(session, 'd.message_id')
+    invoice_predicate = await platform_pg_messages.legacy_message_filter(session, 'i.message_id')
     invoice = (await session.execute(text("""
-        SELECT i.data, i.company_id, c.inn,
+        SELECT i.data, i.company_id, i.message_id, c.inn,
                ARRAY(SELECT DISTINCT d.sha256 FROM documents d
                      JOIN document_classification dc ON dc.document_id=d.id
-                     WHERE dc.invoice_id=i.id) AS hashes
+                     WHERE dc.invoice_id=i.id {doc_predicate}) AS hashes
         FROM invoices i JOIN companies c ON c.id=i.company_id
         WHERE i.id=:id
-    """), {'id': invoice_id})).mappings().one_or_none()
+    """.replace('{doc_predicate}', doc_predicate)), {'id': invoice_id})).mappings().one_or_none()
     trading.require(invoice is not None, f'invoices {invoice_id} not found')
+    await platform_pg_messages._require_legacy_message(session, invoice['message_id'])
     inn = invoice['inn'] if trading.valid_inn(invoice['inn']) else None
     candidates = (await session.execute(text("""
         SELECT i.id, i.data,
                ARRAY(SELECT DISTINCT d.sha256 FROM documents d
                      JOIN document_classification dc ON dc.document_id=d.id
-                     WHERE dc.invoice_id=i.id) AS hashes
+                     WHERE dc.invoice_id=i.id {doc_predicate}) AS hashes
         FROM invoices i JOIN companies c ON c.id=i.company_id
-        WHERE i.id<>:id AND (i.company_id=:company_id OR c.inn=:inn)
+        WHERE i.id<>:id {invoice_predicate} AND (i.company_id=:company_id OR c.inn=:inn)
           AND CASE WHEN EXISTS (SELECT 1 FROM invoice_offers io WHERE io.invoice_id=i.id)
                    THEN TRUE ELSE NOT EXISTS (
                        SELECT 1 FROM history h
@@ -79,7 +87,8 @@ async def invoice_matches(session, invoice_id):
                          )
                    ) END
         ORDER BY i.id
-    """), {'id': invoice_id, 'company_id': invoice['company_id'], 'inn': inn})).mappings().all()
+    """.replace('{doc_predicate}', doc_predicate).replace('{invoice_predicate}', invoice_predicate)),
+        {'id': invoice_id, 'company_id': invoice['company_id'], 'inn': inn})).mappings().all()
 
     data = json.loads(invoice['data'])
     hashes = set(invoice['hashes'])
@@ -92,15 +101,21 @@ async def invoice_matches(session, invoice_id):
 
 
 async def invoice_issues(session, root, invoice_id):
+    open_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
+    resolve_filter = await platform_pg_messages.legacy_history_filter(session, 'resolved.id')
     rows = (await session.execute(text("""
         SELECT h.id, h.data FROM history h
-        WHERE h.entity='document_issue' AND h.action='open'
+        WHERE h.entity='document_issue' AND h.action='open' {open_filter}
           AND NOT EXISTS (
               SELECT 1 FROM history resolved
               WHERE resolved.entity='document_issue' AND resolved.action='resolve' AND resolved.entity_id=h.id
+              {resolve_filter}
           )
         ORDER BY h.id
-    """))).mappings().all()
+    """.replace('{open_filter}', open_filter).replace('{resolve_filter}', resolve_filter)))).mappings().all()
+    hidden = await visibility.excluded(session)
+    if hidden is not None:
+        rows = [row for row in rows if row['id'] not in hidden['marked_history']]
     return await run_in_threadpool(web_core.invoice_issue_projection, root, invoice_id, rows)
 
 
@@ -116,12 +131,13 @@ async def invoice_show(session, root, invoice_id):
     history = (await session.execute(text("""
         SELECT * FROM history WHERE entity='invoice' AND entity_id=:id ORDER BY id
     """), {'id': invoice_id})).mappings()
+    hidden = await visibility.excluded(session)
     return {
         'invoice': {'id': invoice['id'], 'company_id': invoice['company_id'],
                     'message_id': invoice['message_id'], **json.loads(invoice['data'])},
         'documents': docs, 'offers': [dict(offer) for offer in offers],
         'possible_invoice_matches': matches, 'issues': issues,
-        'history': [dict(event) for event in history],
+        'history': [dict(event) for event in history if visibility.history_visible(event, hidden)],
     }
 
 
@@ -131,12 +147,16 @@ async def _invoice_details(session, root, invoice_id):
         SELECT id, company_id, message_id, data, created_at FROM invoices WHERE id=:id
     """), {'id': invoice_id})).mappings().one_or_none()
     trading.require(invoice is not None, f'invoices {invoice_id} not found')
+    await platform_pg_messages._require_legacy_message(session, invoice['message_id'])
     docs = await documents(session, root, invoice['company_id'], invoice_id, False)
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'o.message_id')
+    if await wa_schema(session):
+        predicate += ' AND NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.offer_id=o.id AND p.contract_version=4)'
     offers = (await session.execute(text("""
         SELECT o.id, o.message_id, io.reason FROM offers o
         JOIN invoice_offers io ON io.offer_id=o.id
-        WHERE io.invoice_id=:id ORDER BY o.id
-    """), {'id': invoice_id})).mappings().all()
+        WHERE io.invoice_id=:id {predicate} ORDER BY o.id
+    """.replace('{predicate}', predicate)), {'id': invoice_id})).mappings().all()
     issues = await invoice_issues(session, root, invoice_id)
     matches = await invoice_matches(session, invoice_id)
     return invoice, docs, offers, issues, matches
@@ -152,11 +172,12 @@ async def _validate_invoice_data(session, invoice, data):
         trading.require(type(document_id) is int and -(2**63) <= document_id < 2**63,
                         'documents id required')
         link = (await session.execute(text("""
-            SELECT d.company_id, dc.classification, dc.invoice_id
+            SELECT d.company_id, d.message_id, dc.classification, dc.invoice_id
             FROM documents d LEFT JOIN document_classification dc ON dc.document_id=d.id
             WHERE d.id=:id
         """), {'id': document_id})).mappings().one_or_none()
         trading.require(link is not None, f'documents {document_id} not found')
+        await platform_pg_messages._require_legacy_message(session, link['message_id'])
         trading.require(link['company_id'] == invoice['company_id'], 'provenance document company mismatch')
         trading.require(link['classification'] == 'invoice' and link['invoice_id'] == invoice['id'],
                         'provenance document must belong to invoice')
@@ -175,6 +196,7 @@ async def edit_manual_fields(session, term_id, payload):
     await platform_pg_sources_v1._lock(session, 's1:invoice:' + str(invoice['id']))
     invoice = (await session.execute(text('SELECT * FROM invoices WHERE id=:id FOR UPDATE'),
                                      {'id': invoice['id']})).mappings().one()
+    await _require_legacy_invoice_write(session, invoice)
     direct = await session.scalar(text('SELECT 1 FROM s1_position WHERE term_id=:term'), {'term': term_id})
     if direct:
         import agent_api
@@ -340,6 +362,16 @@ async def _history(session, entity, entity_id, action, data):
            'at': trading.now()})
 
 
+async def _require_legacy_invoice_write(session, invoice):
+    await platform_pg_messages._require_legacy_message(session, invoice['message_id'])
+    wa = await wa_schema(session)
+    if wa and await session.scalar(text("SELECT current_setting('trading.wa_position_write', true)")) != 'on':
+        if await session.scalar(text('SELECT EXISTS(SELECT 1 FROM s1_position WHERE invoice_id=:id AND contract_version=4)'),
+                                {'id': invoice['id']}):
+            import agent_api
+            raise agent_api.Conflict('unsupported_position_version')
+
+
 async def _lock_invoice(session, invoice_id):
     trading.require(type(invoice_id) is int, 'invoices id required')
     trading.require(-(2**63) <= invoice_id < 2**63, f'invoices {invoice_id} not found')
@@ -348,8 +380,10 @@ async def _lock_invoice(session, invoice_id):
         WHERE i.id=:id FOR NO KEY UPDATE OF c
     """), {'id': invoice_id})
     trading.require(company_id is not None, f'invoices {invoice_id} not found')
-    return (await session.execute(text('SELECT * FROM invoices WHERE id=:id FOR NO KEY UPDATE'),
-                                  {'id': invoice_id})).mappings().one()
+    invoice = (await session.execute(text('SELECT * FROM invoices WHERE id=:id FOR NO KEY UPDATE'),
+                                     {'id': invoice_id})).mappings().one()
+    await _require_legacy_invoice_write(session, invoice)
+    return invoice
 
 
 async def _require_version(session, entity, identifier, expected):
@@ -402,9 +436,10 @@ async def agent_update(session, payload, *, check_version=True):
 async def _target_invoice_company(session, identifier):
     trading.require(type(identifier) is int, 'invoices id required')
     trading.require(-(2**63) <= identifier < 2**63, f'invoices {identifier} not found')
-    company = await session.scalar(text('SELECT company_id FROM invoices WHERE id=:id'), {'id': identifier})
-    trading.require(company is not None, f'invoices {identifier} not found')
-    return company
+    invoice = (await session.execute(text('SELECT * FROM invoices WHERE id=:id'), {'id': identifier})).mappings().one_or_none()
+    trading.require(invoice is not None, f'invoices {identifier} not found')
+    await _require_legacy_invoice_write(session, invoice)
+    return invoice['company_id']
 
 
 async def _offer_for_version(session, payload, *, check_version=True):
@@ -470,9 +505,10 @@ async def agent_link_document(session, payload, *, check_version=True):
     trading.require(not sent, 'cannot relink a document with recorded sends')
     prior = doc['invoice_id']
     trading.require(doc['classification'] == 'invoice' and prior != invoice_id, 'document must belong to another invoice')
-    data = await session.scalar(text('SELECT data FROM invoices WHERE id=:id'), {'id': prior})
-    trading.require(data is not None, f'invoices {prior} not found')
-    provenance = json.loads(data).get('field_provenance', {})
+    old_invoice = (await session.execute(text('SELECT * FROM invoices WHERE id=:id'), {'id': prior})).mappings().one_or_none()
+    trading.require(old_invoice is not None, f'invoices {prior} not found')
+    await _require_legacy_invoice_write(session, old_invoice)
+    provenance = json.loads(old_invoice['data']).get('field_provenance', {})
     trading.require(not any(isinstance(evidence, dict) and evidence.get('document_id') == document_id
                            for evidence in provenance.values()), 'update old invoice provenance before relinking document')
     reason, source = _reason_and_source(payload)

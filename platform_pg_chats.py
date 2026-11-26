@@ -70,7 +70,11 @@ async def directory(session):
 
 async def sources(session, day):
     """List visible chats with active variants for an already validated date."""
-    rows = (await session.execute(text("""
+    import platform_pg_messages
+
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    statement = """
         SELECT source.id, source.name, source.count,
                platform.data AS platform_data, visibility.data AS visibility_data
         FROM (
@@ -79,7 +83,7 @@ async def sources(session, day):
             JOIN offers o ON o.id=t.offer_id
             JOIN messages m ON m.id=o.message_id
             JOIN chats c ON c.id=m.chat_id
-            WHERE t.active=1 AND m.date=:day
+            WHERE t.active=1 AND m.date=:day {predicate}
             GROUP BY c.id, c.name
         ) source
         LEFT JOIN LATERAL (
@@ -93,7 +97,8 @@ async def sources(session, day):
             ORDER BY id DESC LIMIT 1
         ) visibility ON true
         ORDER BY source.name COLLATE "C", source.id
-    """), {'day': day})).mappings()
+    """.replace('{predicate}', predicate)
+    rows = (await session.execute(text(statement), {'day': day})).mappings()
     return [
         {'id': row['id'], 'name': row['name'],
          'platform': json.loads(row['platform_data']).get('platform') if row['platform_data'] is not None else None,

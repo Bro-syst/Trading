@@ -32,6 +32,7 @@ const loginForm = byId('login-form');
 const logout = byId('logout');
 const notice = byId('notice');
 let csrf = null;
+let sourceKind = 'telegram';
 let routeSequence = 0;
 let recordsTask = null;
 
@@ -60,9 +61,12 @@ async function api(path, {method = 'GET', body, key, raw, name, validate = true}
   }
   if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
   if (key) headers['Idempotency-Key'] = key;
+  const sourceReview = sourceKind === 'whatsapp' && (/^\/tasks\/[0-9a-f-]+\/prepare$/i.test(path) && method === 'POST' || /^\/tasks\/[0-9a-f-]+\/snapshots\/[0-9a-f-]+\/sources\/[0-9a-f-]+\/raw-preview$/i.test(path) && method === 'GET');
+  const sourceMapping = sourceKind === 'whatsapp' && /^\/mappings(?:\/history|\/reconcile-restore)?(?:\?|$)/.test(path);
+  const sourceRead = sourceKind === 'whatsapp' && method === 'GET' && (/^\/chats(?:\?|$)/.test(path) || /^\/chats\/[0-9a-f-]+\/messages(?:\?|$)/i.test(path) || /^\/tasks\/[0-9a-f-]+\/claim-composition(?:\?|$)/i.test(path));
   let reply;
   try {
-    reply = await fetch('/local/v1' + path, {
+    reply = await fetch((sourceRead || sourceMapping || sourceReview ? '/local/v2' : '/local/v1') + path, {
       method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     });
@@ -71,14 +75,40 @@ async function api(path, {method = 'GET', body, key, raw, name, validate = true}
   }
   const value = await reply.json().catch(() => null);
   if (!reply.ok && reply.status === 401 && path !== '/login') showSignIn();
-  if (!reply.ok ? !validateResponse(method, path, value, false) : validate && !validateResponse(method, path, value, true)) {
+  if (sourceReview && reply.ok) {
+    if (!value || value.schema_version !== 2 || value.source !== 'whatsapp') throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+    if (method === 'POST') {
+      if (!value.snapshot || !value.snapshot.source_identity || value.snapshot.source_identity.platform !== 'whatsapp' || !Array.isArray(value.snapshot.positions) || !Array.isArray(value.blocking) || !Array.isArray(value.warnings)) throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+    } else {
+      if (value.source_hash_profile !== 'waha-event-v1' || typeof value.raw_event_json !== 'string' || typeof value.source_hash !== 'string') throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+      value.raw_update_json = value.raw_event_json; value.raw_update_sha256 = value.source_hash;
+    }
+  } else if (sourceMapping && reply.ok) {
+    if (!value || value.schema_version !== 2 || value.source !== 'whatsapp' || (method === 'POST' ? !value.mapping : !Array.isArray(value.items))) throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+  } else if (sourceRead && reply.ok) {
+    if (!value || value.schema_version !== 2 || value.source !== 'whatsapp' || !(value.next_cursor === null || typeof value.next_cursor === 'string')) throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+    if (/^\/tasks\//.test(path)) {
+      if (!Array.isArray(value.members) || !Array.isArray(value.problems) || typeof value.component_fingerprint !== 'string') throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+      value.problems = value.problems.map(p => ({type:'other', member_chat_id:'', member_message_id:p.message_id || '', attachment_state:null}));
+    } else if (!Array.isArray(value.items)) throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+    else if (/^\/chats(?:\?|$)/.test(path)) {
+      if (!Array.isArray(value.archive_problems) || value.archive_problems.some(x => typeof x !== 'string') || value.items.some(x => !x || typeof x.id !== 'string' || typeof x.source_chat_id !== 'string')) throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+      value.items = value.items.map(x => ({...x, source: 'whatsapp'}));
+    } else {
+      if (value.items.some(x => !x || typeof x.id !== 'string' || typeof x.source_version_id !== 'string' || !Array.isArray(x.relations) || !Array.isArray(x.attachments))) throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
+      value.items = value.items.map(x => ({...x, source: 'whatsapp', order_fingerprint: null, order_candidate: false,
+        local_relations: x.relations.map(r => ({kind:r.type, local_chat_id:null, local_message_id:r.target_message_id, state:r.state === 'resolved' ? 'resolved' : 'unavailable'})),
+        relations: {replies:x.relations.filter(r => r.type === 'reply'), album_id:null, forward:null, channel_post:false}}));
+    }
+  } else if (!reply.ok ? !validateResponse(method, path, value, false) : validate && !validateResponse(method, path, value, true)) {
     throw new Error('Локальный сервис вернул данные, не соответствующие контракту.');
   }
   if (!reply.ok) throw new LocalError(reply.status, value);
   return value;
 }
 
-const feed = createFeed({api, onTask, notify, onNavigate: openChat, canLeave: confirmLeave, taskOpen: () => !editor.element.hidden});
+const feed = createFeed({api, onTask, notify, onNavigate: openChat, canLeave: confirmLeave, taskOpen: () => !editor.element.hidden,
+  manualIntake: () => sourceKind === 'telegram'});
 const editor = createEditor({api, onPrepare: (task, ids, materials, options) => approval.open(task, ids, materials, options), notify,
   onClose: task => { if (confirmLeave()) openChat(task.chat_id); }});
 const approval = createApproval({api, notify, onSaved: async () => {
@@ -215,6 +245,10 @@ function stopCollectorLight() {
 
 async function enter(session) {
   csrf = session.csrf_token;
+  const sourceResponse = await fetch('/local/v2/source', {credentials:'same-origin', cache:'no-store'});
+  const source = sourceResponse.ok ? await sourceResponse.json() : null;
+  if (!source || source.schema_version !== 2 || !['telegram','whatsapp'].includes(source.source)) throw new Error('Не удалось определить источник архива.');
+  sourceKind = source.source;
   notify('');
   loginPanel.hidden = true;
   logout.hidden = false;
@@ -299,7 +333,7 @@ async function refreshDiagnostics() {
     const [status, signals] = await Promise.all([api('/status'), api('/diagnostics')]);
     if (read !== diagnosticsRead || session !== csrf) return;
     const observed = status.archive?.last_received_at;
-    const rows = [['Архив', status.archive?.state === 'ready' ? 'Доступен для чтения' : 'Недоступен'],
+    const rows = [['Архив', status.archive?.state === 'ready' ? 'Доступен для чтения' : status.archive?.state === 'partial' ? 'Доступен частично; требуется проверка событий' : 'Недоступен'],
       ['Последнее сохранённое событие', observed ? new Date(observed).toLocaleString('ru-RU') : 'Неизвестно']];
     const titles = {collector: 'Порт сборщика', delivery: 'Доставка', tunnel: 'Туннель', webhook: 'Webhook'};
     const labels = {available: 'Доступен', unavailable: 'Недоступен', unknown: 'Неизвестно'};

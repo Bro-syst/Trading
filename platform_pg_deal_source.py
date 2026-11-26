@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation, localcontext
 from sqlalchemy import text
 
 import web_core
+import platform_pg_messages
 
 SQL = text('''
     SELECT t.id AS term_id,t.data AS term_data,t.active,
@@ -138,5 +139,24 @@ def project(row):
 
 
 async def read(session, term_id):
-    row = (await session.execute(SQL, {'id': term_id})).mappings().one_or_none()
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    sql = str(SQL).replace('WHERE t.id=:id', 'WHERE t.id=:id' + predicate)
+    successor_filter = await platform_pg_messages.legacy_message_filter(session, 'm2.id')
+    successor_filter += await platform_pg_messages.legacy_term_filter(session, 't2.id')
+    if successor_filter:
+        sql = sql.replace(
+            'SELECT id FROM terms WHERE previous_id=t.id ORDER BY id DESC LIMIT 1',
+            'SELECT t2.id FROM terms t2 JOIN offers o2 ON o2.id=t2.offer_id '
+            'JOIN messages m2 ON m2.id=o2.message_id WHERE t2.previous_id=t.id '
+            + successor_filter + ' ORDER BY t2.id DESC LIMIT 1')
+    statement = text(sql)
+    row = (await session.execute(statement, {'id': term_id})).mappings().one_or_none()
     return None if row is None else project(row)
+
+
+async def visible(session, term_id):
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    return bool(await session.scalar(text('''SELECT 1 FROM terms t JOIN offers o ON o.id=t.offer_id
+        JOIN messages m ON m.id=o.message_id WHERE t.id=:id''' + predicate), {'id': term_id}))

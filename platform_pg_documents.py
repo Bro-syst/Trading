@@ -7,6 +7,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
 import file_service
+import platform_pg_messages
 import trading
 import web_core
 
@@ -20,7 +21,9 @@ S1_DOCUMENT_VISIBILITY = '''(CAST(:term_id AS bigint) IS NULL
 
 
 async def documents(session, root, company_id, invoice_id=None, all_company=True, *, term_id=None):
-    rows = (await session.execute(text("""
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'd.message_id')
+    history_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
+    statement = """
         SELECT d.id, d.name, d.path, d.sha256, d.status,
                COALESCE(dc.classification,'legacy') AS classification, dc.invoice_id,
                (owned_invoice.id IS NOT NULL) AS owned_invoice,
@@ -30,18 +33,20 @@ async def documents(session, root, company_id, invoice_id=None, all_company=True
         LEFT JOIN invoices owned_invoice ON owned_invoice.id=dc.invoice_id AND owned_invoice.company_id=d.company_id
         LEFT JOIN LATERAL (
             SELECT h.data,h.at FROM history h
-            WHERE h.entity='document' AND h.entity_id=d.id AND h.action='review'
+            WHERE h.entity='document' AND h.entity_id=d.id AND h.action='review' {history_filter}
             ORDER BY h.id DESC LIMIT 1
         ) review ON true
         LEFT JOIN LATERAL (
             SELECT h.at FROM history h
-            WHERE h.entity='document' AND h.entity_id=d.id AND h.action='upload'
+            WHERE h.entity='document' AND h.entity_id=d.id AND h.action='upload' {history_filter}
             ORDER BY h.id LIMIT 1
         ) upload ON true
-        WHERE d.company_id=:company_id
-          AND """ + S1_DOCUMENT_VISIBILITY + """
+        WHERE d.company_id=:company_id {predicate}
+          AND {visibility}
         ORDER BY d.id
-    """), {'company_id': company_id, 'term_id': term_id})).mappings().all()
+    """.replace('{predicate}', predicate).replace('{history_filter}', history_filter).replace(
+        '{visibility}', S1_DOCUMENT_VISIBILITY)
+    rows = (await session.execute(text(statement), {'company_id': company_id, 'term_id': term_id})).mappings().all()
     return await run_in_threadpool(_project, root, rows, invoice_id, all_company)
 
 
@@ -71,6 +76,7 @@ async def decorate_shares(session, cards):
         return
 
     term_ids, document_ids = zip(*targets)
+    history_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
     selected = (await session.execute(text("""
         SELECT pairs.term_id, pairs.document_id, latest.data
         FROM unnest(CAST(:term_ids AS bigint[]), CAST(:document_ids AS bigint[]))
@@ -79,9 +85,10 @@ async def decorate_shares(session, cards):
             SELECT h.action, h.data FROM history h
             WHERE h.entity='document_share' AND h.entity_id=pairs.document_id
               AND h.data::jsonb -> 'term_id' = to_jsonb(pairs.term_id)
+              {history_filter}
             ORDER BY h.id DESC LIMIT 1
         ) latest ON latest.action='enable'
-    """), {'term_ids': list(term_ids), 'document_ids': list(document_ids)})).mappings()
+    """.replace('{history_filter}', history_filter)), {'term_ids': list(term_ids), 'document_ids': list(document_ids)})).mappings()
     enabled = {(row['term_id'], row['document_id']): json.loads(row['data']) for row in selected}
     base = web_core.optional_public_base() if enabled else None
     for pair, documents_for_term in targets.items():
@@ -95,13 +102,14 @@ async def _private_document_record(session, document_id):
     trading.require(type(document_id) is int, 'documents id required')
     trading.require(-(2**63) <= document_id < 2**63, f'documents {document_id} not found')
     row = (await session.execute(text("""
-        SELECT d.id,d.name,d.path,d.sha256,dc.invoice_id,(owned_invoice.id IS NOT NULL) AS owned_invoice
+        SELECT d.id,d.name,d.path,d.sha256,d.message_id,dc.invoice_id,(owned_invoice.id IS NOT NULL) AS owned_invoice
         FROM documents d
         LEFT JOIN document_classification dc ON dc.document_id=d.id
         LEFT JOIN invoices owned_invoice ON owned_invoice.id=dc.invoice_id AND owned_invoice.company_id=d.company_id
         WHERE d.id=:id
     """), {'id': document_id})).mappings().one_or_none()
     trading.require(row is not None, f'documents {document_id} not found')
+    await platform_pg_messages._require_legacy_message(session, row['message_id'])
     return row
 
 
@@ -126,7 +134,11 @@ async def private_download(session, root, document_id):
 async def public_download(session, root, token):
     unavailable = 'Документ недоступен'
     trading.require(re.fullmatch(r'[A-Za-z0-9_-]{43}', token) is not None, unavailable)
-    row = (await session.execute(text("""
+    doc_predicate = await platform_pg_messages.legacy_message_filter(session, 'd.message_id')
+    offer_predicate = await platform_pg_messages.legacy_message_filter(session, 'o.message_id')
+    history_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
+    later_filter = await platform_pg_messages.legacy_history_filter(session, 'later.id')
+    statement = """
         SELECT h.data AS share, d.name, d.path, d.sha256, d.company_id, d.status,
                o.company_id AS offer_company, io.invoice_id AS offer_invoice,
                COALESCE(dc.classification, 'legacy') AS classification, dc.invoice_id,
@@ -140,19 +152,23 @@ async def public_download(session, root, token):
         LEFT JOIN invoices owned_invoice ON owned_invoice.id=dc.invoice_id AND owned_invoice.company_id=d.company_id
         CROSS JOIN LATERAL (
             SELECT
-                (SELECT MAX(id) FROM history
-                 WHERE entity='document' AND entity_id=d.id AND action IN ('classification', 'invoice_relink')) AS document_revision,
-                (SELECT MAX(id) FROM history
-                 WHERE entity='offer' AND entity_id=o.id AND action IN ('invoice_relink', 'invoice_to_company')) AS offer_revision
+                (SELECT MAX(rev.id) FROM history rev
+                 WHERE rev.entity='document' AND rev.entity_id=d.id AND rev.action IN ('classification', 'invoice_relink') {revision_filter}) AS document_revision,
+                (SELECT MAX(rev.id) FROM history rev
+                 WHERE rev.entity='offer' AND rev.entity_id=o.id AND rev.action IN ('invoice_relink', 'invoice_to_company') {revision_filter}) AS offer_revision
         ) revisions
         WHERE h.entity='document_share' AND h.action='enable' AND h.data::jsonb -> 'token'=to_jsonb(CAST(:token AS text))
+          {doc_predicate} {offer_predicate} {history_filter}
           AND NOT EXISTS (
               SELECT 1 FROM history later
               WHERE later.entity='document_share' AND later.entity_id=h.entity_id AND later.id>h.id
                 AND later.data::jsonb -> 'term_id'=h.data::jsonb -> 'term_id'
+                {later_filter}
           )
         ORDER BY h.id LIMIT 1
-    """), {'token': token})).mappings().one_or_none()
+    """.replace('{doc_predicate}', doc_predicate).replace('{offer_predicate}', offer_predicate).replace('{history_filter}', history_filter).replace('{later_filter}', later_filter)
+    statement = statement.replace('{revision_filter}', await platform_pg_messages.legacy_history_filter(session, 'rev.id'))
+    row = (await session.execute(text(statement), {'token': token})).mappings().one_or_none()
     trading.require(row is not None, unavailable)
     share = json.loads(row['share'])
     classification, invoice = row['classification'], row['invoice_id']
@@ -252,8 +268,9 @@ async def lock_document(session, document_id):
     """), {'id': document_id})
     trading.require(locked_company is not None, f'documents {document_id} not found')
     doc = (await session.execute(text("""
-        SELECT d.status, d.path, d.sha256, dc.classification, dc.invoice_id
+        SELECT d.status, d.path, d.sha256, d.message_id, dc.classification, dc.invoice_id
         FROM documents d LEFT JOIN document_classification dc ON dc.document_id=d.id
         WHERE d.id=:id FOR NO KEY UPDATE OF d
     """), {'id': document_id})).mappings().one()
+    await platform_pg_messages._require_legacy_message(session, doc['message_id'])
     return locked_company, doc

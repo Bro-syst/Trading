@@ -163,6 +163,7 @@ class PortalComposition(unittest.IsolatedAsyncioTestCase):
                     settings.csrf_header_name: 'test',
                 }
                 with patch('fastapi_pg_deals.check_schema', new_callable=AsyncMock), \
+                     patch('platform_pg_write_gateway.acquire', new_callable=AsyncMock), \
                      patch('platform_pg_deals.create', new_callable=AsyncMock, return_value={'item': {}}) as create:
                     response = await http.post(endpoint, json={'term_id': 1}, headers=headers)
                 self.assertEqual(response.status_code, 200)

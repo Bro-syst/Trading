@@ -62,6 +62,15 @@ class LocalStore:
             old = db.execute("SELECT value FROM metadata WHERE key='archive'").fetchone()
             identity = json.dumps([str(archive.root),str(archive.namespace)])
             if old and old[0] != identity: raise ValueError('state belongs to another archive')
+            binding = db.execute("SELECT value FROM metadata WHERE key='source_binding'").fetchone()
+            platform = getattr(archive, 'source', 'telegram')
+            if platform == 'whatsapp':
+                expected = json.dumps(['whatsapp', archive.session])
+                if binding and binding[0] != expected or old and not binding:
+                    raise ValueError('state belongs to another source')
+                db.execute("INSERT OR IGNORE INTO metadata VALUES ('source_binding',?)", (expected,))
+            elif binding:
+                raise ValueError('state belongs to another source')
             db.execute("INSERT OR IGNORE INTO metadata VALUES ('archive',?)", (identity,))
         archive.order_resolver = self.resolve_order
 

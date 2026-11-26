@@ -39,6 +39,7 @@ const shiftDay = (day, delta) => {
   return new Date(Date.UTC(year, month - 1, date + delta)).toISOString().slice(0, 10);
 };
 const messageDay = message => {
+  if (!message.sent_at) return '';
   const date = new Date(message.sent_at);
   return Number.isNaN(date.valueOf()) ? '' : localDay(date);
 };
@@ -95,6 +96,7 @@ const emptyFilterText = {
 // Missing or unreadable times are shown rather than hidden: no information may be lost silently.
 function receiptDiffers(message) {
   if (!message.received_at) return false;
+  if (!message.sent_at) return true;
   const sent = new Date(message.sent_at).valueOf(), received = new Date(message.received_at).valueOf();
   return Number.isNaN(sent) || Number.isNaN(received) || Math.abs(received - sent) > 60000;
 }
@@ -136,8 +138,12 @@ async function writeClipboard(text) {
   try { return document.execCommand('copy'); } finally { area.remove(); }
 }
 
-export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave = () => true, taskOpen = () => false, initialDay = 'today', now = () => new Date()}) {
+export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave = () => true, taskOpen = () => false, initialDay = 'today', now = () => new Date(),
+  // Manual intake exists only in Telegram mode: a WAHA instance has no manual source.
+  manualIntake = () => true}) {
   const root = element('div', 'feed-root');
+  const archiveNotice = element('p', 'warning archive-warning');
+  archiveNotice.hidden = true;
   const dayBar = element('div', 'day-bar');
   // The export of the chosen day opens under the day bar and stays open while the feed refreshes.
   const exportBox = element('section', 'requests-export');
@@ -178,9 +184,9 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
   const selectionSlot = element('div', 'selection-slot');
   main.append(intake.element, panel, selectionSlot);
   layout.append(sidebar, main);
-  root.append(dayBar, exportBox, layout, undoBar);
+  root.append(archiveNotice, dayBar, exportBox, layout, undoBar);
   const state = {
-    chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
+    archiveProblems: [], chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
     mappingOptions: [], mappingCursor: null, mappingQuery: '', mappingTarget: '', mappingHistory: null, memberships: new Map(), busy: false,
     fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '',
@@ -275,7 +281,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
     const data = event.clipboardData;
     const files = [...(data?.files || [])];
     const text = data?.getData?.('text/plain') || '';
-    if (!files.length && !text.trim()) return;
+    if (!files.length && !text.trim() || !manualIntake()) return;
     event.preventDefault?.();
     intake.quick({files, text}).catch(safeNotify);
   };
@@ -292,6 +298,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
     if (files.length) event.preventDefault?.();
     else if (editable(event.target) || !text.trim()) return;
     else event.preventDefault?.();
+    if (!manualIntake()) return;
     intake.take({files, text}).catch(safeNotify);
   });
   const save = async (path, body) => {
@@ -396,6 +403,8 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
       const counted = (byKey.get(key) || []).find(item => item.id === chat.id);   // null: counters unavailable
       return counted ? {...chat, unanalysed: counted.unanalysed, unseen: counted.unseen, countsKey: key} : {...chat, countsKey: null};
     });
+    const listed = replies[0] || plain;
+    state.archiveProblems = Array.isArray(listed?.archive_problems) ? listed.archive_problems : [];
     if (state.active && !state.chats.some(chat => chat.id === state.active)) {
       state.active = null;
       state.messages = [];
@@ -594,7 +603,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
       const item = action('', () => run(async () => { if (!canLeave()) return; onNavigate(chat.id); await navigate(chat.id); }), 'chat-item');
       if (state.active === chat.id) item.classList.add('active');
       const own = state.overrides.get(chat.id);
-      item.title = [`Необработано${suffix}: ${known(chat.unanalysed)}`, `Вопросы: ${chat.questions ?? '?'}`, `Непросмотрено${suffix}: ${known(chat.unseen)}`,
+      item.title = [chat.source === 'whatsapp' ? 'WhatsApp · ID ' + chat.source_chat_id : null, `Необработано${suffix}: ${known(chat.unanalysed)}`, `Вопросы: ${chat.questions ?? '?'}`, `Непросмотрено${suffix}: ${known(chat.unseen)}`,
         `Готово к записи: ${known(chat.ready_positions)}`, chat.last_received_at ? `Последнее: ${formatTime(chat.last_received_at)}` : null,
         own ? `Свой день: ${own.mode === 'all' ? 'все дни' : formatDay(own.day)}` : null].filter(Boolean).join(' · ');
       const unseen = counted && chat.unseen > 0;
@@ -699,6 +708,18 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
 
   function renderMapping(chat) {
     const box = element('div', 'mapping-box');
+    if (chat.pending_mapping) {
+      const pendingMapping = chat.pending_mapping;
+      box.append(element('p', 'warning', pendingMapping.restore ? 'После восстановления копии требуется сверить привязку с сервером.' : 'Предыдущая привязка требует сверки. Повтор использует сохранённый запрос.'));
+      box.append(action('Проверить привязку', () => run(async () => {
+        if (pendingMapping.restore) await api('/mappings/reconcile-restore', {method:'POST', body:{key:pendingMapping.key}});
+        else await api('/mappings', {method:'POST', body:pendingMapping.body, key:pendingMapping.key});
+        state.mappingOpen = false;
+        await refresh();
+        notify(pendingMapping.restore ? 'Привязка сверена. После сверки остальных данных завершите восстановление.' : 'Привязка сохранена и сверена.');
+      }), 'button-secondary'));
+      return box;
+    }
     const summary = chat.mapping
       ? `Чат приложения: ${chat.mapping.target_name} · ${chat.mapping.target_chat_id}`
       : 'Чат приложения не выбран: запись невозможна, пока чат не привязан';
@@ -877,8 +898,11 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
         message.version_state?.view === 'unknown' ? 'Просмотр неизвестен' : 'Не просмотрено'));
     // The receipt time repeats the sending time for ordinary messages; show it only when it adds information.
     if (receiptDiffers(message)) info.append(element('small', 'message-meta', `Получено ${formatTime(message.received_at)}`));
+    if (message.direction && message.direction !== 'unknown') info.append(element('small', 'message-meta', message.direction === 'incoming' ? 'Входящее' : 'Исходящее'));
     if (message.is_edited) info.append(element('small', 'message-meta', 'Отредактировано' + (message.edited_at ? ` ${formatTime(message.edited_at)}` : '')));
     article.append(head, info);
+    if ((message.problems || []).includes('archive_event_unreadable')) article.append(element('small', 'warning', 'Часть событий архива повреждена или недоступна. Их влияние неизвестно; обработка заблокирована.'));
+    if ((message.problems || []).includes('sent_at_unknown')) article.append(element('small', 'warning', 'Время исходного сообщения не подтверждено; обработка заблокирована.'));
     if ((message.problems || []).includes('source_order_ambiguous')) article.append(element('small', 'warning', 'Порядок версий не подтверждён. Выбор для обработки недоступен.'));
     if ((message.problems || []).includes('source_order_ambiguous') && message.order_candidate && message.order_fingerprint) {
       const reason = textField('Основание выбора этой версии');
@@ -1144,6 +1168,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
     title.append(element('h2', '', chat.name || 'Чат без названия'));
     title.append(element('span', 'muted chat-id-label', isManualChat(chat)
       ? 'Чат WhatsApp: сообщения добавлены вручную. Перетащите сюда файлы или вставьте текст (⌘V).'
+      : chat.source === 'whatsapp' ? 'ID чата WhatsApp: ' + chat.source_chat_id
       : chat.telegram_chat_id ? 'ID чата Telegram: ' + chat.telegram_chat_id : ''));
     const reloadButton = action(state.refreshing && !state.fresh ? 'Обновление…' : 'Обновить', () => run(refresh), 'button-secondary');
     reloadButton.disabled = state.refreshing && !state.fresh;
@@ -1247,7 +1272,14 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, canLeave
     undoBar.append(element('span', '', text));
     if (handler) undoBar.append(action('Вернуть', () => { dismissUndo(); render(); handler(); }, 'button-text'));
   }
-  function render() { renderDayBar(); renderChats(); renderPanel(); renderUndo(); }
+  function render() {
+    const damaged = state.archiveProblems.includes('archive_event_unreadable');
+    archiveNotice.hidden = !damaged;
+    archiveNotice.textContent = damaged ? 'Часть событий архива повреждена или недоступна. Их влияние неизвестно; обработка заблокирована.' : '';
+    intakeButton.hidden = !manualIntake();
+    if (!manualIntake()) intake.close();
+    renderDayBar(); renderChats(); renderPanel(); renderUndo();
+  }
   chatSearch.addEventListener('input', () => { state.chatQuery = chatSearch.value; renderChats(); });
   chatSort.addEventListener('change', () => { state.chatSort = chatSort.value; renderChats(); });
   render();

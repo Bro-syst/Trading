@@ -118,7 +118,7 @@ const field = (intake, label) => find(intake.element, n => n.attributes['aria-la
 }
 
 // Inside the feed: drop and paste reach the intake only where they should.
-async function feedScenario(telegramId, name) {
+async function feedScenario(telegramId, name, manualIntake = () => true) {
   const requests = [];
   const rows = [];
   const api = async (path, options = {}) => {
@@ -131,7 +131,7 @@ async function feedScenario(telegramId, name) {
     throw Error(`unexpected ${path}`);
   };
   const navigations = [];
-  const feed = createFeed({api, onTask: () => {}, notify: () => {}, onNavigate: id => navigations.push(id), initialDay: 'all'});
+  const feed = createFeed({api, onTask: () => {}, notify: () => {}, onNavigate: id => navigations.push(id), initialDay: 'all', manualIntake});
   await feed.load('chat');
   requests.length = 0;
   return {feed, requests, navigations};
@@ -177,6 +177,21 @@ async function feedScenario(telegramId, name) {
   assert.equal(prevented, true);
   assert.equal(requests.length, 0);
   assert.equal(find(feed.element, n => n.className === 'intake').hidden, false);
+  feed.stop();
+}
+// WAHA mode has no manual intake: no button, a drop only keeps the browser on the page, paste is not taken.
+{
+  const {feed, requests} = await feedScenario('-8000000000000000', 'WhatsApp · Ромашка', () => false);
+  assert.equal(find(feed.element, n => n.tagName === 'button' && n.className.includes('intake-toggle')).hidden, true);
+  let prevented = false;
+  feed.element.fire('drop', {dataTransfer: {types: ['Files'], files: [pdf]}, preventDefault() { prevented = true; }});
+  await sleep();
+  assert.equal(prevented, true);
+  assert.equal(requests.length, 0);
+  assert.equal(find(feed.element, n => n.className === 'intake').hidden, true);
+  documentListeners.paste({clipboardData: {files: [], getData: () => 'текст'}, target: new Node('body'), preventDefault() { throw Error('must not intercept'); }});
+  await sleep();
+  assert.equal(requests.length, 0);
   feed.stop();
 }
 console.log('intake: file filtering, form, quick drop and paste, failure handling passed');

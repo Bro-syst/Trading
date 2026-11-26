@@ -75,9 +75,10 @@ class AgentTarget:
         if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", key):
             raise ValueError("invalid agent key")
         self._key = key
+        self._default_transport = transport is None
         self._transport = transport or self._request
 
-    def _request(self, mode, body, idempotency_key):
+    def _request(self, mode, body, idempotency_key, *, max_response_bytes=1_000_000):
         headers = {"Authorization": "Bearer " + self._key, "Accept": "application/json",
                    "Content-Type": "application/json"}
         headers.update(self._access_headers)
@@ -88,10 +89,10 @@ class AgentTarget:
         request = Request(self.origin + "/agent/v1/" + mode, data=body, headers=headers, method="POST")
         try:
             with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=30) as response:
-                return response.status, response.read(1_000_001)
+                return response.status, response.read(max_response_bytes + 1)
         except HTTPError as response:
             with response:
-                return response.code, response.read(1_000_001)
+                return response.code, response.read(max_response_bytes + 1)
 
     def _call(self, mode, body, key=None):
         try:
@@ -194,6 +195,7 @@ class Step:
     state: str
     response: dict | None
     error: str | None
+    protocol: str = 'legacy'
 
 
 class StepJournal:
@@ -209,6 +211,10 @@ class StepJournal:
                 state TEXT NOT NULL, response TEXT, error TEXT,
                 UNIQUE(submission_id, position_id, name)
             )""")
+            if 'protocol' not in {r['name'] for r in db.execute('PRAGMA table_info(submission_steps)')}:
+                db.execute("ALTER TABLE submission_steps ADD COLUMN protocol TEXT NOT NULL DEFAULT 'legacy'")
+            db.execute('''CREATE TABLE IF NOT EXISTS position_v4_evidence(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, step_id TEXT NOT NULL, stage TEXT NOT NULL, data TEXT NOT NULL)''')
 
     @staticmethod
     def _row(row):
@@ -234,6 +240,7 @@ class StepJournal:
         digest = sha256(body).hexdigest()
         with self.store.transaction() as db:
             db.execute("""INSERT INTO submission_steps
+                (id,submission_id,position_id,name,key,target_origin,target_instance,body,body_sha256,state,response,error)
                 VALUES (?,?,?,?,?,?,?,?,?,'prepared',NULL,NULL)
                 ON CONFLICT(submission_id,position_id,name) DO NOTHING""",
                 (str(uuid4()), submission_id, position_id, name, uuid4().hex,
@@ -244,6 +251,33 @@ class StepJournal:
             if (step.body != body or step.body_sha256 != digest or
                     (step.target_origin, step.target_instance) != (target.origin, target.instance_ref)):
                 raise DefiniteRejection("idempotency_conflict")
+            return step
+
+    def record_v4_evidence(self, step_id, stage, value):
+        if stage not in ('execute','lookup','show'): raise ValueError('invalid evidence stage')
+        with self.store.transaction() as db:
+            step=db.execute('SELECT protocol FROM submission_steps WHERE id=?',(step_id,)).fetchone()
+            if not step or step['protocol'] != 'position-v4': raise DefiniteRejection('snapshot_changed')
+            db.execute('INSERT INTO position_v4_evidence(step_id,stage,data) VALUES (?,?,?)',(step_id,stage,canonical(value).decode()))
+
+    def prepare_position_v4(self, submission_id, position_id, name, target, command, payload):
+        """Persist header-only UUID and exact v4 bytes without altering v1–v3 steps."""
+        from .whatsapp_position import validate_position_schema
+        if command not in ('position-confirm','position-update','position-links-update','position-text-save'):
+            raise DefiniteRejection('invalid_input')
+        body = canonical({'command':command,'payload':payload})
+        if payload.get('schema_version') != 4 or payload.get('position_id') != position_id or payload.get('instance_ref') != target.instance_ref or not validate_position_schema('request_'+command+'-v3',json.loads(body)):
+            raise DefiniteRejection('invalid_input')
+        digest = sha256(body).hexdigest()
+        with self.store.transaction() as db:
+            db.execute("""INSERT INTO submission_steps
+                (id,submission_id,position_id,name,key,target_origin,target_instance,body,body_sha256,state,response,error,protocol)
+                VALUES (?,?,?,?,?,?,?,?,?,'prepared',NULL,NULL,'position-v4')
+                ON CONFLICT(submission_id,position_id,name) DO NOTHING""",
+                (str(uuid4()),submission_id,position_id,name,str(uuid4()),target.origin,target.instance_ref,body,digest))
+            step=self._row(db.execute('SELECT * FROM submission_steps WHERE submission_id=? AND position_id=? AND name=?',(submission_id,position_id,name)).fetchone())
+            if step.protocol != 'position-v4' or step.body != body or step.body_sha256 != digest or (step.target_origin,step.target_instance) != (target.origin,target.instance_ref):
+                raise DefiniteRejection('idempotency_conflict')
             return step
 
     def interrupted(self):
@@ -262,6 +296,8 @@ class StepJournal:
 
     @staticmethod
     def _verified(step, target):
+        if step.protocol != 'legacy':
+            raise DefiniteRejection('unsupported_capability')
         if (step.target_origin, step.target_instance) != (target.origin, target.instance_ref):
             raise DefiniteRejection("target_changed")
         if sha256(step.body).hexdigest() != step.body_sha256:
