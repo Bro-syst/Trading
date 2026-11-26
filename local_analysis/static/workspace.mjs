@@ -180,9 +180,9 @@ async function openRoute() {
 // The collector status light: one cheap read every 30 seconds while the page is visible.
 const collectorLight = byId('collector-status');
 const collectorText = {
-  available: ['Сборщик работает', 'Порт сборщика отвечает. Туннель, webhook и полнота архива не подтверждены.'],
-  unavailable: ['Сборщик не отвечает', 'Порт сборщика закрыт: процесс остановлен или порт указан неверно (параметр --collector-port).'],
-  unknown: ['Сборщик: неизвестно', 'Не удалось проверить порт сборщика.'],
+  available: ['Порт отвечает', 'Порт сборщика отвечает. Туннель, webhook и полнота архива не подтверждены.'],
+  unavailable: ['Порт не отвечает', 'Соединение с портом отклонено. Проверьте процесс и параметр --collector-port.'],
+  unknown: ['Порт: неизвестно', 'Не удалось проверить порт сборщика.'],
 };
 let collectorTimer = null;
 function showCollector(state, observedAt) {
@@ -301,17 +301,34 @@ async function refreshDiagnostics() {
     const observed = status.archive?.last_received_at;
     const rows = [['Архив', status.archive?.state === 'ready' ? 'Доступен для чтения' : 'Недоступен'],
       ['Последнее сохранённое событие', observed ? new Date(observed).toLocaleString('ru-RU') : 'Неизвестно']];
-    const titles = {collector: 'Сборщик', delivery: 'Доставка', tunnel: 'Туннель', webhook: 'Webhook'};
+    const titles = {collector: 'Порт сборщика', delivery: 'Доставка', tunnel: 'Туннель', webhook: 'Webhook'};
     const labels = {available: 'Доступен', unavailable: 'Недоступен', unknown: 'Неизвестно'};
     for (const [key, title] of Object.entries(titles)) rows.push([title, labels[signals[key]?.state] ?? labels.unknown]);
+    const telegramRow = document.createElement('p');
+    telegramRow.textContent = 'Telegram webhook — Неизвестно';
     section.replaceChildren(...rows.map(([title, value]) => {
       const item = document.createElement('p');
       item.textContent = title + ' — ' + value;
       return item;
     }));
     const note = document.createElement('p');
-    note.textContent = 'Сведения о полученных событиях не подтверждают полноту ленты.';
-    section.append(note);
+    note.textContent = 'Состояние очереди и порта не подтверждает доставку или полноту ленты.';
+    section.append(telegramRow, note);
+    // Telegram is an optional signal: a failed or stalled request must not hide the archive and port.
+    api('/telegram-health').then(telegram => {
+      if (read !== diagnosticsRead || session !== csrf) return;
+      const telegramLabels = {not_configured: 'Проверка не настроена', unknown: 'Неизвестно', webhook_not_set: 'Webhook не настроен', queued: 'Есть очередь', past_error: 'Ранее была ошибка', empty_queue: 'Очередь пуста'};
+      const details = [telegramLabels[telegram.state]];
+      if (telegram.pending_update_count !== null) details.push('ожидают: ' + telegram.pending_update_count);
+      if (telegram.last_error_at) details.push('последняя ошибка: ' + new Date(telegram.last_error_at).toLocaleString('ru-RU'));
+      if (telegram.observed_at) details.push('проверено: ' + new Date(telegram.observed_at).toLocaleString('ru-RU'));
+      telegramRow.textContent = 'Telegram webhook — ' + details.join('; ');
+      if (telegram.state === 'unknown' && !telegram.observed_at) {
+        setTimeout(() => {
+          if (read === diagnosticsRead && session === csrf && byId('diagnostics').open) refreshDiagnostics();
+        }, 4000);
+      }
+    }).catch(() => {});
   } catch (error) {
     if (read === diagnosticsRead && session === csrf) section.textContent = error.message;
   }
