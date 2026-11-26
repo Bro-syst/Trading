@@ -24,6 +24,7 @@ from .archive import Archive, ArchiveUnavailable, edited_at, source_edits
 from .manual_source import ManualSource
 from .store import Fault, LocalStore
 from .routes import task_event
+from .telegram_health import TelegramHealth
 
 
 def now(): return dt.datetime.now(dt.timezone.utc).isoformat()
@@ -284,9 +285,15 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
             collector_probe.update(at=time.monotonic(), value={'state': state, 'observed_at': now()})
             return collector_probe['value']
 
+    telegram_health = TelegramHealth()
+
+    @app.get('/local/v1/telegram-health')
+    def telegram_health_status():
+        return telegram_health.read()
+
     @app.get('/local/v1/diagnostics')
     def diagnostics():
-        # An accepting port shows the collector process is up; it does not observe delivery, the tunnel or the webhook.
+        # An accepting port does not establish that the collector or delivery works.
         signals = {name: {'state': 'unknown', 'observed_at': None} for name in ('delivery', 'tunnel', 'webhook')}
         return ok(collector=probe_collector(), **signals)
 
