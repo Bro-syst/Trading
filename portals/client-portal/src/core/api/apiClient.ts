@@ -2,7 +2,7 @@ import axios, { AxiosHeaders, type AxiosInstance } from 'axios'
 import { emitUnauthorized, getCsrfCookieName } from '@/core/auth/authRuntime'
 import { env } from '@/core/config/env'
 import { preferences } from '@/core/preferences'
-import { mapApiError } from './errors'
+import { isLegacyBackendCode, mapApiError } from './errors'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -121,10 +121,97 @@ export function setupAuthInterceptor(client: AxiosInstance) {
   )
 }
 
+// JSON.parse accepts duplicate names; reject them before treating an envelope as authoritative.
+function uniqueEnvelopeKeys(raw: string) {
+  const keys = new Set<string>()
+  let depth = 0
+  let inString = false
+  let escaped = false
+  let keyStart = -1
+  let expectingKey = false
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]
+    if (inString) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') {
+        inString = false
+        if (keyStart >= 0) {
+          const key = JSON.parse(raw.slice(keyStart, i + 1)) as string
+          if (keys.has(key)) return false
+          keys.add(key)
+          keyStart = -1
+          expectingKey = false
+        }
+      }
+    } else if (ch === '"') {
+      inString = true
+      if (depth === 1 && expectingKey) keyStart = i
+    } else if (ch === '{' || ch === '[') {
+      depth += 1
+      if (depth === 1 && ch === '{') expectingKey = true
+    } else if (ch === '}' || ch === ']') depth -= 1
+    else if (ch === ',' && depth === 1) expectingKey = true
+  }
+  return true
+}
+
+// Axios returns error envelopes as Blob for archive downloads. Decode only a small JSON
+// error from this endpoint; raw messages never leave the transport interceptor.
+async function decodeArchiveDownloadError(error: unknown) {
+  if (!axios.isAxiosError(error) || !error.response || !error.config) return
+  const path = String(error.config.url ?? '')
+  if (
+    String(error.config.method ?? '').toLowerCase() !== 'get' ||
+    !/\/api\/client\/v1\/trading\/telegram\/messages\/[0-9a-f-]+\/files\/[0-9a-f-]+(?:[?#]|$)/i.test(path)
+  )
+    return
+  const body = error.response.data
+  if (!(body instanceof Blob) || body.size === 0 || body.size > 65536) return
+  const header = AxiosHeaders.from(error.response.headers as AxiosHeaders).get('content-type')
+  const isJson = (value: string) => /^application\/json(?:\s*;|\s*$)/i.test(value)
+  if ((typeof header === 'string' && !isJson(header)) || (body.type && !isJson(body.type)) || (!header && !body.type))
+    return
+  try {
+    const raw =
+      typeof body.text === 'function'
+        ? await body.text()
+        : await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () =>
+              typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid blob'))
+            reader.onerror = () => reject(new Error('Invalid blob'))
+            reader.readAsText(body)
+          })
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !uniqueEnvelopeKeys(raw)) return
+    const obj = parsed as Record<string, unknown>
+    if (isLegacyBackendCode(obj.code)) {
+      error.response.data = { code: obj.code }
+      return
+    }
+    if (
+      Object.keys(obj).some((key) => !['code', 'message', 'request_id'].includes(key)) ||
+      typeof obj.code !== 'string' ||
+      typeof obj.message !== 'string'
+    )
+      return
+    error.response.data = {
+      code: obj.code,
+      message: '',
+      ...(typeof obj.request_id === 'string' ? { request_id: obj.request_id } : {}),
+    }
+  } catch {
+    // Keep the Blob opaque: the normal mapper will return a safe general error.
+  }
+}
 export function setupErrorInterceptor(client: AxiosInstance) {
   client.interceptors.response.use(
     (response) => response,
-    (error) => Promise.reject(mapApiError(error)),
+    async (error) => {
+      await decodeArchiveDownloadError(error)
+      return Promise.reject(mapApiError(error))
+    },
   )
 }
 

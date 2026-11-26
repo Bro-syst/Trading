@@ -10,6 +10,14 @@ import file_service
 import trading
 import web_core
 
+# Shared by card projection and snapshotting: an S1 card exposes only its
+# active document links; legacy cards retain the company-wide view.
+S1_DOCUMENT_VISIBILITY = '''(CAST(:term_id AS bigint) IS NULL
+    OR NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.term_id=:term_id)
+    OR EXISTS (SELECT 1 FROM s1_position p JOIN s1_position_document pd
+        ON pd.installation_namespace=p.installation_namespace AND pd.position_id=p.position_id
+        WHERE p.term_id=:term_id AND pd.document_id=d.id AND pd.active))'''
+
 
 async def documents(session, root, company_id, invoice_id=None, all_company=True, *, term_id=None):
     rows = (await session.execute(text("""
@@ -31,11 +39,7 @@ async def documents(session, root, company_id, invoice_id=None, all_company=True
             ORDER BY h.id LIMIT 1
         ) upload ON true
         WHERE d.company_id=:company_id
-          AND (CAST(:term_id AS bigint) IS NULL
-               OR NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.term_id=:term_id)
-               OR EXISTS (SELECT 1 FROM s1_position p JOIN s1_position_document pd
-                    ON pd.installation_namespace=p.installation_namespace AND pd.position_id=p.position_id
-                    WHERE p.term_id=:term_id AND pd.document_id=d.id AND pd.active))
+          AND """ + S1_DOCUMENT_VISIBILITY + """
         ORDER BY d.id
     """), {'company_id': company_id, 'term_id': term_id})).mappings().all()
     return await run_in_threadpool(_project, root, rows, invoice_id, all_company)

@@ -52,11 +52,54 @@ const backendCodes = [
   'deal_internal',
 ] as const
 
+const telegramCodes = {
+  unauthorized: 401,
+  forbidden: 403,
+  csrf_invalid: 403,
+  origin_invalid: 403,
+  not_found: 404,
+  operation_not_found: 404,
+  archive_item_not_found: 404,
+  idempotency_conflict: 409,
+  revision_conflict: 409,
+  binding_conflict: 409,
+  name_conflict: 409,
+  bot_mismatch: 409,
+  snapshot_stale: 409,
+  operation_blocked: 409,
+  archive_collision: 409,
+  file_not_available: 409,
+  file_too_large: 413,
+  request_too_large: 413,
+  file_type_unsupported: 415,
+  invalid_request: 422,
+  invalid_cursor: 422,
+  empty_message: 422,
+  no_recipients: 422,
+  invalid_file: 422,
+  invalid_action: 422,
+  invalid_bot_token: 422,
+  caption_too_long: 422,
+  operation_paused: 423,
+  rate_limited: 429,
+  internal_error: 500,
+  collector_unavailable: 503,
+  archive_unavailable: 503,
+  telegram_unavailable: 503,
+  storage_unavailable: 503,
+} as const
+const telegramCodeSet = new Set<string>(Object.keys(telegramCodes))
+const canonicalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+export function isLegacyBackendCode(value: unknown): value is (typeof backendCodes)[number] {
+  return typeof value === 'string' && (backendCodes as readonly string[]).includes(value)
+}
+
 const localCodes = ['api_response_contract_invalid'] as const
-export type ApiErrorCode = (typeof backendCodes)[number] | (typeof localCodes)[number]
+export type ApiErrorCode = (typeof backendCodes)[number] | (typeof localCodes)[number] | keyof typeof telegramCodes
 export type ApiError = { kind: ApiErrorKind; status?: number; code?: ApiErrorCode; requestId?: string }
 
-const codeSet = new Set<string>([...backendCodes, ...localCodes])
+const codeSet = new Set<string>([...backendCodes, ...localCodes, ...Object.keys(telegramCodes)])
 const kindSet = new Set<string>([
   'network',
   'timeout',
@@ -102,7 +145,11 @@ export function projectApiError(error: unknown): ApiError {
   const source = error as Record<string, unknown>
   const kind = typeof source.kind === 'string' && kindSet.has(source.kind) ? (source.kind as ApiErrorKind) : 'unknown'
   const status = readStatus(source.status)
-  const code = readCode(source.code)
+  const candidate = readCode(source.code)
+  const code =
+    candidate && telegramCodeSet.has(candidate) && telegramCodes[candidate as keyof typeof telegramCodes] !== status
+      ? undefined
+      : candidate
   const requestId = readRequestId(source.requestId)
   return {
     kind,
@@ -116,10 +163,33 @@ export function mapApiError(error: unknown): ApiError {
   if (!isAxiosError(error)) return projectApiError(error)
   if (!error.response) return { kind: error.code === 'ECONNABORTED' ? 'timeout' : 'network' }
   const metadata = safeMetadata(error.response)
-  const payload = error.response.data as { code?: unknown } | undefined
-  const code = readCode(payload?.code)
-  const safe = { ...metadata, ...(code ? { code } : {}) }
+  const payload = error.response.data as { code?: unknown; message?: unknown; request_id?: unknown } | undefined
+  const candidate = readCode(payload?.code)
   const status = readStatus(error.response.status)
+  const telegram = candidate && telegramCodeSet.has(candidate)
+  const validEnvelope =
+    typeof payload?.message === 'string' &&
+    typeof payload?.request_id === 'string' &&
+    canonicalUuid.test(payload.request_id)
+  const code =
+    telegram && (!validEnvelope || telegramCodes[candidate as keyof typeof telegramCodes] !== status)
+      ? undefined
+      : candidate
+  const telegramRoute = String(error.config?.url ?? '').includes('/trading/telegram/')
+  const bodyRequestId =
+    telegramRoute && typeof payload?.request_id === 'string' && canonicalUuid.test(payload.request_id)
+      ? payload.request_id
+      : undefined
+  const safe = {
+    ...metadata,
+    ...(!metadata.requestId && bodyRequestId ? { requestId: bodyRequestId } : {}),
+    ...(code ? { code } : {}),
+  }
+  // Middleware auth envelopes retain their existing contract. Invalid Telegram
+  // envelopes and unsupported pairs must not become actionable errors.
+  const legacyCode = candidate && (backendCodes as readonly string[]).includes(candidate)
+  if (telegramRoute && !legacyCode && !code && status !== 401)
+    return { kind: 'unknown', ...(safe.requestId ? { requestId: safe.requestId } : {}) }
   if (status === 401) return { kind: 'unauthorized', ...safe }
   if (status === 403) return { kind: 'forbidden', ...safe }
   if (status === 404) return { kind: 'not_found', ...safe }

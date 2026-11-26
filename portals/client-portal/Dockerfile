@@ -24,6 +24,7 @@ LABEL org.opencontainers.image.title="OTC Desk Client Portal" \
       org.opencontainers.image.version="${VITE_CLIENT_APP_VERSION}"
 
 COPY deployment/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY deployment/nginx/client-nginx.conf /etc/nginx/client-integrated.conf
 COPY --from=build --chown=101:101 /workspace/client-portal/dist /usr/share/nginx/html
 
 USER 101:101

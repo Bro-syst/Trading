@@ -1,0 +1,5 @@
+# Opt-in only: the deployment must attach a compatible integrated FastAPI
+# service to portal-backplane under the DNS name integrated-client on port 8011.
+services:
+  client-portal:
+    command: ["nginx", "-c", "/etc/nginx/client-integrated.conf", "-g", "daemon off;"]

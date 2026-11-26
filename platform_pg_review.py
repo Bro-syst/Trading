@@ -129,8 +129,9 @@ async def _review_documents(session, root):
 async def status(session, root):
     result = {}
     for table in ('chats', 'companies', 'blocks', 'sends', 'coverage'):
+        columns = 'id,name,recipient' if table == 'chats' else '*'
         result[table] = [
-            dict(row) for row in (await session.execute(text(f'SELECT * FROM {table} ORDER BY id'))).mappings()
+            dict(row) for row in (await session.execute(text(f'SELECT {columns} FROM {table} ORDER BY id'))).mappings()
         ]
     for chat in result['chats']:
         chat['platform'] = await platform_pg_chats._platform(session, chat['id'])

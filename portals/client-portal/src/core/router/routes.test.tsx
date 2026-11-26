@@ -125,13 +125,14 @@ describe('frozen client route tree and shell', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveClass('active')
   })
 
-  test('authenticated shell menu contains Trading, Deals, Settings and Logout', async () => {
+  test('authenticated shell menu contains Trading, Deals, Company check, Settings and Logout', async () => {
     api.current.mockResolvedValue(authenticated)
     route('/settings')
     const navigation = await screen.findByRole('navigation', { name: 'Client navigation' })
-    expect(navigation.querySelectorAll('a,button')).toHaveLength(4)
+    expect(navigation.querySelectorAll('a,button')).toHaveLength(5)
     expect(screen.getByRole('link', { name: 'Offers' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Deals' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Company check' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument()
     expect(navigation).not.toHaveTextContent(/dashboard|admins|clients|requests|files|finance/i)
