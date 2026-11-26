@@ -1,0 +1,41 @@
+{
+  "message": {
+    "raw": {
+      "event": "message.any",
+      "session": "fixture-session",
+      "engine": "WEBJS",
+      "payload": {
+        "id": "false_123456789@g.us_A1_999999@lid",
+        "timestamp": 1795687200,
+        "from": "123456789@g.us",
+        "participant": "999999@lid",
+        "fromMe": false,
+        "body": "Вымышленный текст",
+        "hasMedia": false,
+        "media": null,
+        "replyTo": null
+      }
+    },
+    "event_sha256": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0"
+  },
+  "revocation": {
+    "raw": {
+      "event": "message.revoked",
+      "session": "fixture-session",
+      "engine": "WEBJS",
+      "payload": {
+        "after": {
+          "id": "false_123456789@g.us_DEL1_999999@lid"
+        },
+        "revokedMessageId": "A1",
+        "before": {
+          "id": "false_123456789@g.us_A1_999999@lid",
+          "from": "123456789@g.us"
+        }
+      }
+    },
+    "event_sha256": "d10b415136dd4ff5852cd6e146f6f8ee4ef99d3c6a8907466860e78ad90165e9"
+  },
+  "frozen_registration_sha256": "f97cdb59a9a2103a55f4431672e18e103c2718ab483d7cad623c34c78e3e06ac",
+  "synthetic_snapshot_note": "snapshot hash uses SHA-256 of bytes synthetic snapshot placeholder; no snapshot is asserted"
+}

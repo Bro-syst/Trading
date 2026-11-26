@@ -10,6 +10,7 @@ from platform_pg_migrate import SchemaError, check_schema
 from platform_pg_card_routes import ROUTES as CARD_OPERATIONS
 import search_service
 import trading
+import platform_pg_write_gateway
 
 
 def pg_cards(port, pg_sessions, pg_source_root, *, session, response, read_body, client_access=None):
@@ -71,7 +72,7 @@ def pg_cards(port, pg_sessions, pg_source_root, *, session, response, read_body,
                 await db.begin()
                 try:
                     # Recheck history against commits from any writer we wait for.
-                    await db.execute(text('SET TRANSACTION ISOLATION LEVEL READ COMMITTED'))
+                    await platform_pg_write_gateway.acquire(db)
                     await check_schema(db)
                     if action == 'create':
                         import platform_pg_manual_offer
@@ -113,6 +114,8 @@ def pg_cards(port, pg_sessions, pg_source_root, *, session, response, read_body,
                     # A lost commit response may leave a valid source file and result.
                     raise SQLAlchemyError('PostgreSQL transaction outcome is unknown') from error
             return response(200, result)
+        except platform_pg_write_gateway.WriteGatewayBusy:
+            return response(503, {'error': 'write_gateway_busy'})
         except SchemaError:
             return response(503, {'error': 'Схема PostgreSQL недоступна или требует миграции'})
         except (ValueError, TypeError, KeyError, OSError) as error:

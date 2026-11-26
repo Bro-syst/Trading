@@ -50,15 +50,28 @@ def validate_scope(db,task_id,scope,versions):
             if not db.execute('SELECT 1 FROM drafts WHERE task_id=? AND id=?',(task_id,position)).fetchone(): fault('invalid_input')
     else: fault('invalid_input')
 
-def create_app(archive_path, state_path, *, namespace, password, origin, analysis_hook=None, submission_hook=None, target_chats_hook=None, ledger_path=None, company_lookup_hook=None, company_search_hook=None, submission_target=None, prior_card_hook=None, company_dadata_hook=None, company_suggest_hook=None, company_details_hook=None, target_client=None):
+def create_app(archive_path, state_path, *, namespace, password, origin, analysis_hook=None, submission_hook=None, target_chats_hook=None, ledger_path=None, company_lookup_hook=None, company_search_hook=None, submission_target=None, prior_card_hook=None, company_dadata_hook=None, company_suggest_hook=None, company_details_hook=None, target_client=None, source_kind='telegram', source_session=None):
     parsed = urlsplit(origin)
     if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1','localhost','::1') or parsed.path or parsed.query or parsed.fragment or not password:
         raise ValueError('loopback origin and nonempty password required')
     host = parsed.netloc
-    archive = Archive(archive_path, namespace)
+    if source_kind == 'whatsapp':
+        from .whatsapp_source import WhatsAppSource
+        archive = WhatsAppSource(archive_path, namespace, source_session)
+    elif source_kind == 'telegram':
+        archive = Archive(archive_path, namespace)
+    else: raise ValueError('unsupported source')
     store = LocalStore(state_path, archive)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.archive = store, archive
+    if source_kind == 'whatsapp' and target_client is not None:
+        from .whatsapp_wire import WhatsAppWire
+        from .mapping_ops import whatsapp_mapping_lock
+        try:
+            with whatsapp_mapping_lock(store):
+                WhatsAppWire(store, target_client.agent).interrupted_mapping()
+        except Fault as exc:
+            if exc.code != 'busy': raise
     sessions, attempts = {}, []
     message_cursor_secret = secrets.token_bytes(32)
     assets = {
@@ -88,23 +101,23 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                                          'X-Frame-Options': 'DENY', 'Content-Security-Policy': ui_policy,
                                          'Referrer-Policy': 'no-referrer'})
                 return response
-            if not re.fullmatch(rb'/local/v1(?:/[A-Za-z0-9_-]+)*', raw_path):
+            if not re.fullmatch(rb'/local/v[12](?:/[A-Za-z0-9_-]+)*', raw_path):
                 raise Fault(403,'forbidden')
             if request.scope.get('query_string'):
                 pairs = request.query_params.multi_items()
                 preview = re.fullmatch(r'/local/v1/files/[A-Za-z0-9_-]+/preview', request.url.path)
-                freshness = re.fullmatch(r'/local/v1/(?:chats|tasks/[A-Za-z0-9_-]+/analysis/[A-Za-z0-9_-]+)',
+                freshness = re.fullmatch(r'/local/v[12]/(?:chats|tasks/[A-Za-z0-9_-]+/analysis/[A-Za-z0-9_-]+)',
                                          request.url.path)
                 target_query = request.url.path == '/local/v1/target-chats' and all(
                     k in ('query', 'cursor', 'limit') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
-                messages_query = re.fullmatch(r'/local/v1/chats/[A-Za-z0-9_-]+/messages', request.url.path) and all(
+                messages_query = re.fullmatch(r'/local/v[12]/chats/[A-Za-z0-9_-]+/messages', request.url.path) and all(
                     k in ('cursor', 'limit', 'from', 'to') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
                 submissions_query = request.url.path == '/local/v1/submissions' and all(
                     k in ('task_id', 'cursor', 'limit') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
-                cursor_query = (request.url.path == '/local/v1/mappings/history' or
+                cursor_query = (request.url.path in ('/local/v1/mappings/history','/local/v2/mappings/history') or
                     re.fullmatch(r'/local/v1/tasks/[A-Za-z0-9_-]+/(?:history|links/history|messages)', request.url.path) or
                     re.fullmatch(r'/local/v1/chats/[A-Za-z0-9_-]+/messages/[A-Za-z0-9_-]+/versions/[A-Za-z0-9_-]+/tasks', request.url.path)) and all(
                     k in ('cursor', 'limit') for k, _ in pairs
@@ -112,7 +125,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                 task_query = re.fullmatch(r'/local/v1/chats/[A-Za-z0-9_-]+/tasks', request.url.path) and all(
                     k in ('cursor', 'limit', 'state') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
-                claim_query = re.fullmatch(r'/local/v1/tasks/[A-Za-z0-9_-]+/claim-composition', path) and all(
+                claim_query = re.fullmatch(r'/local/v[12]/tasks/[A-Za-z0-9_-]+/claim-composition', path) and all(
                     k in ('source_version_id', 'cursor', 'limit') for k, _ in pairs
                 ) and len({k for k, _ in pairs}) == len(pairs)
                 valid = request.method == 'GET' and (
@@ -122,6 +135,8 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                 )
                 if not valid:
                     raise Fault(400,'invalid_input')
+            if source_kind == 'whatsapp' and (path in ('/local/v1/chats', '/local/v1/mappings') or re.fullmatch(r'/local/v1/chats/[A-Za-z0-9_-]+/messages', path) or path.startswith('/local/v1/submissions') or path.startswith('/local/v1/mappings') or re.fullmatch(r'/local/v1/tasks/[A-Za-z0-9_-]+/prepare', path)):
+                raise Fault(422, 'unsupported_capability')
             token = request.cookies.get('local_session')
             session = sessions.get(token)
             stamp = time.monotonic()
@@ -247,6 +262,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     def status():
         try:
             index=archive.index(); state='ready'; last=max((v['received_at'] for v in index.values() if v['received_at']),default=None)
+            if source_kind == 'whatsapp' and (archive.problems() or any(v['problems'] for v in index.values())): state='partial'
         except ArchiveUnavailable: state='unavailable'; last=None
         return ok(archive={'state':state,'last_received_at':last},agent={'state':'unknown'},target={'label':None,'confirmed':False},markdown='manual')
 
@@ -300,6 +316,87 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
             return set() if exc.code in ('snapshot_changed','stale_revision','blocked','not_found') else None
         expected = json.loads(candidates[0]['claim'])
         return {row['id'] for row in candidates} if current['components'] == expected.get('components') else set()
+
+    @app.get('/local/v2/source')
+    def source_info():
+        return {'schema_version': 2, 'source': source_kind}
+
+    @app.get('/local/v2/chats')
+    def chats_v2():
+        if source_kind != 'whatsapp': fault('not_found', 404)
+        index = archive.index(); grouped = {}
+        for v in index.values(): grouped.setdefault(v['chat_id'], []).append(v)
+        with store.connect() as db:
+            items = []
+            for cid, versions in sorted(grouped.items()):
+                current = [v for v in versions if v['current']]
+                states = [version_state(db, v) for v in current]
+                uncertain = any(v['order_ambiguous'] for v in versions)
+                pending_mapping = None
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mapping_operations'").fetchone():
+                    pending = [r for r in db.execute("SELECT key,context,state FROM mapping_operations WHERE state IN ('pending','sending','restore_unverified') ORDER BY rowid")
+                               if json.loads(r['context'])['archive_chat_id'] == cid]
+                    if len(pending) > 1 and any(r['state'] != 'restore_unverified' for r in pending): fault('snapshot_changed',409)
+                    if pending:
+                        saved = json.loads(pending[0]['context'])
+                        pending_mapping = {'key':pending[0]['key'],'body':saved['body'],'restore':pending[0]['state']=='restore_unverified'}
+                items.append({'id': cid, 'source_chat_id': versions[0]['source_chat_id'], 'name': versions[0]['chat_name'],
+                    'pending_mapping': pending_mapping,
+                    'unseen': None if uncertain else sum(s['view']=='unviewed' for s in states),
+                    'unanalysed': None if uncertain else sum(s['disposition']=='unprocessed' for s in states),
+                    'questions': db.execute("SELECT COUNT(*) FROM questions q JOIN tasks t ON t.id=q.task_id WHERE t.chat_id=? AND json_extract(q.data,'$.state')='open'", (cid,)).fetchone()[0],
+                    'ready_positions': None, 'last_received_at': max((v['received_at'] for v in versions if v['received_at']), default=None), 'mapping': (lambda row: json.loads(row[0]) if row else None)(db.execute('SELECT data FROM mappings WHERE chat_id=?',(cid,)).fetchone())})
+        global_problems=[p['code'] for p in archive.problems() if p.get('source_chat_id') is None]
+        return {'schema_version':2, 'source':'whatsapp', 'items':items, 'next_cursor':None, 'archive_problems':global_problems}
+
+    @app.get('/local/v2/chats/{chat_id}/messages')
+    def messages_v2(chat_id: str, request: Request):
+        if source_kind != 'whatsapp': fault('not_found',404)
+        params = request.query_params
+        limit = params.get('limit', '50')
+        if not re.fullmatch(r'[1-9][0-9]{0,2}', limit) or int(limit) > 100: fault('invalid_input')
+        dates = {}
+        for name in ('from', 'to'):
+            if params.get(name):
+                try:
+                    dates[name] = dt.date.fromisoformat(params[name])
+                    if dates[name].isoformat() != params[name]: raise ValueError()
+                except ValueError: fault('invalid_input')
+        if dates.get('from') and dates.get('to') and dates['from'] > dates['to']: fault('invalid_input')
+        versions = [v for v in archive.index().values() if v['chat_id']==chat_id]
+        # Unknown dates are retained in the feed rather than substituted.
+        if dates:
+            versions = [v for v in versions if v['sent_at'] is None or
+                (not dates.get('from') or dt.datetime.fromisoformat(v['sent_at']).date() >= dates['from']) and
+                (not dates.get('to') or dt.datetime.fromisoformat(v['sent_at']).date() <= dates['to'])]
+        digest = hashlib.sha256(store.encode([[v['id'],v['sha256'],v['current'],v['file']['version_id'] if v['file'] else None] for v in versions]).encode()).hexdigest()
+        scope = [chat_id, int(limit), params.get('from'), params.get('to'), digest]
+        offset = 0
+        if params.get('cursor'):
+            try:
+                raw = base64.urlsafe_b64decode(params['cursor']); encoded, signature = raw.rsplit(b'.',1)
+                if not hmac.compare_digest(signature, hmac.new(message_cursor_secret,encoded,hashlib.sha256).hexdigest().encode()): raise ValueError()
+                saved = json.loads(encoded)
+                if saved['scope'] != scope: fault('snapshot_changed',409)
+                offset = saved['offset']
+                if type(offset) is not int or not 0 < offset < len(versions): raise ValueError()
+            except (ValueError, KeyError, TypeError): fault('invalid_input')
+        page = versions[offset:offset+int(limit)]
+        next_cursor = None
+        if offset + len(page) < len(versions):
+            encoded = store.encode({'scope':scope,'offset':offset+len(page)}).encode()
+            next_cursor = base64.urlsafe_b64encode(encoded+b'.'+hmac.new(message_cursor_secret,encoded,hashlib.sha256).hexdigest().encode()).decode()
+        with store.connect() as db:
+            items = []
+            for v in page:
+                file = v['file']; attachments = [file] if file else []
+                items.append({'id':v['message_id'], 'source_version_id':v['id'], 'chat_id':chat_id,
+                    'source_message_id':v['source_message_id'], 'sent_at':v['sent_at'], 'author':v['author_name'] or v['author_id'],
+                    'direction':v['direction'], 'text':v['text'], 'attachments':attachments, 'relations':v['relations'],
+                    'problems':v['problems'] + (['source_order_ambiguous'] if v['order_ambiguous'] else []),
+                    'received_at':v['received_at'], 'version_state':version_state(db,v), 'is_edited':v['kind']=='edit',
+                    'edited_at':v['edited_at'], 'is_current':v['current']})
+        return {'schema_version':2,'source':'whatsapp','items':items,'next_cursor':next_cursor}
 
     @app.get('/local/v1/chats')
     def chats():
@@ -498,7 +595,7 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
                                   'origin':'model' if (fid or sid) in origins.get(kind, []) else 'unknown',
                                   'reason':None})
                 if hints_truncated: break
-            return ok(task=task,links=links,positions=drafts,questions=questions,source_changed=changed,source_edits=source_edits(index,task['message_versions']),link_candidates=hints,link_candidates_truncated=hints_truncated,links_next_cursor=None,positions_next_cursor=None,questions_next_cursor=None,ocr_documents=ocr,ocr_result_revision=ocr_revision)
+            return ok(task=task,links=links,positions=drafts,questions=questions,source_changed=changed,source_edits=source_edits(index,task['message_versions']) if source_kind == 'telegram' else [],link_candidates=hints,link_candidates_truncated=hints_truncated,links_next_cursor=None,positions_next_cursor=None,questions_next_cursor=None,ocr_documents=ocr,ocr_result_revision=ocr_revision)
 
     @app.patch('/local/v1/tasks/{task_id}/selection')
     async def selection(request:Request,task_id:str):
@@ -637,8 +734,12 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     def preview(file_id:str,version_id:str):
         matches=[v['file'] for v in archive.index().values() if v.get('file') and v['file']['id']==file_id and v['file']['version_id']==version_id]
         if not matches or matches[0]['received']!='saved': fault('not_found',404)
-        with open(matches[0]['_path'], 'rb') as original:
-            data = original.read(20 * 1024 * 1024 + 1)
+        if source_kind == 'whatsapp':
+            try: data = archive.open_file(version_id, matches[0]['sha256']).read()
+            except (ValueError, OSError): fault('snapshot_changed', 409)
+        else:
+            with open(matches[0]['_path'], 'rb') as original:
+                data = original.read(20 * 1024 * 1024 + 1)
         if len(data) != matches[0]['size'] or hashlib.sha256(data).hexdigest() != matches[0]['sha256']:
             fault('snapshot_changed', 409)
         formats = ((b'%PDF-', 'application/pdf', 'pdf'), (b'\x89PNG\r\n\x1a\n', 'image/png', 'png'),
@@ -703,8 +804,11 @@ def create_app(archive_path, state_path, *, namespace, password, origin, analysi
     register_dadata(app,store,body,company_dadata_hook,company_suggest_hook,company_details_hook)
     from .run_routes import register_runs
     register_runs(app,store,archive,mutation,analysis_hook,ledger_path)
+    if source_kind == 'whatsapp':
+        from .whatsapp_preparation import register as register_whatsapp_preparation
+        register_whatsapp_preparation(app,store,archive,mutation,body,target_client,ledger_path)
     from .submission_routes import register_submissions
-    if submission_target is not None:
+    if submission_target is not None and source_kind == 'telegram':
         if submission_hook is not None or ledger_path is None:
             raise ValueError('submission target requires a ledger and no injected submission service')
         from .submission_service import SubmissionService

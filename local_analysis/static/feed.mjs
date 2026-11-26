@@ -37,6 +37,7 @@ const shiftDay = (day, delta) => {
   return new Date(Date.UTC(year, month - 1, date + delta)).toISOString().slice(0, 10);
 };
 const messageDay = message => {
+  if (!message.sent_at) return '';
   const date = new Date(message.sent_at);
   return Number.isNaN(date.valueOf()) ? '' : localDay(date);
 };
@@ -62,6 +63,7 @@ const statusTones = {
 // Missing or unreadable times are shown rather than hidden: no information may be lost silently.
 function receiptDiffers(message) {
   if (!message.received_at) return false;
+  if (!message.sent_at) return true;
   const sent = new Date(message.sent_at).valueOf(), received = new Date(message.received_at).valueOf();
   return Number.isNaN(sent) || Number.isNaN(received) || Math.abs(received - sent) > 60000;
 }
@@ -81,14 +83,16 @@ function rateDifference(source, final) {
 
 export function createFeed({api, onTask, notify, onNavigate = () => {}, initialDay = 'today', now = () => new Date()}) {
   const root = element('div', 'feed-root');
+  const archiveNotice = element('p', 'warning archive-warning');
+  archiveNotice.hidden = true;
   const dayBar = element('div', 'day-bar');
   const layout = element('div', 'feed-layout');
   const sidebar = element('aside', 'chat-sidebar');
   const panel = element('section', 'feed-panel');
   layout.append(sidebar, panel);
-  root.append(dayBar, layout);
+  root.append(archiveNotice, dayBar, layout);
   const state = {
-    chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
+    archiveProblems: [], chats: [], messages: [], tasks: [], tasksCursor: null, active: null, filter: 'all', nextCursor: null,
     selectedMessages: new Set(), selectedFiles: new Set(), mappingOpen: false,
     mappingOptions: [], mappingCursor: null, mappingTarget: '', mappingReason: '', mappingHistory: null, memberships: new Map(), busy: false,
     fresh: false, refreshing: false, overlap: [], kind: '', sourceRate: '', finalRate: '', markup: '', instruction: '',
@@ -209,6 +213,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const chats = await api('/chats?refresh=force');
     if (read !== generation || chatId !== state.active) return;
     state.chats = chats.items || [];
+    state.archiveProblems = Array.isArray(chats.archive_problems) ? chats.archive_problems : [];
     if (state.active && !state.chats.some(chat => chat.id === state.active)) {
       state.active = null;
       state.messages = [];
@@ -346,7 +351,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
       const item = action('', () => run(async () => { onNavigate(chat.id); await navigate(chat.id); }), 'chat-item');
       if (state.active === chat.id) item.classList.add('active');
       item.append(element('strong', 'chat-name', chat.name || 'Без названия'));
-      item.append(element('span', 'chat-id', chat.telegram_chat_id ? 'ID ' + chat.telegram_chat_id : ''));
+      item.append(element('span', 'chat-id', chat.source === 'whatsapp' ? 'WhatsApp · ID ' + chat.source_chat_id : chat.telegram_chat_id ? 'ID ' + chat.telegram_chat_id : ''));
       const own = state.overrides.get(chat.id);
       if (own) item.append(element('span', 'chat-count', 'Свой день: ' + (own.mode === 'all' ? 'все дни' : formatDay(own.day))));
       const count = element('span', 'chat-count');
@@ -429,6 +434,18 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
 
   function renderMapping(chat) {
     const box = element('div', 'mapping-box');
+    if (chat.pending_mapping) {
+      const pendingMapping = chat.pending_mapping;
+      box.append(element('p', 'warning', pendingMapping.restore ? 'После восстановления копии требуется сверить привязку с сервером.' : 'Предыдущая привязка требует сверки. Повтор использует сохранённый запрос.'));
+      box.append(action('Проверить привязку', () => run(async () => {
+        if (pendingMapping.restore) await api('/mappings/reconcile-restore', {method:'POST', body:{key:pendingMapping.key}});
+        else await api('/mappings', {method:'POST', body:pendingMapping.body, key:pendingMapping.key});
+        state.mappingOpen = false;
+        await refresh();
+        notify(pendingMapping.restore ? 'Привязка сверена. После сверки остальных данных завершите восстановление.' : 'Привязка сохранена и сверена.');
+      }), 'button-secondary'));
+      return box;
+    }
     const summary = chat.mapping
       ? `Чат приложения: ${chat.mapping.target_name} · ${chat.mapping.target_chat_id}`
       : 'Чат приложения не выбран';
@@ -567,8 +584,11 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
         message.version_state?.view === 'unknown' ? 'Просмотр неизвестен' : 'Не просмотрено'));
     // The receipt time repeats the sending time for ordinary messages; show it only when it adds information.
     if (receiptDiffers(message)) info.append(element('small', 'message-meta', `Получено ${formatTime(message.received_at)}`));
+    if (message.direction && message.direction !== 'unknown') info.append(element('small', 'message-meta', message.direction === 'incoming' ? 'Входящее' : 'Исходящее'));
     if (message.is_edited) info.append(element('small', 'message-meta', 'Отредактировано' + (message.edited_at ? ` ${formatTime(message.edited_at)}` : '')));
     article.append(head, info);
+    if ((message.problems || []).includes('archive_event_unreadable')) article.append(element('small', 'warning', 'Часть событий архива повреждена или недоступна. Их влияние неизвестно; обработка заблокирована.'));
+    if ((message.problems || []).includes('sent_at_unknown')) article.append(element('small', 'warning', 'Время исходного сообщения не подтверждено; обработка заблокирована.'));
     if ((message.problems || []).includes('source_order_ambiguous')) article.append(element('small', 'warning', 'Порядок версий не подтверждён. Выбор для обработки недоступен.'));
     if ((message.problems || []).includes('source_order_ambiguous') && message.order_candidate && message.order_fingerprint) {
       const reason = textField('Основание выбора этой версии');
@@ -771,7 +791,7 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     const heading = element('div', 'feed-heading');
     const title = element('div');
     title.append(element('h2', '', chat.name || 'Чат без названия'));
-    title.append(element('span', 'muted chat-id-label', chat.telegram_chat_id ? 'ID чата Telegram: ' + chat.telegram_chat_id : ''));
+    title.append(element('span', 'muted chat-id-label', chat.source === 'whatsapp' ? 'ID чата WhatsApp: ' + chat.source_chat_id : chat.telegram_chat_id ? 'ID чата Telegram: ' + chat.telegram_chat_id : ''));
     const reloadButton = action(state.refreshing && !state.fresh ? 'Обновление…' : 'Обновить', () => run(refresh), 'button-secondary');
     reloadButton.disabled = state.refreshing && !state.fresh;
     const updated = state.updatedAt && state.fresh ? element('span', 'muted updated-at', 'Обновлено ' + state.updatedAt.toLocaleTimeString('ru-RU')) : null;
@@ -850,7 +870,12 @@ export function createFeed({api, onTask, notify, onNavigate = () => {}, initialD
     if (state.nextCursor) list.append(action('Показать ещё сообщения', more, 'button-secondary'));
     panel.append(list, renderParameters());
   }
-  function render() { renderDayBar(); renderChats(); renderPanel(); }
+  function render() {
+    const damaged = state.archiveProblems.includes('archive_event_unreadable');
+    archiveNotice.hidden = !damaged;
+    archiveNotice.textContent = damaged ? 'Часть событий архива повреждена или недоступна. Их влияние неизвестно; обработка заблокирована.' : '';
+    renderDayBar(); renderChats(); renderPanel();
+  }
   render();
   return {element: root, stop, load: async (chatId) => {
     start();

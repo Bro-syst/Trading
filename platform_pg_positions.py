@@ -168,6 +168,8 @@ def creation_fingerprint(payload):
 
 
 def _assert_contract(session, actual):
+    if actual == 4 and session.info.get('position_contract_version', 3) != 4:
+        raise LookupError('position not found')
     if actual != session.info.get('position_contract_version', 3):
         from platform_pg_positions_v2 import UnsupportedPositionVersion
         raise UnsupportedPositionVersion('unsupported_position_version')
@@ -383,6 +385,7 @@ async def position_confirm(session, root, payload, saved):
     # Registration locks the mapping before it updates source rows. Discover its
     # keys read-only, then take those same locks in stable order to avoid cycles.
     source_ids = [UUID(link['source_version_id']) for link in payload['source_links']]
+    await platform_pg_sources_v1.require_telegram_sources(session, source_ids)
     mapping_rows = (await session.execute(text('''SELECT DISTINCT o.archive_namespace,o.telegram_chat_id
         FROM s1_source_event e JOIN s1_source_observation o ON o.id=e.observation_id
         WHERE e.source_version_id=ANY(:ids)'''), {'ids': source_ids})).mappings().all()
@@ -672,9 +675,9 @@ async def position_enrichment_history(session, data):
 
     validate_dto('position-enrichment-history', data)
     namespace, position = UUID(data['installation_namespace']), UUID(data['position_id'])
-    exists = await session.scalar(text("SELECT 1 FROM s1_position WHERE installation_namespace=:ns AND position_id=:id"),
-                                  {'ns': namespace, 'id': position})
-    if not exists:
+    contract = await session.scalar(text("SELECT contract_version FROM s1_position WHERE installation_namespace=:ns AND position_id=:id"),
+                                    {'ns': namespace, 'id': position})
+    if contract is None or contract == 4:
         raise LookupError('position not found')
     key = os.environ.get('AGENT_API_KEY', '').encode()
     scope = (str(namespace) + ':' + str(position) + ':' + str(data['limit'])).encode()
@@ -737,6 +740,8 @@ async def _validate_current(session, root, row, snapshot, decisions, enrichment)
     payload = json.loads(row['confirmation_request'])
     payload.update(card=snapshot['card'], source_links=[r['link'] for r in snapshot['source_links']],
                    documents=[r['link'] for r in snapshot['documents']], decisions=decisions, enrichment=enrichment)
+    await platform_pg_sources_v1.require_telegram_sources(
+        session, [UUID(link['source_version_id']) for link in payload['source_links']])
     source_rows = {}
     for link in sorted(payload['source_links'], key=lambda item: _uuid(item['source_version_id'])):
         identifier = UUID(link['source_version_id'])
@@ -1058,7 +1063,8 @@ async def position_audit_history(session, command, data):
         raise ValueError('invalid history request')
     namespace, position = UUID(data['installation_namespace']), UUID(data['position_id'])
     params = {'ns': namespace, 'id': position}
-    if not await session.scalar(text('SELECT 1 FROM s1_position WHERE installation_namespace=:ns AND position_id=:id'), params):
+    contract = await session.scalar(text('SELECT contract_version FROM s1_position WHERE installation_namespace=:ns AND position_id=:id'), params)
+    if contract is None or contract == 4:
         raise LookupError('position not found')
     key = os.environ.get('AGENT_API_KEY', '').encode()
     scope = (command + ':' + str(namespace) + ':' + str(position) + ':' + str(data['limit'])).encode()

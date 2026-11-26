@@ -127,6 +127,10 @@ async def _lock_card(session, term_id, *, active=True):
         WHERE t.id=:id""" + predicate + ' FOR NO KEY UPDATE OF c'), params)
     locked = await session.scalar(text('SELECT t.id FROM terms t WHERE t.id=:id' + predicate + ' FOR UPDATE'),
                                   params) if company_id is not None else None
+    if locked is not None:
+        import platform_pg_messages
+        message_id = await session.scalar(text('SELECT o.message_id FROM offers o JOIN terms t ON t.offer_id=o.id WHERE t.id=:id'), {'id': term_id})
+        await platform_pg_messages._require_legacy_message(session, message_id)
     if locked is not None and await session.scalar(text('SELECT 1 FROM s1_position WHERE term_id=:id'), {'id': term_id}):
         raise UnsupportedPositionVersion('Изменение позиции этой версией не поддерживается')
     return company_id if locked is not None else None

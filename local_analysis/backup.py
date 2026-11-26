@@ -75,6 +75,40 @@ def _ledger_binding(ledger):
     return row[0] if row else None
 
 
+def _verify_ledger_binding(state, ledger, archive, namespace):
+    """Require a platform-specific journal to belong to this exact archive."""
+    with closing(sqlite3.connect(state.as_uri() + '?mode=ro',uri=True)) as db:
+        row=db.execute("SELECT value FROM metadata WHERE key='source_binding'").fetchone()
+        source=json.loads(row[0]) if row else None
+        if source is not None and (not isinstance(source,list) or len(source)!=2 or source[0]!='whatsapp' or not isinstance(source[1],str) or not source[1]):
+            raise ValueError('invalid source binding')
+    with closing(sqlite3.connect(ledger.as_uri() + '?mode=ro',uri=True)) as db:
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if source and source[0]=='whatsapp':
+            if len(source)!=2 or 'archive_binding' not in tables: raise ValueError('WhatsApp ledger binding is missing')
+            binding=db.execute('SELECT archive,namespace,session,source FROM archive_binding WHERE singleton=1').fetchone()
+            if binding != (str(archive),namespace,source[1],'whatsapp'): raise ValueError('WhatsApp ledger binding mismatch')
+        else:
+            if 'archive_binding' in tables: raise ValueError('ledger platform mismatch')
+            binding=_ledger_binding(ledger)
+            if binding is not None and binding != str(archive): raise ValueError('ledger archive binding mismatch')
+
+
+
+def _verify_whatsapp_archive(state, archive, namespace):
+    with closing(sqlite3.connect(state.as_uri()+'?mode=ro',uri=True)) as db:
+        row=db.execute("SELECT value FROM metadata WHERE key='source_binding'").fetchone()
+    if not row: return
+    source=json.loads(row[0])
+    if not isinstance(source,list) or len(source)!=2 or source[0]!='whatsapp': raise ValueError('invalid source binding')
+    import importlib.util
+    path=Path(__file__).resolve().parent.parent/'telegram-collector'/'waha_binding.py'
+    spec=importlib.util.spec_from_file_location('_backup_waha_binding',path); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    binding=module.read_binding(archive,session=source[1])
+    if binding['namespace'] != namespace: raise ValueError('WhatsApp archive namespace mismatch')
+
+
+
 def backup(archive, state, ledger, destination):
     archive, state, ledger, destination = [Path(p).expanduser().absolute() for p in (archive, state, ledger, destination)]
     if destination.exists() or not destination.parent.is_dir():
@@ -82,14 +116,14 @@ def backup(archive, state, ledger, destination):
     if archive.is_symlink() or state.is_symlink() or ledger.is_symlink():
         raise ValueError("symlink input")
     archive, state, ledger = archive.resolve(), state.resolve(), ledger.resolve()
+    destination = destination.parent.resolve() / destination.name
     if archive in state.parents or archive in ledger.parents or destination == archive or archive in destination.parents:
         raise ValueError("separate state and backup required")
     identity = _metadata(state)
     if identity[0] != str(archive):
         raise ValueError("state archive binding mismatch")
-    binding = _ledger_binding(ledger)
-    if binding is not None and binding != str(archive):
-        raise ValueError("ledger archive binding mismatch")
+    _verify_ledger_binding(state,ledger,archive,identity[1])
+    _verify_whatsapp_archive(state,archive,identity[1])
     files = _archive_files(archive)
     with tempfile.TemporaryDirectory(prefix=".local-backup-", dir=destination.parent) as temp:
         staged = Path(temp) / "result"
@@ -97,6 +131,8 @@ def backup(archive, state, ledger, destination):
         shutil.copytree(archive, staged / "archive", symlinks=False)
         _sqlite_copy(state, staged / "state.sqlite")
         _sqlite_copy(ledger, staged / "ledger.sqlite")
+        _verify_ledger_binding(staged / 'state.sqlite',staged / 'ledger.sqlite',archive,identity[1])
+        _verify_whatsapp_archive(staged / 'state.sqlite',staged / 'archive',identity[1])
         if _archive_files(staged / "archive") != files or _archive_files(archive) != files:
             raise ValueError("archive changed during backup")
         manifest = {"version": 1, "archive_path": str(archive), "namespace": identity[1], "files": files,
@@ -153,6 +189,16 @@ def _mark_restoration(db):
                        (json.dumps(draft, ensure_ascii=False, sort_keys=True, separators=(",", ":")), task_id, position_id))
     if "submission_steps" in tables:
         db.execute("UPDATE submission_steps SET state='unknown' WHERE state='sending'")
+        if 'protocol' in {r[1] for r in db.execute('PRAGMA table_info(submission_steps)')}:
+            db.execute("UPDATE submission_steps SET state='unknown' WHERE protocol='position-v4' AND state IN ('prepared','sending','confirmed')")
+    if 'wa_wire_steps' in tables:
+        # An older copy cannot prove that a prepared request was not sent later.
+        db.execute("UPDATE wa_wire_steps SET state='unknown' WHERE state IN ('prepared','sending','received','operation_confirmed','verified')")
+    binding=db.execute("SELECT value FROM metadata WHERE key='source_binding'").fetchone()
+    if 'mapping_operations' in tables and binding and json.loads(binding[0])[0]=='whatsapp':
+        db.execute("UPDATE mapping_operations SET state='restore_unverified' WHERE state IN ('pending','sending','confirmed')")
+        if 'wa_wire_steps' in tables:
+            db.execute("UPDATE mapping_operations SET state='restore_unverified' WHERE state='rejected' AND EXISTS (SELECT 1 FROM wa_wire_steps WHERE step_id='mapping:' || mapping_operations.key)")
     db.execute("UPDATE claim_checks SET state='unknown' WHERE state='current'")
 
 
@@ -183,6 +229,7 @@ def restore(source, destination):
     if source.is_symlink() or not source.is_dir() or destination.exists() or not destination.parent.is_dir():
         raise ValueError("restore requires a new destination")
     source = source.resolve()
+    destination = destination.parent.resolve() / destination.name
     if source == destination or source in destination.parents:
         raise ValueError("restore destination must be outside backup")
     allowed = {"archive", "state.sqlite", "ledger.sqlite", "manifest.json"}
@@ -195,8 +242,8 @@ def restore(source, destination):
             or _digest(source / "ledger.sqlite") != manifest["ledger_sha256"]
             or _metadata(source / "state.sqlite") != [manifest["archive_path"], manifest["namespace"]]):
         raise ValueError("backup integrity mismatch")
-    if _ledger_binding(source / "ledger.sqlite") not in (None, manifest["archive_path"]):
-        raise ValueError("ledger archive binding mismatch")
+    _verify_ledger_binding(source / 'state.sqlite',source / 'ledger.sqlite',manifest['archive_path'],manifest['namespace'])
+    _verify_whatsapp_archive(source / 'state.sqlite',source / 'archive',manifest['namespace'])
     with tempfile.TemporaryDirectory(prefix=".local-restore-", dir=destination.parent) as temp:
         staged = Path(temp) / "result"
         shutil.copytree(source, staged, symlinks=False)
@@ -206,6 +253,10 @@ def restore(source, destination):
                        (json.dumps([restored_archive, manifest["namespace"]]),))
             _mark_restoration(db)
         with closing(sqlite3.connect(staged / "ledger.sqlite")) as db, db:
+            wa_table=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archive_binding'").fetchone()
+            if wa_table:
+                changed=db.execute("UPDATE archive_binding SET archive=? WHERE singleton=1 AND archive=? AND namespace=? AND source='whatsapp'",(restored_archive,manifest['archive_path'],manifest['namespace']))
+                if changed.rowcount != 1: raise ValueError('WhatsApp ledger binding changed')
             table = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='metadata'").fetchone()
             if table:
                 db.execute("UPDATE metadata SET value=? WHERE key='archive_path'", (restored_archive,))
@@ -224,6 +275,18 @@ def acknowledge(state):
         row = db.execute("SELECT value FROM metadata WHERE key='restore_barrier'").fetchone()
         if row is None:
             raise ValueError("restore barrier is absent")
+        tables = {item[0] for item in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'submission_steps' in tables and 'protocol' in {r[1] for r in db.execute('PRAGMA table_info(submission_steps)')}:
+            if db.execute("SELECT 1 FROM submission_steps WHERE protocol='position-v4' AND state IN ('prepared','sending','unknown') LIMIT 1").fetchone():
+                raise ValueError('WhatsApp position reconciliation is incomplete')
+            if db.execute("SELECT 1 FROM submission_steps WHERE protocol='position-v4' LIMIT 1").fetchone():
+                if 'submissions' not in tables or db.execute("SELECT 1 FROM submission_steps x LEFT JOIN submissions s ON s.id=x.submission_id WHERE x.protocol='position-v4' AND (s.id IS NULL OR s.approval_key IS NULL) LIMIT 1").fetchone():
+                    raise ValueError('WhatsApp position approval is missing')
+        if 'wa_wire_steps' in tables and db.execute("SELECT 1 FROM wa_wire_steps WHERE state IN ('prepared','sending','received','unknown','operation_confirmed') LIMIT 1").fetchone():
+            raise ValueError('WhatsApp source reconciliation is incomplete')
+        binding=db.execute("SELECT value FROM metadata WHERE key='source_binding'").fetchone()
+        if binding and json.loads(binding[0])[0]=='whatsapp' and 'mapping_operations' in tables and db.execute("SELECT 1 FROM mapping_operations WHERE state IN ('pending','sending','restore_unverified') LIMIT 1").fetchone():
+            raise ValueError('WhatsApp mapping reconciliation is incomplete')
         table = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='submissions'").fetchone()
         if table:
             for identifier, submission_state, raw in db.execute("SELECT id,state,result FROM submissions"):
@@ -282,6 +345,34 @@ def acknowledge(state):
     return {"reconciliation": "acknowledged"}
 
 
+def restore_status(state):
+    state=Path(state).expanduser().absolute()
+    if state.is_symlink() or not state.is_file(): raise ValueError('state database is unavailable')
+    state=state.resolve()
+    with closing(sqlite3.connect(state.as_uri()+'?mode=ro',uri=True)) as db:
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        barrier=bool(db.execute("SELECT 1 FROM metadata WHERE key='restore_barrier'").fetchone())
+        mappings=[{'key':r[0],'state':r[1]} for r in db.execute("SELECT key,state FROM mapping_operations WHERE state='restore_unverified'")] if 'mapping_operations' in tables else []
+        sources=[{'step_id':r[0],'state':r[1]} for r in db.execute("SELECT step_id,state FROM wa_wire_steps WHERE command='wa-source-event-register-v2' AND state!='verified'")] if 'wa_wire_steps' in tables else []
+        positions=[]
+        if 'submission_steps' in tables and 'protocol' in {r[1] for r in db.execute('PRAGMA table_info(submission_steps)')}:
+            positions=[{'step_id':r[0],'state':r[1]} for r in db.execute("SELECT id,state FROM submission_steps WHERE protocol='position-v4' AND state!='confirmed'")]
+        return {'restore_barrier':barrier,'mappings':mappings,'sources':sources,'positions':positions}
+
+
+def reconcile_wa(state,archive,namespace,session,step_id,kind):
+    from .target_config import from_environment
+    from .store import LocalStore
+    from .whatsapp_source import WhatsAppSource
+    from .whatsapp_restore import reconcile_source,reconcile_position
+    client=from_environment(os.environ)
+    if client is None: raise ValueError('agent target configuration is required')
+    source=WhatsAppSource(archive,namespace,session); store=LocalStore(state,source)
+    if kind=='source': reconcile_source(store,source,client.agent,step_id)
+    else: reconcile_position(store,source,client.agent,step_id)
+    return {'step_id':step_id,'status':'verified'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -301,6 +392,11 @@ def main():
     recovery_parser.add_argument("--state", required=True)
     recovery_parser.add_argument("--task-id", required=True)
     recovery_parser.add_argument("--origin-event-id", required=True, type=int)
+    status_parser = commands.add_parser('restore-status')
+    status_parser.add_argument('--state',required=True)
+    for kind in ('source','position'):
+        command = commands.add_parser('reconcile-wa-'+kind)
+        for option in ('state','archive','namespace','session','step-id'): command.add_argument('--'+option,required=True)
     args = parser.parse_args()
     try:
         if args.action == "backup":
@@ -311,11 +407,19 @@ def main():
             result = mark_server_restored(args.state)
         elif args.action == "recover-position":
             result = recover_position(args.state, args.task_id, args.origin_event_id)
+        elif args.action == 'restore-status':
+            result = restore_status(args.state)
+        elif args.action in ('reconcile-wa-source','reconcile-wa-position'):
+            result = reconcile_wa(args.state,args.archive,args.namespace,args.session,args.step_id,args.action.rsplit('-',1)[1])
         else:
             result = acknowledge(args.state)
         print(json.dumps(result, ensure_ascii=False))
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Local backup or restore failed: {error}\n")
+    except Exception as error:
+        from .store import Fault
+        if isinstance(error, Fault): parser.exit(1, f"Local backup or restore failed: {error.code}\n")
+        raise
 
 
 if __name__ == "__main__":

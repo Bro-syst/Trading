@@ -8,6 +8,7 @@ from starlette.requests import ClientDisconnect
 from fastapi_trading_routes import TradingRoutes
 from platform_pg_migrate import SchemaError, check_schema
 import trading
+import platform_pg_write_gateway
 
 
 def pg_transfers(port, pg_sessions, pg_source_root, *, session, response, read_body, client_access=None):
@@ -29,6 +30,8 @@ def pg_transfers(port, pg_sessions, pg_source_root, *, session, response, read_b
                 trading.require(-(2**63) <= chat_id < 2**63, f'chats {chat_id} not found')
             result = await platform_pg_queue.browser_queue(pg_sessions, pg_source_root, day, chat_id)
             return response(200, result)
+        except platform_pg_write_gateway.WriteGatewayBusy:
+            return response(503, {'error': 'write_gateway_busy'})
         except SchemaError:
             return response(503, {'error': 'Схема PostgreSQL недоступна или требует миграции'})
         except (ValueError, TypeError, KeyError, OSError) as error:
@@ -87,7 +90,10 @@ def pg_transfers(port, pg_sessions, pg_source_root, *, session, response, read_b
                     async with pg_sessions.begin() as db:
                         isolation = ('READ COMMITTED' if confirming or correcting else 'REPEATABLE READ'
                                      if creation else 'REPEATABLE READ, READ ONLY')
-                        await db.execute(text('SET TRANSACTION ISOLATION LEVEL ' + isolation))
+                        if writing:
+                            await platform_pg_write_gateway.acquire(db)
+                        else:
+                            await db.execute(text('SET TRANSACTION ISOLATION LEVEL ' + isolation))
                         await check_schema(db)
                         if correcting:
                             result = await platform_pg_confirm.correction(db, payload)
@@ -102,6 +108,8 @@ def pg_transfers(port, pg_sessions, pg_source_root, *, session, response, read_b
                 except DBAPIError as error:
                     if not writing or attempt == 2 or getattr(error.orig, 'sqlstate', None) not in {'40001', '40P01'}:
                         raise
+        except platform_pg_write_gateway.WriteGatewayBusy:
+            return response(503, {'error': 'write_gateway_busy'})
         except SchemaError:
             return response(503, {'error': 'Схема PostgreSQL недоступна или требует миграции'})
         except (ValueError, TypeError, KeyError, OSError, ClientDisconnect) as error:

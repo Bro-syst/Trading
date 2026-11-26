@@ -10,6 +10,7 @@ import platform_pg_chats
 import platform_pg_documents
 import platform_pg_import
 import platform_pg_invoices
+import platform_pg_legacy_visibility as visibility
 import platform_pg_messages
 import platform_pg_offer_fields
 import trading as t
@@ -34,16 +35,22 @@ _REVIEW_TERMS = text("""
 
 
 async def review(session, root):
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    term_predicate = predicate + await platform_pg_messages.legacy_term_filter(session, 't.id')
+    hidden = await visibility.excluded(session)
     companies = (await session.execute(text('SELECT id,name,inn,inn_status FROM companies'))).mappings().all()
     chats_by_company = defaultdict(set)
     for company_id, chat_id in await session.execute(text("""
         SELECT DISTINCT o.company_id,m.chat_id FROM offers o JOIN messages m ON m.id=o.message_id
-    """)):
+        LEFT JOIN terms t ON t.offer_id=o.id
+        WHERE TRUE {predicate}
+    """.replace('{predicate}', term_predicate))):
         chats_by_company[company_id].add(chat_id)
 
     items = []
     checked_messages = {}
-    for row in (await session.execute(_REVIEW_TERMS)).mappings():
+    statement = text(str(_REVIEW_TERMS).replace('WHERE t.active=1', 'WHERE t.active=1' + term_predicate))
+    for row in (await session.execute(statement)).mappings():
         company_id = row['company_id']
         term = json.loads(row['data'])
         related = set(chats_by_company[company_id])
@@ -84,35 +91,39 @@ async def review(session, root):
     for row in (await session.execute(text("""
         SELECT q.id,q.data,m.id AS message_id,m.path AS source_path,m.chat_id AS source_chat_id,
                ch.name AS source_chat,m.date FROM requests q
-        JOIN messages m ON m.id=q.message_id JOIN chats ch ON ch.id=m.chat_id ORDER BY q.id
-    """))).mappings():
+        JOIN messages m ON m.id=q.message_id JOIN chats ch ON ch.id=m.chat_id WHERE TRUE {predicate} ORDER BY q.id
+    """.replace('{predicate}', predicate)))).mappings():
         data = json.loads(row['data'])
         if data.get('kind') == 'ambiguous':
             item = dict(row)
             item.update(request_id=item.pop('id'), data=data, reasons=['classification_review'])
             requests.append(item)
 
+    open_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
+    resolve_filter = await platform_pg_messages.legacy_history_filter(session, 'x.id')
     issues = (await session.execute(text("""
         SELECT h.id,h.data,h.at FROM history h
-        WHERE h.entity='document_issue' AND h.action='open' AND NOT EXISTS (
+        WHERE h.entity='document_issue' AND h.action='open' {open_filter} AND NOT EXISTS (
             SELECT 1 FROM history x WHERE x.entity='document_issue' AND x.action='resolve'
-            AND x.entity_id=h.id
+            AND x.entity_id=h.id {resolve_filter}
         ) ORDER BY h.id
-    """))).mappings()
+    """.replace('{open_filter}', open_filter).replace('{resolve_filter}', resolve_filter)))).mappings()
     return {
         'items': items, 'documents': await _review_documents(session, root), 'requests': requests,
-        'document_issues': [{'id': r['id'], **json.loads(r['data']), 'recorded_at': r['at']} for r in issues],
+        'document_issues': [{'id': r['id'], **json.loads(r['data']), 'recorded_at': r['at']} for r in issues
+                            if hidden is None or r['id'] not in hidden['marked_history']],
     }
 
 
 async def _review_documents(session, root):
     docs = []
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
     rows = (await session.execute(text("""
         SELECT d.id,d.company_id,c.name AS company,c.inn,c.inn_status,d.status,d.path,d.name,d.sha256,
                m.id AS message_id,m.path AS source_path,m.chat_id AS source_chat_id,ch.name AS source_chat,m.date
         FROM documents d JOIN companies c ON c.id=d.company_id JOIN messages m ON m.id=d.message_id
-        JOIN chats ch ON ch.id=m.chat_id ORDER BY (d.status='verified'),d.id
-    """))).mappings()
+        JOIN chats ch ON ch.id=m.chat_id WHERE TRUE {predicate} ORDER BY (d.status='verified'),d.id
+    """.replace('{predicate}', predicate)))).mappings()
     for row in rows:
         if row['status'] == 'verified':
             if await run_in_threadpool(core.document_file_intact, root, row):
@@ -127,11 +138,11 @@ async def _review_documents(session, root):
 
 
 async def status(session, root):
+    hidden = await visibility.excluded(session)
     result = {}
     for table in ('chats', 'companies', 'blocks', 'sends', 'coverage'):
-        result[table] = [
-            dict(row) for row in (await session.execute(text(f'SELECT * FROM {table} ORDER BY id'))).mappings()
-        ]
+        rows = (await session.execute(text(f'SELECT * FROM {table} ORDER BY id'))).mappings()
+        result[table] = [dict(row) for row in rows if hidden is None or table not in ('blocks', 'sends') or row['id'] not in hidden[table]]
     for chat in result['chats']:
         chat['platform'] = await platform_pg_chats._platform(session, chat['id'])
     for record in result['coverage']:

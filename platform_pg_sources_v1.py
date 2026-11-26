@@ -215,9 +215,35 @@ def validate_order_decision(data):
     return observation, chosen, revision, reason.strip()
 
 
+async def _bump_observation_state(session, *, observation=None, source=None):
+    """Advance v20 state only on actual observation changes."""
+    t.require((observation is None) != (source is None), 'exactly one source identity required')
+    version = await session.scalar(text('SELECT version FROM platform_schema_version'))
+    if version >= 20:
+        if source is not None:
+            observation = await session.scalar(text('SELECT observation_id FROM s1_source_event WHERE source_version_id=:source'),
+                                               {'source': source})
+            t.require(observation is not None, 'source missing')
+        await session.execute(text('UPDATE s1_source_observation SET state_revision=state_revision+1 WHERE id=:id'),
+                              {'id': observation})
+
+
+async def require_telegram_sources(session, identifiers):
+    """Reject WhatsApp source IDs in legacy position commands on v20."""
+    if not identifiers:
+        return
+    version = await session.scalar(text('SELECT version FROM platform_schema_version'))
+    if version >= 20:
+        found = (await session.execute(text('''SELECT source_version_id FROM s1_source_event
+            WHERE source_version_id=ANY(:ids) AND platform='telegram' '''), {'ids': identifiers})).scalars().all()
+        t.require(set(found) == set(identifiers), 'source missing')
+
+
 async def order_decide(session, data):
     observation, chosen, expected, reason = validate_order_decision(data)
-    identity = (await session.execute(text('SELECT archive_namespace,telegram_chat_id,telegram_message_id FROM s1_source_observation WHERE id=:id'),
+    version = await session.scalar(text('SELECT version FROM platform_schema_version'))
+    platform_filter = " AND platform='telegram'" if version >= 20 else ''
+    identity = (await session.execute(text('SELECT archive_namespace,telegram_chat_id,telegram_message_id FROM s1_source_observation WHERE id=:id' + platform_filter),
                                       {'id': observation})).mappings().one_or_none()
     t.require(identity is not None, 'observation not found')
     await _lock(session, _mapping_key(str(identity['archive_namespace']), identity['telegram_chat_id']))
@@ -232,6 +258,7 @@ async def order_decide(session, data):
                           {'chosen': chosen, 'id': observation})
     await session.execute(text('INSERT INTO s1_source_order_history(observation_id,source_version_id,event_revision,reason) VALUES (:id,:chosen,:revision,:reason)'),
                           {'id': observation, 'chosen': chosen, 'revision': int(expected), 'reason': reason})
+    await _bump_observation_state(session, observation=observation)
     return {'schema_version': 1, 'observation_id': str(observation), 'chosen_version_id': str(chosen), 'revision': expected}
 
 
@@ -305,6 +332,7 @@ async def event_register(session, root, data, saved):
             name,mime,declared_size,declared_sha256) VALUES (:version,:id,:source,:name,:mime,:size,:sha)'''),
             {'version': _uuid(item['attachment_version_id']), 'id': _uuid(item['attachment_id']), 'source': source_version,
              'name': item['name'], 'mime': item['mime'], 'size': item['size'], 'sha': item['sha256']})
+    await _bump_observation_state(session, observation=observation)
     return result
 
 
@@ -314,9 +342,12 @@ def _file_payload(data, keys):
 
 
 async def _attachment(session, source, attachment, *, lock=False):
+    version = await session.scalar(text('SELECT version FROM platform_schema_version'))
     query = '''SELECT a.*,b.blob_id,b.path,b.sha256,b.size FROM s1_source_attachment a
         LEFT JOIN s1_source_blob b ON b.attachment_version_id=a.attachment_version_id
         WHERE a.source_version_id=:source AND a.attachment_version_id=:attachment'''
+    if version >= 20:
+        query += " AND EXISTS (SELECT 1 FROM s1_source_event e WHERE e.source_version_id=a.source_version_id AND e.platform='telegram')"
     if lock: query += ' FOR UPDATE OF a'
     return (await session.execute(text(query), {'source': source, 'attachment': attachment})).mappings().one_or_none()
 
@@ -358,6 +389,7 @@ async def file_stage(session, root, data, saved):
             {'blob': blob, 'attachment': attachment, 'path': path, 'sha': data['sha256'], 'size': data['size'],
              'mismatch': row['declared_size'] is not None and row['declared_size'] != data['size']})
         await session.execute(text("UPDATE s1_source_attachment SET state='verified',revision=revision+1 WHERE attachment_version_id=:id"), {'id': attachment})
+        await _bump_observation_state(session, source=source)
     return {'schema_version': 1, 'blob_id': str(blob), 'state': 'verified', 'sha256': data['sha256'], 'size': data['size']}
 
 
@@ -374,6 +406,7 @@ async def file_publish(session, root, data):
     if row['state'] != 'published':
         revision += 1
         await session.execute(text("UPDATE s1_source_attachment SET state='published',revision=:revision WHERE attachment_version_id=:id"), {'id': attachment, 'revision': revision})
+        await _bump_observation_state(session, source=source)
     return {'schema_version': 1, 'attachment_version_id': str(attachment), 'blob_id': str(blob), 'state': 'published', 'revision': str(revision)}
 
 
@@ -398,6 +431,7 @@ async def file_read(session, root, data):
     source = await session.scalar(text('SELECT source_version_id FROM s1_source_attachment WHERE attachment_version_id=:id'), {'id': attachment})
     t.require(source is not None, 'attachment not found')
     row = await _attachment(session, source, attachment)
+    t.require(row is not None, 'attachment not found')
     if row['state'] != 'published' or row['blob_id'] is None: raise FileNotReady('file not ready')
     try: raw = _bytes(root, row)
     except (ValueError, OSError): raise FileNotReady('file not ready') from None

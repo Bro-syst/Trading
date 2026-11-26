@@ -75,8 +75,13 @@ class Cancellation(threading.Event):
     def is_requested(self): return self.is_set()
 
 def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
-    coordinator=ClaimCoordinator(store,ledger_path) if analysis_hook is not None and ledger_path else None
-    preview_coordinator=coordinator or (ClaimCoordinator(store,ledger_path) if ledger_path else None)
+    if getattr(archive, 'source', 'telegram') == 'whatsapp':
+        from .whatsapp_claims import WhatsAppClaimCoordinator, ledger_factory
+        make_coordinator = lambda: WhatsAppClaimCoordinator(store, archive, ledger_path, ledger_factory)
+    else:
+        make_coordinator = lambda: ClaimCoordinator(store, ledger_path)
+    coordinator=make_coordinator() if analysis_hook is not None and ledger_path else None
+    preview_coordinator=coordinator or (make_coordinator() if ledger_path else None)
     lock=threading.Lock(); active={}
     # A process restart never repeats a potentially paid call.
     with store.transaction() as db:
@@ -103,12 +108,16 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
     def context(db,task,run_id,index,dialogue=None,scope_ids=None,question_ids=None):
         messages=[]; files=[]; readers={}
         for vid in task['message_versions']:
-            v=index[vid];m=v['message'];author=m.get('sender_chat') or m.get('from') or {};name=author.get('title') or ' '.join(filter(None,[author.get('first_name'),author.get('last_name')])) or None
-            messages.append({'source_version_id':vid,'text':m.get('text',m.get('caption')),'author':name,'sent_at':dt.datetime.fromtimestamp(m['date'],dt.timezone.utc).isoformat()})
+            v=index[vid]
+            if getattr(archive, 'source', 'telegram') == 'whatsapp':
+                messages.append({'source_version_id':vid,'text':v['text'],'author':v['author_name'] or v['author_id'],'sent_at':v['sent_at']})
+            else:
+                m=v['message'];author=m.get('sender_chat') or m.get('from') or {};name=author.get('title') or ' '.join(filter(None,[author.get('first_name'),author.get('last_name')])) or None
+                messages.append({'source_version_id':vid,'text':m.get('text',m.get('caption')),'author':name,'sent_at':dt.datetime.fromtimestamp(m['date'],dt.timezone.utc).isoformat()})
             f=v.get('file')
             if f and f['version_id'] in task['file_versions']:
                 files.append({'file_version_id':f['version_id'],'source_version_id':vid,'availability':'available','sha256':f['sha256'],'mime_type':f['mime'],'size_bytes':f['size']})
-                readers[f['version_id']]=f['_path']
+                readers[f['version_id']]=f.get('_path')
         require({x['file_version_id'] for x in files}==set(task['file_versions']),'snapshot_changed',409)
         selected=[]; questions=[]; manual_values=[]
         chosen=scope_ids if scope_ids is not None else (task['instruction_scope']['position_ids'] if task['instruction_scope']['kind']=='selected_positions' else [])
@@ -228,7 +237,10 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
             readers={}
             for entry in ctx['file_versions']:
                 f=by_id.get(entry['file_version_id']);require(f and f['received']=='saved' and f['sha256']==entry['sha256'],'snapshot_changed',409)
-                with open(f['_path'],'rb') as file: readers[entry['file_version_id']]=io.BytesIO(file.read(20*1024*1024+1))
+                if getattr(archive, 'source', 'telegram') == 'whatsapp':
+                    readers[entry['file_version_id']] = archive.open_file(entry['file_version_id'], entry['sha256'])
+                else:
+                    with open(f['_path'],'rb') as file: readers[entry['file_version_id']]=io.BytesIO(file.read(20*1024*1024+1))
             result=analysis_hook(ctx,readers,cancel,validate_snapshot=fresh)
             require(isinstance(result,dict) and result.get('task_id')==task_id and result.get('run_id')==run_id and result.get('task_revision')==ctx['task_revision'])
             with store.transaction() as db:
@@ -331,8 +343,10 @@ def register_runs(app,store,archive,mutation,analysis_hook,ledger_path):
                     cancel=Cancellation();active[run_id]=cancel
                     threading.Thread(target=worker,args=(task_id,run_id,cancel),daemon=True).start()
 
+    @app.get('/local/v2/tasks/{task_id}/claim-composition')
     @app.get('/local/v1/tasks/{task_id}/claim-composition')
     def claim_composition(request:Request,task_id:str):
+        if (request.url.path.startswith('/local/v2/') != (getattr(archive, 'source', 'telegram') == 'whatsapp')): raise Fault(404,'not_found')
         query=request.query_params
         require(set(query.keys()) <= {'source_version_id','cursor','limit'} and all(len(query.getlist(key)) == 1 for key in query.keys()))
         source=query.get('source_version_id'); cursor=query.get('cursor'); raw_limit=query.get('limit','50')

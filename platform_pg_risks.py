@@ -5,6 +5,8 @@ from sqlalchemy import text
 
 import platform_pg_import
 import platform_pg_invoices
+import platform_pg_messages
+import platform_pg_legacy_visibility as visibility
 import trading as t
 
 
@@ -12,21 +14,23 @@ import trading as t
 # Decisions are deliberately not applied: search includes the unfiltered reasons in its revision.
 _FACTS = text("""
     WITH RECURSIVE ancestors(id, previous_id) AS (
-        SELECT id,previous_id FROM terms WHERE id=:term
+        SELECT id,previous_id FROM terms WHERE id=:term AND id<>ALL(CAST(:hidden_terms AS bigint[]))
         UNION ALL
         SELECT t.id,t.previous_id FROM terms t JOIN ancestors a ON t.id=a.previous_id
+        WHERE t.id<>ALL(CAST(:hidden_terms AS bigint[]))
     ), related_offers AS (
         SELECT o.id,m.chat_id,m.date FROM offers o JOIN messages m ON m.id=o.message_id
-        WHERE o.company_id=ANY(CAST(:related AS bigint[]))
+        WHERE o.company_id=ANY(CAST(:related AS bigint[])) AND o.id<>ALL(CAST(:hidden_offers AS bigint[]))
     ), receiver_sends AS (
         SELECT s.block_id,s.term_id FROM sends s JOIN blocks b ON b.id=s.block_id
-        WHERE b.chat_id=:chat AND NOT EXISTS (
+        WHERE b.chat_id=:chat AND s.id<>ALL(CAST(:hidden_sends AS bigint[]))
+          AND b.id<>ALL(CAST(:hidden_blocks AS bigint[])) AND NOT EXISTS (
             SELECT 1 FROM corrections c WHERE c.send_id=s.id AND c.cancels=1
         )
     ), invoice_sources AS (
         SELECT o.id,m.chat_id,m.date FROM invoice_offers io
         JOIN offers o ON o.id=io.offer_id JOIN messages m ON m.id=o.message_id
-        WHERE io.invoice_id=:invoice
+        WHERE io.invoice_id=:invoice AND o.id<>ALL(CAST(:hidden_offers AS bigint[]))
     )
     SELECT
         CASE WHEN CAST(:invoice AS bigint) IS NULL THEN EXISTS (
@@ -36,7 +40,8 @@ _FACTS = text("""
             UNION ALL
             SELECT 1 FROM offers o JOIN messages m ON m.id=o.message_id
             JOIN history h ON h.entity='offer' AND h.entity_id=o.id AND h.action='invoice_to_company'
-            WHERE m.chat_id=:chat AND (
+            WHERE m.chat_id=:chat AND o.id<>ALL(CAST(:hidden_offers AS bigint[]))
+              AND h.id<>ALL(CAST(:hidden_history AS bigint[])) AND (
                 CAST(h.data AS jsonb)->'previous_invoice_id'=to_jsonb(CAST(:invoice AS bigint))
                 OR (:invoice=1 AND CAST(h.data AS jsonb)->'previous_invoice_id'='true'::jsonb)
                 OR (:invoice=0 AND CAST(h.data AS jsonb)->'previous_invoice_id'='false'::jsonb)
@@ -54,12 +59,14 @@ _FACTS = text("""
                        CAST(h.data AS jsonb)->'previous_invoice_id' AS previous_invoice
             ) link
             WHERE h.entity='offer' AND h.action='invoice_to_company' AND h.entity_id=:offer
+            AND h.id<>ALL(CAST(:hidden_history AS bigint[])) AND issue.id<>ALL(CAST(:hidden_history AS bigint[]))
             AND (NULLIF(link.document_invoice, 'null'::jsonb)=NULLIF(link.previous_invoice, 'null'::jsonb)
                  OR (link.document_invoice IN ('true'::jsonb,'1'::jsonb) AND link.previous_invoice IN ('true'::jsonb,'1'::jsonb))
                  OR (link.document_invoice IN ('false'::jsonb,'0'::jsonb) AND link.previous_invoice IN ('false'::jsonb,'0'::jsonb)))
             AND NOT EXISTS (
                 SELECT 1 FROM history resolved WHERE resolved.entity='document_issue'
                 AND resolved.action='resolve' AND resolved.entity_id=issue.id
+                AND resolved.id<>ALL(CAST(:hidden_history AS bigint[]))
             )
         ) END AS reclassified_issue,
         EXISTS (SELECT 1 FROM receiver_sends s WHERE s.term_id=:term) AS sent,
@@ -86,7 +93,7 @@ _FACTS = text("""
         EXISTS (
             SELECT 1 FROM offers o JOIN companies c ON c.id=o.company_id
             JOIN messages m ON m.id=o.message_id
-            WHERE m.chat_id=:chat AND m.date=:day
+            WHERE m.chat_id=:chat AND m.date=:day AND o.id<>ALL(CAST(:hidden_offers AS bigint[]))
               AND c.id<>ALL(CAST(:related AS bigint[]))
               AND (
                 translate(btrim(c.name), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
@@ -97,15 +104,16 @@ _FACTS = text("""
         EXISTS (
             SELECT 1 FROM messages m1 JOIN messages m2
               ON m1.chat_id=m2.chat_id AND m1.source_id=m2.source_id AND m1.id<>m2.id
-            WHERE m1.id=:message AND m1.source_id IS NOT NULL AND (
+            WHERE m1.id=:message AND m1.source_id IS NOT NULL AND m2.id<>ALL(CAST(:hidden_messages AS bigint[])) AND (
                 m2.version>m1.version OR EXISTS (
                     SELECT 1 FROM offers o JOIN terms t ON t.offer_id=o.id
-                    WHERE o.message_id=m2.id AND t.active=1
+                    WHERE o.message_id=m2.id AND t.active=1 AND o.id<>ALL(CAST(:hidden_offers AS bigint[]))
                 )
             )
         ) AS version_conflict,
         EXISTS (
             SELECT 1 FROM history h WHERE h.entity='client_fields' AND h.entity_id=:term AND h.action='edit'
+            AND h.id<>ALL(CAST(:hidden_history AS bigint[]))
         ) AS client_fields,
         ARRAY(SELECT id FROM ancestors) AS ancestors
 """)
@@ -117,22 +125,26 @@ async def reasons(session, root, chat_id, day, *, exclude_block=None):
     existing = await session.scalar(text('SELECT id FROM chats WHERE id=:chat'), {'chat': chat_id})
     t.require(existing is not None, f'chats {chat_id} not found')
     t.valid_date(day)
+    hidden = await visibility.excluded(session)
+    hidden = hidden or {key: set() for key in ('terms','offers','sends','blocks','messages','marked_history')}
+    message_filter = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    term_filter = await platform_pg_messages.legacy_term_filter(session, 't.id')
     records = (await session.execute(text("""
         SELECT t.id AS term_id,t.data,t.active,o.id AS offer_id,o.company_id,o.message_id,
                c.name,c.inn,c.inn_status,io.invoice_id
         FROM terms t JOIN offers o ON o.id=t.offer_id JOIN companies c ON c.id=o.company_id
         JOIN messages m ON m.id=o.message_id
         LEFT JOIN invoice_offers io ON io.offer_id=o.id
-        WHERE m.date=:day ORDER BY t.id
-    """), {'day': day})).mappings().all()
+        WHERE m.date=:day {message_filter} {term_filter} ORDER BY t.id
+    """.replace('{message_filter}', message_filter).replace('{term_filter}', term_filter)), {'day': day})).mappings().all()
     if not records:
         return {}
     companies = (await session.execute(text('SELECT id,name,inn,inn_status FROM companies'))).mappings().all()
     requests = [
         (json.loads(row['data']), row['reply_block_id']) for row in (await session.execute(text("""
             SELECT q.data,m.reply_block_id FROM requests q JOIN messages m ON m.id=q.message_id
-            WHERE m.chat_id=:chat AND m.date<=:day
-        """), {'chat': chat_id, 'day': day})).mappings()
+            WHERE m.chat_id=:chat AND m.date<=:day {message_filter}
+        """.replace('{message_filter}', message_filter)), {'chat': chat_id, 'day': day})).mappings()
     ]
     block_terms = {}
     invoice_matches = {}
@@ -149,11 +161,14 @@ async def reasons(session, root, chat_id, day, *, exclude_block=None):
             'term': record['term_id'], 'offer': record['offer_id'], 'chat': chat_id, 'related': related,
             'invoice': invoice, 'day': day, 'exclude_block': exclude_block, 'name': record['name'],
             'inn': record['inn'], 'message': record['message_id'],
+            'hidden_terms': list(hidden['terms']), 'hidden_offers': list(hidden['offers']),
+            'hidden_sends': list(hidden['sends']), 'hidden_blocks': list(hidden['blocks']),
+            'hidden_messages': list(hidden['messages']), 'hidden_history': list(hidden['marked_history']),
         })).mappings().one()
         if invoice is not None and invoice not in invoice_matches:
             invoice_matches[invoice] = await platform_pg_invoices.invoice_matches(session, invoice)
         mentions, negotiation = await _request_risks(
-            session, requests, block_terms, chat_id, record, set(facts['ancestors']),
+            session, requests, block_terms, chat_id, record, set(facts['ancestors']), hidden['blocks'],
         )
         invalid_source = False
         try:
@@ -171,7 +186,7 @@ async def reasons(session, root, chat_id, day, *, exclude_block=None):
     return results
 
 
-async def _request_risks(session, requests, block_terms, chat_id, record, ancestors):
+async def _request_risks(session, requests, block_terms, chat_id, record, ancestors, hidden_blocks):
     mentions = negotiation = False
     for request, parent_block in requests:
         body = str(request.get('text', '')).casefold()
@@ -188,6 +203,8 @@ async def _request_risks(session, requests, block_terms, chat_id, record, ancest
             if block_id is None:
                 block_id = parent_block
             if type(block_id) is int and -(2**63) <= block_id < 2**63:
+                if block_id in hidden_blocks:
+                    continue
                 if block_id not in block_terms:
                     items = await session.scalar(text(
                         'SELECT items FROM blocks WHERE id=:block AND chat_id=:chat'

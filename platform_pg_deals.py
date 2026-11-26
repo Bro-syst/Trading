@@ -127,6 +127,7 @@ def item(row):
 async def locked(db, deal_id):
     row = (await db.execute(text('SELECT * FROM deals WHERE id=:id FOR UPDATE'), {'id': ident(deal_id)})).mappings().one_or_none()
     if row is None: fail('deal_not_found', 404)
+    if not await source.visible(db, row['term_id']): fail('deal_not_found', 404)
     return row
 
 
@@ -160,6 +161,7 @@ async def create(db, payload, actor):
     ident(payload['term_id']); version(payload['source_version'])
     if type(payload['accept_inactive']) is not bool or type(payload['snapshot_amount_from_source']) is not bool: fail()
     values = fields(payload['fields'])
+    if not await source.visible(db, payload['term_id']): fail('deal_not_found', 404)
     key, digest, previous = await operation(db, actor, payload['operation_id'], payload, 'create')
     if previous is not None: return {**previous, 'duplicate': True}
     src = await source.read(db, payload['term_id'])
@@ -246,6 +248,7 @@ async def detail(db, deal_id):
        COALESCE((SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM deal_documents f WHERE f.deal_id=d.id), '[]'::jsonb) AS docs
        FROM deals d WHERE d.id=:id"""), {'id': ident(deal_id)})).mappings().one_or_none()
     if row is None: fail('deal_not_found', 404)
+    if not await source.visible(db, row['term_id']): fail('deal_not_found', 404)
     return {'item': item(row), 'history': [{'id': e['id'], 'at': timestamp(e['at']), 'actor': e['actor'], 'kind': e['kind'],
         'before': e['before_state'], 'after': e['after_state'], 'reason': e['reason'], 'corrected_event_id': e['corrected_event_id'],
         'document_ids': e['document_ids']} for e in row['events']], 'documents': [document(d) for d in row['docs']]}
@@ -283,6 +286,11 @@ async def list_deals(db, query):
     statuses = ('created','under_review','in_progress','paid','completed','cancelled')
     if 'status' in query and query['status'] not in statuses: fail()
     predicates = []
+    schema_version = await db.scalar(text('SELECT version FROM platform_schema_version'))
+    if schema_version >= 20:
+        predicates.append("""NOT EXISTS (SELECT 1 FROM terms t JOIN offers o ON o.id=t.offer_id
+            JOIN s1_source_event e ON e.message_id=o.message_id WHERE t.id=deals.term_id AND e.platform='whatsapp')""")
+        predicates.append("NOT EXISTS (SELECT 1 FROM s1_position p WHERE p.term_id=deals.term_id AND p.contract_version=4)")
     params = {'today': today.isoformat(), 'limit': limit, 'offset': offset}
     if view == 'archive': predicates.append('archived')
     else:
@@ -365,6 +373,8 @@ async def upload(db, root, deal_id, payload, actor, published=None):
     import os
     import trading
     exact(payload, ('operation_id','version','files')); expected = version(payload['version']); ident(deal_id)
+    term_id = await db.scalar(text('SELECT term_id FROM deals WHERE id=:id'), {'id': deal_id})
+    if term_id is None or not await source.visible(db, term_id): fail('deal_not_found', 404)
     if not isinstance(payload['files'], list) or not 1 <= len(payload['files']) <= 10: fail()
     files = []
     for f in payload['files']:
@@ -416,6 +426,8 @@ async def upload(db, root, deal_id, payload, actor, published=None):
 async def download(db, root, deal_id, doc_id):
     import trading
     ident(deal_id); ident(doc_id)
+    term_id = await db.scalar(text('SELECT term_id FROM deals WHERE id=:id'), {'id': deal_id})
+    if term_id is None or not await source.visible(db, term_id): fail('deal_not_found', 404)
     row = (await db.execute(text('SELECT * FROM deal_documents WHERE deal_id=:deal AND id=:id'), {'deal':deal_id,'id':doc_id})).mappings().one_or_none()
     if row is None: fail('deal_not_found',404)
     try:

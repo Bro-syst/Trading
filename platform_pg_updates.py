@@ -225,6 +225,8 @@ async def _request_classification(session, payload, *, check_version=True):
 
 async def resolve_document_issue(session, root, payload, saved):
     from pathlib import Path
+    import platform_pg_legacy_visibility as visibility
+    import platform_pg_messages
 
     identifier = payload.get('issue_id')
     t.require(type(identifier) is int, 'history id required')
@@ -233,13 +235,17 @@ async def resolve_document_issue(session, root, payload, saved):
                                    {'id': identifier})).mappings().one_or_none()
     t.require(issue is not None, f'history {identifier} not found')
     t.require(issue['entity'] == 'document_issue' and issue['action'] == 'open', 'document issue not found')
+    hidden = await visibility.excluded(session)
+    t.require(hidden is None or identifier not in hidden['marked_history'], 'document issue not found')
+    resolved_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
     resolved_query = text("""
-        SELECT EXISTS(SELECT 1 FROM history WHERE entity='document_issue' AND entity_id=:id AND action='resolve')
-    """)
+        SELECT EXISTS(SELECT 1 FROM history h WHERE h.entity='document_issue' AND h.entity_id=:id AND h.action='resolve' {predicate})
+    """.replace('{predicate}', resolved_filter))
     t.require(not await session.scalar(resolved_query, {'id': identifier}), 'issue already resolved')
     reason = payload.get('reason')
     t.require(isinstance(reason, str) and reason.strip(), 'resolution reason required')
     data = json.loads(issue['data'])
+    await platform_pg_messages._require_legacy_message(session, data['message_id'])
     company_id = payload.get('company_id', data.get('company_id'))
     t.require(type(company_id) is int, 'companies id required')
     t.require(-(2**63) <= company_id < 2**63, f'companies {company_id} not found')

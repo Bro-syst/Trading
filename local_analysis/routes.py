@@ -448,61 +448,79 @@ def register(app,store,archive,mutation,target_chats_hook=None,company_lookup_ho
         with store.connect() as db:
             return {'schema_version':3,'items':[json.loads(r[0]) for r in db.execute('SELECT data FROM mappings ORDER BY chat_id')]}
 
+    @app.get('/local/v2/mappings/history')
     @app.get('/local/v1/mappings/history')
     def mapping_history(request:Request):
         with store.connect() as db:
             items, cursor = read_page(db,store,request,['mapping-history'],
                 'SELECT id,data FROM mapping_events ORDER BY id',())
+            if request.url.path.startswith('/local/v2/'):
+                require(getattr(archive,'source','telegram') == 'whatsapp','not_found',404)
+                return {'schema_version':2,'source':'whatsapp','items':items,'next_cursor':cursor}
             return {'schema_version':3,'items':items,'next_cursor':cursor}
 
+    def mapping_action(db,b,target_override=None):
+        exact(b,['archive_chat_id','target_chat_id','expected_revision','reason'])
+        require(isinstance(b['target_chat_id'],int) and not isinstance(b['target_chat_id'],bool) and isinstance(b['reason'],str) and bool(b['reason'].strip()) and len(b['reason'])<=4096)
+        index=archive.index(); require(any(v['chat_id']==b['archive_chat_id'] for v in index.values()),'not_found',404)
+        old=db.execute('SELECT data,scope FROM mappings WHERE chat_id=?',(b['archive_chat_id'],)).fetchone()
+        if old:
+            previous=json.loads(old['data']); previous_scope=json.loads(old['scope'])
+            require(isinstance(b['expected_revision'],str) and previous['revision']==b['expected_revision'],'stale_revision',409)
+        else:
+            require(b['expected_revision'] is None,'stale_revision',409); previous=None; previous_scope=None
+        if target_override is not None:
+            target = target_override
+        else:
+            if not target_chats_hook: raise Fault(503,'server_unavailable')
+            try: target=target_chats_hook(b['target_chat_id'])
+            except Exception: raise Fault(503,'server_unavailable')
+        require(isinstance(target,dict) and set(target)=={'id','name','platform','revision','instance_ref'},'server_unavailable',503)
+        require(target['id']==b['target_chat_id'] and isinstance(target['name'],str) and target['platform'] in ('telegram','whatsapp','unknown') and isinstance(target['revision'],str) and bool(target['revision']),'server_unavailable',503)
+        try: uuid.UUID(target['instance_ref'])
+        except (ValueError,TypeError,AttributeError): raise Fault(503,'server_unavailable')
+        mapping={'archive_chat_id':b['archive_chat_id'],'target_chat_id':target['id'],'target_name':target['name'],'revision':target['revision']}
+        scope={'target_instance_ref':target['instance_ref'],'target_platform':target['platform']}
+        db.execute('INSERT INTO mappings VALUES (?,?,?) ON CONFLICT(chat_id) DO UPDATE SET data=excluded.data,scope=excluded.scope',(b['archive_chat_id'],store.encode(mapping),store.encode(scope)))
+        before={'mapping':previous,**previous_scope} if previous else None
+        after={'mapping':mapping,**scope}
+        event={'id':ident(),'archive_chat_id':b['archive_chat_id'],'revision':mapping['revision'],'occurred_at':timestamp(),'action':'changed' if previous else 'created','previous':before,'current':after,'reason':b['reason']}
+        db.execute('INSERT INTO mapping_events(data) VALUES (?)',(store.encode(event),))
+        if previous and (previous['target_chat_id']!=mapping['target_chat_id'] or previous['revision']!=mapping['revision'] or previous_scope['target_instance_ref']!=scope['target_instance_ref']):
+            from .prior_cards import invalidate_separate
+            for task_row in db.execute('SELECT data FROM tasks WHERE chat_id=?',(b['archive_chat_id'],)).fetchall():
+                task=json.loads(task_row[0]);invalidated=[]
+                for row in db.execute('SELECT id,data FROM drafts WHERE task_id=?',(task['id'],)).fetchall():
+                    draft=json.loads(row['data'])
+                    if invalidate_separate(draft):
+                        draft['revision']=store.revision();db.execute('UPDATE drafts SET data=? WHERE task_id=? AND id=?',(store.encode(draft),task['id'],row['id']));invalidated.append(row['id'])
+                if invalidated:
+                    task['revision']=store.revision();store.save_task(db,task);task_event(db,store,task,'prior_card_context_changed',invalidated,None,[])
+        return 200,{'schema_version':3,'mapping':mapping}
+
+    @app.post('/local/v2/mappings')
     @app.post('/local/v1/mappings')
     async def update_mapping(request:Request):
-        def action(db,b,target_override=None):
-            exact(b,['archive_chat_id','target_chat_id','expected_revision','reason'])
-            require(isinstance(b['target_chat_id'],int) and not isinstance(b['target_chat_id'],bool) and isinstance(b['reason'],str) and bool(b['reason'].strip()) and len(b['reason'])<=4096)
-            index=archive.index(); require(any(v['chat_id']==b['archive_chat_id'] for v in index.values()),'not_found',404)
-            old=db.execute('SELECT data,scope FROM mappings WHERE chat_id=?',(b['archive_chat_id'],)).fetchone()
-            if old:
-                previous=json.loads(old['data']); previous_scope=json.loads(old['scope'])
-                require(isinstance(b['expected_revision'],str) and previous['revision']==b['expected_revision'],'stale_revision',409)
-            else:
-                require(b['expected_revision'] is None,'stale_revision',409); previous=None; previous_scope=None
-            if target_override is not None:
-                target = target_override
-            else:
-                if not target_chats_hook: raise Fault(503,'server_unavailable')
-                try: target=target_chats_hook(b['target_chat_id'])
-                except Exception: raise Fault(503,'server_unavailable')
-            require(isinstance(target,dict) and set(target)=={'id','name','platform','revision','instance_ref'},'server_unavailable',503)
-            require(target['id']==b['target_chat_id'] and isinstance(target['name'],str) and target['platform'] in ('telegram','whatsapp','unknown') and isinstance(target['revision'],str) and bool(target['revision']),'server_unavailable',503)
-            try: uuid.UUID(target['instance_ref'])
-            except (ValueError,TypeError,AttributeError): raise Fault(503,'server_unavailable')
-            mapping={'archive_chat_id':b['archive_chat_id'],'target_chat_id':target['id'],'target_name':target['name'],'revision':target['revision']}
-            scope={'target_instance_ref':target['instance_ref'],'target_platform':target['platform']}
-            db.execute('INSERT INTO mappings VALUES (?,?,?) ON CONFLICT(chat_id) DO UPDATE SET data=excluded.data,scope=excluded.scope',(b['archive_chat_id'],store.encode(mapping),store.encode(scope)))
-            before={'mapping':previous,**previous_scope} if previous else None
-            after={'mapping':mapping,**scope}
-            event={'id':ident(),'archive_chat_id':b['archive_chat_id'],'revision':mapping['revision'],'occurred_at':timestamp(),'action':'changed' if previous else 'created','previous':before,'current':after,'reason':b['reason']}
-            db.execute('INSERT INTO mapping_events(data) VALUES (?)',(store.encode(event),))
-            if previous and (previous['target_chat_id']!=mapping['target_chat_id'] or previous['revision']!=mapping['revision'] or previous_scope['target_instance_ref']!=scope['target_instance_ref']):
-                from .prior_cards import invalidate_separate
-                for task_row in db.execute('SELECT data FROM tasks WHERE chat_id=?',(b['archive_chat_id'],)).fetchall():
-                    task=json.loads(task_row[0]);invalidated=[]
-                    for row in db.execute('SELECT id,data FROM drafts WHERE task_id=?',(task['id'],)).fetchall():
-                        draft=json.loads(row['data'])
-                        if invalidate_separate(draft):
-                            draft['revision']=store.revision();db.execute('UPDATE drafts SET data=? WHERE task_id=? AND id=?',(store.encode(draft),task['id'],row['id']));invalidated.append(row['id'])
-                    if invalidated:
-                        task['revision']=store.revision();store.save_task(db,task);task_event(db,store,task,'prior_card_context_changed',invalidated,None,[])
-            return 200,{'schema_version':3,'mapping':mapping}
+        if request.url.path.startswith('/local/v2/'):
+            require(getattr(archive,'source','telegram') == 'whatsapp','not_found',404)
+            if target_client is None: raise Fault(503,'server_unavailable')
+            from .mapping_ops import update_whatsapp
+            return await update_whatsapp(request, store, archive, target_client, body_parser, mapping_action)
         if target_client is not None:
             from .mapping_ops import update
-            return await update(request, store, archive, target_client, body_parser, action)
+            return await update(request, store, archive, target_client, body_parser, mapping_action)
         def guarded(db, body):
             if db.execute("SELECT 1 FROM metadata WHERE key='restore_barrier'").fetchone():
                 raise Fault(409, 'snapshot_changed')
-            return action(db, body)
+            return mapping_action(db, body)
         return await mutation(request, guarded)
+
+    @app.post('/local/v2/mappings/reconcile-restore')
+    async def reconcile_restored_mapping(request:Request):
+        require(getattr(archive,'source','telegram') == 'whatsapp','not_found',404)
+        if target_client is None: raise Fault(503,'server_unavailable')
+        from .mapping_ops import reconcile_whatsapp_restore
+        return await reconcile_whatsapp_restore(request,store,archive,target_client,body_parser,mapping_action)
 
     @app.get('/local/v1/tasks/{task_id}/links/history')
     def link_history(task_id:str, request:Request):

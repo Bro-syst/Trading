@@ -9,6 +9,7 @@ from fastapi_trading_routes import TradingRoutes
 from platform_pg_migrate import SchemaError, check_schema
 import platform_pg_deal_source
 import platform_pg_deals as deals
+import platform_pg_write_gateway
 
 
 def pg_deals(port, sessions, root, *, session, response, read_body, client_access):
@@ -30,6 +31,8 @@ def pg_deals(port, sessions, root, *, session, response, read_body, client_acces
                 published = []
                 try:
                     try:
+                        if request.method == 'POST':
+                            await platform_pg_write_gateway.acquire(db)
                         await check_schema(db)
                     except (OSError, TimeoutError, PoolTimeout) as exc:
                         raise SchemaError('Deal storage unavailable') from exc
@@ -64,6 +67,8 @@ def pg_deals(port, sessions, root, *, session, response, read_body, client_acces
                 # Commit failure can have an unknown outcome: retain files for reconciliation.
                 await db.commit()
             return response(200, result)
+        except platform_pg_write_gateway.WriteGatewayBusy:
+            return response(503, {'code': 'write_gateway_busy', 'message': 'Write gateway busy'})
         except deals.DealError as exc:
             return response(exc.status, {'code':exc.code,'message':'Deal request failed'})
         except (ValueError, TypeError, KeyError):

@@ -1,0 +1,10 @@
+CREATE SCHEMA wa_proto_fixture;
+SET search_path TO wa_proto_fixture;
+CREATE TABLE platform_schema_version(version INTEGER NOT NULL PRIMARY KEY);
+INSERT INTO platform_schema_version VALUES (19);
+CREATE TABLE chats(id BIGINT PRIMARY KEY, name TEXT NOT NULL UNIQUE,recipient INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE messages(id BIGINT PRIMARY KEY,chat_id BIGINT NOT NULL REFERENCES chats(id),date TEXT NOT NULL);
+CREATE TABLE s1_source_observation(id UUID PRIMARY KEY,archive_namespace UUID NOT NULL,telegram_chat_id TEXT NOT NULL,telegram_message_id TEXT NOT NULL, UNIQUE(archive_namespace,telegram_chat_id,telegram_message_id));
+CREATE TABLE s1_source_event(event_id UUID PRIMARY KEY,source_version_id UUID NOT NULL UNIQUE,observation_id UUID NOT NULL REFERENCES s1_source_observation(id),message_id BIGINT NOT NULL UNIQUE REFERENCES messages(id),archive_namespace UUID NOT NULL,update_id TEXT NOT NULL,revision BIGINT NOT NULL CHECK(revision>0),current_state TEXT NOT NULL CHECK(current_state IN('yes','no','uncertain')),sort_time TIMESTAMPTZ,original_request TEXT NOT NULL,original_result TEXT NOT NULL,registration_fingerprint TEXT NOT NULL,UNIQUE(archive_namespace,update_id));
+CREATE TABLE s1_source_attachment(attachment_version_id UUID PRIMARY KEY,attachment_id UUID NOT NULL,source_version_id UUID NOT NULL REFERENCES s1_source_event(source_version_id),name TEXT NOT NULL,mime TEXT,declared_size BIGINT,declared_sha256 TEXT,revision BIGINT NOT NULL DEFAULT 1 CHECK(revision>0),state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN('pending','verified','published')),UNIQUE(source_version_id,attachment_version_id));
+CREATE TABLE s1_source_blob(blob_id UUID PRIMARY KEY,attachment_version_id UUID NOT NULL UNIQUE REFERENCES s1_source_attachment(attachment_version_id),path TEXT NOT NULL UNIQUE,sha256 TEXT NOT NULL,size BIGINT NOT NULL CHECK(size BETWEEN 1 AND 20971520),declared_size_mismatch BOOLEAN NOT NULL DEFAULT FALSE,observed_at TIMESTAMPTZ NOT NULL DEFAULT now());

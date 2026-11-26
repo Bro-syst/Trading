@@ -1,0 +1,377 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:trading:whatsapp-local:v2",
+  "title": "Локальный разбор WhatsApp: подготовка v2",
+  "description": "Проектный DTO; подтверждение и запись реализуются отдельно.",
+  "$defs": {
+    "ConfirmationSnapshot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+        },
+        "hash": {
+          "$ref": "urn:trading:local-api:v3#/$defs/Hash"
+        },
+        "task_revision": {
+          "$ref": "urn:trading:local-api:v3#/$defs/Revision"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "instance_ref": {
+              "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+            },
+            "mapping_revision": {
+              "$ref": "urn:trading:local-api:v3#/$defs/Revision"
+            },
+            "archive_chat_id": {
+              "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+            },
+            "target_chat_id": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "label",
+            "origin",
+            "instance_ref",
+            "mapping_revision",
+            "archive_chat_id",
+            "target_chat_id"
+          ],
+          "additionalProperties": false
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position_id": {
+                "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+              },
+              "draft_revision": {
+                "$ref": "urn:trading:local-api:v3#/$defs/Revision"
+              },
+              "card": {
+                "$ref": "urn:trading:local-api:v3#/$defs/SnapshotCard"
+              },
+              "client_text": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "local_source_version_id": {
+                      "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                    },
+                    "source_fingerprint": {
+                      "$ref": "urn:trading:local-api:v3#/$defs/Hash"
+                    },
+                    "role": {
+                      "enum": [
+                        "primary",
+                        "supporting"
+                      ]
+                    },
+                    "basis": {
+                      "enum": [
+                        "telegram",
+                        "user",
+                        "whatsapp"
+                      ]
+                    },
+                    "decision_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "local_source_version_id",
+                    "source_fingerprint",
+                    "role",
+                    "basis",
+                    "decision_id"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "basis": {
+                            "const": "user"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "decision_id": {
+                            "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                          }
+                        }
+                      },
+                      "else": {
+                        "properties": {
+                          "decision_id": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "maxItems": 100
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "local_attachment_version_id": {
+                      "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                    },
+                    "source_version_id": {
+                      "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                    },
+                    "sha256": {
+                      "$ref": "urn:trading:local-api:v3#/$defs/Hash"
+                    },
+                    "role": {
+                      "enum": [
+                        "company",
+                        "invoice",
+                        "supporting"
+                      ]
+                    },
+                    "attach": {
+                      "type": "boolean"
+                    },
+                    "basis": {
+                      "enum": [
+                        "telegram",
+                        "user",
+                        "whatsapp"
+                      ]
+                    },
+                    "decision_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "local_attachment_version_id",
+                    "source_version_id",
+                    "sha256",
+                    "role",
+                    "attach",
+                    "basis",
+                    "decision_id"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "basis": {
+                            "const": "user"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "decision_id": {
+                            "$ref": "urn:trading:local-api:v3#/$defs/UUID"
+                          }
+                        }
+                      },
+                      "else": {
+                        "properties": {
+                          "decision_id": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "maxItems": 100
+              },
+              "instruction_scope": {
+                "$ref": "urn:trading:local-api:v3#/$defs/InstructionScope"
+              },
+              "decisions": {
+                "type": "array",
+                "items": {
+                  "$ref": "urn:trading:local-api:v3#/$defs/LocalDecision"
+                },
+                "maxItems": 1000
+              },
+              "enrichment": {
+                "$ref": "urn:trading:telegram-enrichment:v3#/$defs/PositionEnrichment"
+              }
+            },
+            "required": [
+              "position_id",
+              "draft_revision",
+              "card",
+              "client_text",
+              "sources",
+              "files",
+              "instruction_scope",
+              "decisions",
+              "enrichment"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "task_input": {
+          "$ref": "urn:trading:local-api:v3#/$defs/SnapshotTaskInput"
+        },
+        "source_identity": {
+          "type": "object",
+          "properties": {
+            "platform": {
+              "const": "whatsapp"
+            },
+            "archive_namespace": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "session_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "source_chat_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "platform",
+            "archive_namespace",
+            "session_id",
+            "source_chat_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "hash",
+        "task_revision",
+        "target",
+        "positions",
+        "task_input",
+        "source_identity"
+      ],
+      "additionalProperties": false
+    },
+    "PrepareResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "source": {
+          "const": "whatsapp"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ConfirmationSnapshot"
+        },
+        "blocking": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:trading:local-api:v3#/$defs/Issue"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:trading:local-api:v3#/$defs/Issue"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "snapshot",
+        "blocking",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "RawPreviewResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "source": {
+          "const": "whatsapp"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "snapshot_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "raw_event_json": {
+          "type": "string"
+        },
+        "source_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_hash_profile": {
+          "const": "waha-event-v1"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "snapshot_id",
+        "snapshot_hash",
+        "source_version_id",
+        "raw_event_json",
+        "source_hash",
+        "source_hash_profile"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

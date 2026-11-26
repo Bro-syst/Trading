@@ -241,6 +241,7 @@ function RawTree({ name, value }: { name: string; value: unknown }) {
 
 function Result({ result }: { result: CompanyCheckReply }) {
   const [picked, setPicked] = useState(0)
+  const [open, setOpen] = useState(true)
   const candidate: CompanyCandidate | undefined = result.candidates[picked] ?? result.candidates[0]
   const card = useMemo(
     () => (candidate ? buildCompanyCard(candidate.data, candidate.provider_fields) : null),
@@ -261,45 +262,58 @@ function Result({ result }: { result: CompanyCheckReply }) {
           <h2 className="cc-title">{card.title}</h2>
           {card.shortName && <p className="muted">{card.shortName}</p>}
         </div>
-        {card.status && <span className={`cc-status cc-${card.status.tone}`}>{card.status.label}</span>}
-      </header>
-      <Rows rows={card.identifiers} />
-      <p className="muted cc-source">
-        Источник: DaData · проверено {dateTime(result.checked_at)}. Справочные сведения: в учёте ничего не меняется.
-      </p>
-      {result.candidates.length > 1 && (
-        <div className="cc-picker" role="group" aria-label="Подразделения с этим номером">
-          <p className="muted">
-            По этому номеру найдено записей: {result.candidates.length}
-            {result.possibly_truncated ? ' (список мог быть обрезан)' : ''}. Выберите нужную:
-          </p>
-          {result.candidates.map((item, index) => {
-            const data = obj(item.data)
-            const branch =
-              data.branch_type === 'MAIN' ? 'головная' : data.branch_type === 'BRANCH' ? 'филиал' : 'запись'
-            return (
-              <button
-                key={`${item.kpp}-${index}`}
-                type="button"
-                aria-pressed={picked === index}
-                onClick={() => setPicked(index)}
-              >
-                {branch} · КПП {item.kpp ?? 'не указан'}
-              </button>
-            )
-          })}
+        <div className="cc-head-side">
+          {card.status && <span className={`cc-status cc-${card.status.tone}`}>{card.status.label}</span>}
+          <button
+            type="button"
+            className="cc-toggle"
+            aria-expanded={open}
+            aria-controls="cc-result-body"
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? 'Свернуть' : 'Развернуть'}
+          </button>
         </div>
-      )}
-      <Card card={card} />
-      <details className="cc-raw">
-        <summary>Все данные DaData (как пришли, без изменений)</summary>
-        {Object.entries(candidate.provider_fields).map(([key, value]) => (
-          <RawTree key={`p-${key}`} name={key} value={value} />
-        ))}
-        {Object.entries(candidate.data).map(([key, value]) => (
-          <RawTree key={key} name={key} value={value} />
-        ))}
-      </details>
+      </header>
+      <div id="cc-result-body" hidden={!open}>
+        <Rows rows={card.identifiers} />
+        <p className="muted cc-source">
+          Источник: DaData · проверено {dateTime(result.checked_at)}. Справочные сведения: в учёте ничего не меняется.
+        </p>
+        {result.candidates.length > 1 && (
+          <div className="cc-picker" role="group" aria-label="Подразделения с этим номером">
+            <p className="muted">
+              По этому номеру найдено записей: {result.candidates.length}
+              {result.possibly_truncated ? ' (список мог быть обрезан)' : ''}. Выберите нужную:
+            </p>
+            {result.candidates.map((item, index) => {
+              const data = obj(item.data)
+              const branch =
+                data.branch_type === 'MAIN' ? 'головная' : data.branch_type === 'BRANCH' ? 'филиал' : 'запись'
+              return (
+                <button
+                  key={`${item.kpp}-${index}`}
+                  type="button"
+                  aria-pressed={picked === index}
+                  onClick={() => setPicked(index)}
+                >
+                  {branch} · КПП {item.kpp ?? 'не указан'}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <Card card={card} />
+        <details className="cc-raw">
+          <summary>Все данные DaData (как пришли, без изменений)</summary>
+          {Object.entries(candidate.provider_fields).map(([key, value]) => (
+            <RawTree key={`p-${key}`} name={key} value={value} />
+          ))}
+          {Object.entries(candidate.data).map(([key, value]) => (
+            <RawTree key={key} name={key} value={value} />
+          ))}
+        </details>
+      </div>
     </article>
   )
 }

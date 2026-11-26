@@ -13,18 +13,19 @@ import platform_pg_messages
 import platform_pg_offer_fields
 import platform_pg_risk_decisions
 import platform_pg_risks
+import platform_pg_write_gateway
 import trading as t
 import web_core as core
 
 
 async def browser_queue(sessions, root, day, chat_id=None):
-    """Use one snapshot for task creation, audit and projection."""
+    """Serialize task creation and projection against participating writers."""
     from platform_pg_migrate import check_schema
 
     for attempt in range(3):
         try:
             async with sessions.begin() as session:
-                await session.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'))
+                await platform_pg_write_gateway.acquire(session)
                 await check_schema(session)
                 if chat_id is None:
                     return await recipients(session, root, day)
@@ -44,17 +45,20 @@ async def sync_tasks(session, chat_id, day):
     if not chat['recipient']:
         return
     created_at = t.now()
-    tasks = (await session.execute(text("""
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    statement = """
         INSERT INTO tasks(chat_id, term_id, date, created_at)
         SELECT :chat, t.id, :day, :at FROM terms t
         JOIN offers o ON o.id=t.offer_id JOIN messages m ON m.id=o.message_id
-        WHERE m.date=:day AND NOT EXISTS (
+        WHERE m.date=:day {predicate} AND NOT EXISTS (
             SELECT 1 FROM tasks q WHERE q.chat_id=:chat AND q.term_id=t.id AND q.date=:day
         )
         ORDER BY t.id
         ON CONFLICT (chat_id, term_id, date) DO NOTHING
         RETURNING id, term_id
-    """), {'chat': chat_id, 'day': day, 'at': created_at})).mappings().all()
+    """.replace('{predicate}', predicate)
+    tasks = (await session.execute(text(statement), {'chat': chat_id, 'day': day, 'at': created_at})).mappings().all()
     if tasks:
         await session.execute(text("""
             INSERT INTO history(entity, entity_id, action, data, at)
@@ -73,14 +77,17 @@ async def queue(session, root, chat_id, day, *, create=True, card_cache=None):
     else:
         t.valid_date(day)
     chat = await platform_pg_chats._chat(session, chat_id)
-    rows = (await session.execute(text("""
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    statement = """
         SELECT q.id,t.id AS term_id,t.data,c.id AS company_id,c.name,c.inn,c.inn_status,
                m.id AS message_id,m.chat_id,m.path,m.text,m.sha256,m.time,ch.name AS source_chat
         FROM tasks q JOIN terms t ON t.id=q.term_id JOIN offers o ON o.id=t.offer_id
         JOIN companies c ON c.id=o.company_id JOIN messages m ON m.id=o.message_id
         JOIN chats ch ON ch.id=m.chat_id
-        WHERE q.chat_id=:chat AND q.date=:day AND m.date=:day ORDER BY t.id
-    """), {'chat': chat_id, 'day': day})).mappings().all()
+        WHERE q.chat_id=:chat AND q.date=:day AND m.date=:day {predicate} ORDER BY t.id
+    """.replace('{predicate}', predicate)
+    rows = (await session.execute(text(statement), {'chat': chat_id, 'day': day})).mappings().all()
     if not rows:
         return []
     risks = await platform_pg_risks.reasons(session, root, chat_id, day)
@@ -136,10 +143,11 @@ async def _project_task(session, root, row, day, recipient, risks):
         data = json.loads(event['data'])
         withdrawal = {'action': event['action'], 'reason': data.get('reason'),
                       'new_term_id': data.get('new_term_id'), 'at': event['at']}
+    identity_filter = await platform_pg_messages.legacy_history_filter(session, 'h.id')
     identity = (await session.execute(text("""
-        SELECT data,at FROM history WHERE entity='company' AND entity_id=:id
-        AND action='identity_decision' ORDER BY id DESC LIMIT 1
-    """), {'id': company_id})).mappings().first()
+        SELECT h.data,h.at FROM history h WHERE h.entity='company' AND h.entity_id=:id
+        AND h.action='identity_decision' {predicate} ORDER BY h.id DESC LIMIT 1
+    """.replace('{predicate}', identity_filter)), {'id': company_id})).mappings().first()
     return {
         'id': row['id'], 'term_id': term_id, 'company_id': company_id, 'company': row['name'],
         'inn': row['inn'], 'terms': term, 'reason': reasons[0] if reasons else 'ok', 'reasons': reasons,
@@ -159,17 +167,19 @@ async def recipients(session, root, day):
     t.valid_date(day)
     chats = await platform_pg_chats.directory(session)
     eligible = [chat['id'] for chat in chats if chat['recipient'] and not chat['hidden']]
-    # Within the overview's repeatable-read snapshot, a complete queue can be read
-    # without locking its recipient. Queues with missing tasks still use sync_tasks.
-    missing = set(await session.scalars(text("""
+    # The gateway protects this projection from participating writers.
+    predicate = await platform_pg_messages.legacy_message_filter(session, 'm.id')
+    predicate += await platform_pg_messages.legacy_term_filter(session, 't.id')
+    statement = """
         SELECT c.id FROM chats c WHERE c.id=ANY(:eligible) AND EXISTS (
             SELECT 1 FROM terms t JOIN offers o ON o.id=t.offer_id
             JOIN messages m ON m.id=o.message_id
-            WHERE m.date=:day AND NOT EXISTS (
+            WHERE m.date=:day {predicate} AND NOT EXISTS (
                 SELECT 1 FROM tasks q WHERE q.chat_id=c.id AND q.term_id=t.id AND q.date=:day
             )
         )
-    """), {'eligible': eligible, 'day': day}))
+    """.replace('{predicate}', predicate)
+    missing = set(await session.scalars(text(statement), {'eligible': eligible, 'day': day}))
     # Recipient counts share one snapshot. Task creation does not change card data.
     card_cache = {}
     for chat in chats:

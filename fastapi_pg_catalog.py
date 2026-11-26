@@ -11,6 +11,7 @@ import platform_pg_messages
 from fastapi_trading_routes import TradingRoutes
 from platform_pg_migrate import SchemaError, check_schema
 import trading
+import platform_pg_write_gateway
 import web_core as core
 
 
@@ -72,6 +73,7 @@ def pg_catalog(port, pg_sessions, pg_source_root, *, session, response, read_bod
             if denied := routes.session_error(request, writing=True):
                 return denied
             async with pg_sessions() as db, db.begin():
+                await platform_pg_write_gateway.acquire(db)
                 await check_schema(db)
                 if action == 'chat':
                     result = await platform_pg_chats.create_chat(db, data, browser=True)
@@ -84,6 +86,8 @@ def pg_catalog(port, pg_sessions, pg_source_root, *, session, response, read_bod
                 else:
                     return response(500, {'error': 'Внутренняя ошибка API'})
             return response(200, result)
+        except platform_pg_write_gateway.WriteGatewayBusy:
+            return response(503, {'error': 'write_gateway_busy'})
         except SchemaError:
             return response(503, {'error': 'Схема PostgreSQL недоступна или требует миграции'})
         except (ValueError, TypeError, KeyError) as error:

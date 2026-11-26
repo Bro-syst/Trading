@@ -11,6 +11,7 @@ import platform_pg_companies
 import platform_pg_import
 import platform_pg_invoices
 import platform_pg_messages
+import platform_pg_write_gateway
 from platform_pg_migrate import check_schema
 import trading as t
 
@@ -36,11 +37,13 @@ async def execute(session_factory, command, payload, idempotency_key, *, source_
     async with session_factory() as session:
         await session.begin()
         try:
+            await platform_pg_write_gateway.acquire(session)
             await check_schema(session)
             t.require(isinstance(idempotency_key, str) and agent_api.ID_FORMAT.fullmatch(idempotency_key), 'idempotency key required')
             key = 'agent:' + idempotency_key
             digest = t.sha(t.canonical({'command': command, 'payload': payload}).encode())
-            # Different keys never serialize unless PostgreSQL's 64-bit hashes collide.
+            # The gateway serializes writers; this existing key lock also protects
+            # the idempotency record under the legacy lock convention.
             await session.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))'), {'key': key})
             old = (await session.execute(text('SELECT payload_hash,result FROM operations WHERE key=:key'), {'key': key})).mappings().first()
             if old:
