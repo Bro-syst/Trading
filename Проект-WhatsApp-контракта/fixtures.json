@@ -1,0 +1,1885 @@
+[
+  {
+    "definition": "request_wa-source-mapping-set-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-mapping-set-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "source": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "123456789@g.us"
+        },
+        "chat_id": 1,
+        "expected_revision": null,
+        "reason": "Выбор пользователя"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-mapping-set-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-mapping-set-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "source": {
+            "platform": "whatsapp",
+            "archive_namespace": "00000000-0000-4000-8000-000000000001",
+            "session_id": "fixture-session",
+            "source_chat_id": "123456789@g.us"
+          },
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-mapping-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-mapping-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "source": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "123456789@g.us"
+        }
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-mapping-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-mapping-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "source": {
+            "platform": "whatsapp",
+            "archive_namespace": "00000000-0000-4000-8000-000000000001",
+            "session_id": "fixture-session",
+            "source_chat_id": "123456789@g.us"
+          },
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          }
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "123456789@g.us",
+          "source_message_id": "false_123456789@g.us_A1_999999@lid"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "event": "message.any",
+            "session": "fixture-session",
+            "engine": "WEBJS",
+            "payload": {
+              "id": "false_123456789@g.us_A1_999999@lid",
+              "timestamp": 1795687200,
+              "from": "123456789@g.us",
+              "participant": "999999@lid",
+              "fromMe": false,
+              "body": "Вымышленный текст",
+              "hasMedia": false,
+              "media": null,
+              "replyTo": null
+            }
+          },
+          "raw_sha256": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": "999999@lid",
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-event-register-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          },
+          "source_version_id": "00000000-0000-4000-8000-000000000001",
+          "event_revision": "1",
+          "kind": "message",
+          "observation_state_revision": "1"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-operation-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-operation-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "status": "unknown"
+        },
+        "idempotency_key": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-observation-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-observation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "123456789@g.us",
+          "source_message_id": "false_123456789@g.us_A1_999999@lid"
+        }
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-observation-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-observation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "observation": {
+            "platform": "whatsapp",
+            "archive_namespace": "00000000-0000-4000-8000-000000000001",
+            "session_id": "fixture-session",
+            "source_chat_id": "123456789@g.us",
+            "source_message_id": "false_123456789@g.us_A1_999999@lid"
+          },
+          "current_state": "current",
+          "event_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-event-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "event_id": "00000000-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-event-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-event-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "observation": {
+            "platform": "whatsapp",
+            "archive_namespace": "00000000-0000-4000-8000-000000000001",
+            "session_id": "fixture-session",
+            "source_chat_id": "123456789@g.us",
+            "source_message_id": "false_123456789@g.us_A1_999999@lid"
+          },
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          },
+          "event": {
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+            "hash_profile": "waha-event-v1",
+            "raw_event": {
+              "event": "message.any",
+              "session": "fixture-session",
+              "engine": "WEBJS",
+              "payload": {
+                "id": "false_123456789@g.us_A1_999999@lid",
+                "timestamp": 1795687200,
+                "from": "123456789@g.us",
+                "participant": "999999@lid",
+                "fromMe": false,
+                "body": "Вымышленный текст",
+                "hasMedia": false,
+                "media": null,
+                "replyTo": null
+              }
+            },
+            "raw_sha256": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+            "kind": "message",
+            "sent_at": "2026-11-26T10:00:00Z",
+            "edited_at": null,
+            "received_at": "2026-11-26T10:00:01Z",
+            "author": "999999@lid",
+            "text": "Вымышленный текст",
+            "relations": [],
+            "attachments": []
+          },
+          "source_version_id": "00000000-0000-4000-8000-000000000001",
+          "event_revision": "1",
+          "observation_state_revision": "1"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-file-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "version_id": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-file-get-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "attachment": {
+            "file_id": "00000000-0000-4000-8000-000000000001",
+            "version_id": "00000000-0000-4000-8000-000000000001",
+            "filename": "example.pdf",
+            "mime_type": "application/pdf",
+            "size": 1,
+            "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          },
+          "server_state": "not_staged"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "description": "telegram platform",
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "telegram",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "description": "invalid hash",
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "xyz",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "description": "unsupported schema",
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 1,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "description": "unknown field",
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        },
+        "telegram_chat_id": 12
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "description": "oversized file",
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": [
+            {
+              "file_id": "00000000-0000-4000-8000-000000000001",
+              "version_id": "00000000-0000-4000-8000-000000000001",
+              "filename": "a",
+              "mime_type": "x",
+              "size": 20971521,
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "definition": "PositionSourceLink",
+    "valid": true,
+    "value": {
+      "source_version_id": "00000000-0000-4000-8000-000000000001",
+      "role": "primary",
+      "basis": "whatsapp",
+      "decision_id": null,
+      "expected_revision": "1"
+    }
+  },
+  {
+    "definition": "PositionSourceLink",
+    "valid": false,
+    "description": "automatic basis must not claim user decision",
+    "value": {
+      "source_version_id": "00000000-0000-4000-8000-000000000001",
+      "role": "primary",
+      "basis": "whatsapp",
+      "decision_id": "00000000-0000-4000-8000-000000000001",
+      "expected_revision": "1"
+    }
+  },
+  {
+    "definition": "PositionDocumentLink",
+    "valid": true,
+    "value": {
+      "attachment_version_id": "00000000-0000-4000-8000-000000000001",
+      "source_version_id": "00000000-0000-4000-8000-000000000001",
+      "attachment_revision": "1",
+      "blob_id": "00000000-0000-4000-8000-000000000001",
+      "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+      "role": "supporting",
+      "basis": "whatsapp",
+      "decision_id": null
+    }
+  },
+  {
+    "definition": "PositionDocumentLink",
+    "valid": false,
+    "description": "automatic basis must not claim user decision",
+    "value": {
+      "attachment_version_id": "00000000-0000-4000-8000-000000000001",
+      "source_version_id": "00000000-0000-4000-8000-000000000001",
+      "attachment_revision": "1",
+      "blob_id": "00000000-0000-4000-8000-000000000001",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "role": "supporting",
+      "basis": "whatsapp",
+      "decision_id": "00000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "definition": "request_wa-source-find-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-find-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "source": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "123456789@g.us"
+        },
+        "cursor": null,
+        "limit": 10
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-find-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-find-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_ids": [
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "next_cursor": null
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-history-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-history-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "observation_id": "00000000-0000-4000-8000-000000000004",
+        "cursor": null,
+        "limit": 10
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-history-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-history-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "event_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ],
+          "next_cursor": null,
+          "current_state": "current"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-file-stage-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-stage-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000102",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "attachment": {
+          "file_id": "00000000-0000-4000-8000-000000000001",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "filename": "example.pdf",
+          "mime_type": "application/pdf",
+          "size": 1,
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+        },
+        "data_base64": "eA==",
+        "expected_observation_state_revision": "2",
+        "expected_attachment_revision": "1"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-file-stage-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-stage-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "blob_id": "00000000-0000-4000-8000-000000000004",
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+          "size": 1,
+          "state": "staged",
+          "observation_state_revision": "3",
+          "attachment_revision": "2"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-file-publish-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-publish-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000103",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "version_id": "00000000-0000-4000-8000-000000000001",
+        "blob_id": "00000000-0000-4000-8000-000000000004",
+        "expected_sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+        "expected_observation_state_revision": "3",
+        "expected_attachment_revision": "2"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-file-publish-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-publish-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "blob_id": "00000000-0000-4000-8000-000000000004",
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+          "state": "published",
+          "observation_state_revision": "4",
+          "attachment_revision": "3"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-file-read-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-read-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "version_id": "00000000-0000-4000-8000-000000000001",
+        "blob_id": "00000000-0000-4000-8000-000000000004"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-file-read-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-file-read-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "blob_id": "00000000-0000-4000-8000-000000000004",
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+          "size": 1,
+          "data_base64": "eA=="
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-file-stage-v2",
+    "valid": false,
+    "description": "invalid data_base64",
+    "value": {
+      "command": "wa-source-file-stage-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "attachment": {
+          "file_id": "00000000-0000-4000-8000-000000000001",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "filename": "example.pdf",
+          "mime_type": "application/pdf",
+          "size": 1,
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+        },
+        "data_base64": "!",
+        "expected_observation_state_revision": "2",
+        "expected_attachment_revision": "1"
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-history-v2",
+    "valid": false,
+    "description": "invalid limit",
+    "value": {
+      "command": "wa-source-history-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "observation_id": "00000000-0000-4000-8000-000000000004",
+        "cursor": null,
+        "limit": 101
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-file-publish-v2",
+    "valid": false,
+    "description": "invalid expected_sha256",
+    "value": {
+      "command": "wa-source-file-publish-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "version_id": "00000000-0000-4000-8000-000000000001",
+        "blob_id": "00000000-0000-4000-8000-000000000004",
+        "expected_sha256": "x",
+        "expected_observation_state_revision": "2",
+        "expected_attachment_revision": "1"
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-attachment-register-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-attachment-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000101",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "expected_event_revision": "1",
+        "attachment": {
+          "file_id": "00000000-0000-4000-8000-000000000001",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "filename": "example.pdf",
+          "mime_type": "application/pdf",
+          "size": 1,
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+        },
+        "expected_observation_state_revision": "1"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-attachment-register-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-attachment-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "attachment": {
+            "file_id": "00000000-0000-4000-8000-000000000001",
+            "version_id": "00000000-0000-4000-8000-000000000001",
+            "filename": "example.pdf",
+            "mime_type": "application/pdf",
+            "size": 1,
+            "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          },
+          "observation_state_revision": "2",
+          "attachment_revision": "1"
+        }
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-attachment-register-v2",
+    "valid": false,
+    "description": "empty revision",
+    "value": {
+      "command": "wa-source-attachment-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "event_id": "00000000-0000-4000-8000-000000000003",
+        "expected_event_revision": "",
+        "attachment": {
+          "file_id": "00000000-0000-4000-8000-000000000001",
+          "version_id": "00000000-0000-4000-8000-000000000001",
+          "filename": "example.pdf",
+          "mime_type": "application/pdf",
+          "size": 1,
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+        },
+        "expected_observation_state_revision": "1"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-event-register-v2",
+    "valid": true,
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "event_key": "d10b415136dd4ff5852cd6e146f6f8ee4ef99d3c6a8907466860e78ad90165e9",
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          },
+          "kind": "delete",
+          "observation_state_revision": "1"
+        }
+      }
+    },
+    "description": "revoke has separate fact without version id"
+  },
+  {
+    "definition": "response_wa-source-event-register-v2",
+    "valid": false,
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          },
+          "event_revision": "r1",
+          "kind": "delete",
+          "source_version_id": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    "description": "revoke cannot manufacture source version"
+  },
+  {
+    "definition": "response_wa-source-operation-get-v2",
+    "valid": true,
+    "description": "typed committed event operation",
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "status": "committed",
+          "command": "wa-source-event-register-v2",
+          "result": {
+            "observation_id": "00000000-0000-4000-8000-000000000004",
+            "event_id": "00000000-0000-4000-8000-000000000003",
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+            "mapping": {
+              "chat_id": 1,
+              "revision": "r1"
+            },
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "event_revision": "1",
+            "kind": "message",
+            "observation_state_revision": "1"
+          },
+          "operation_sha256": "f97cdb59a9a2103a55f4431672e18e103c2718ab483d7cad623c34c78e3e06ac",
+          "operation_hash_profile": "frozen-request-bytes-sha256-v1",
+          "event_identity": {
+            "observation": {
+              "platform": "whatsapp",
+              "archive_namespace": "00000000-0000-4000-8000-000000000001",
+              "session_id": "fixture-session",
+              "source_chat_id": "123456789@g.us",
+              "source_message_id": "false_123456789@g.us_A1_999999@lid"
+            },
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0"
+          }
+        },
+        "idempotency_key": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-operation-get-v2",
+    "valid": false,
+    "description": "missing frozen request hash",
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "status": "committed",
+          "command": "wa-source-event-register-v2",
+          "result": {
+            "observation_id": "00000000-0000-4000-8000-000000000004",
+            "event_id": "00000000-0000-4000-8000-000000000003",
+            "event_key": "fbb73664e4d481789c4efc2dabd45b33ec3b9aeac7df3cd81aff507176796edc",
+            "mapping": {
+              "chat_id": 1,
+              "revision": "r1"
+            },
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "event_revision": "1",
+            "kind": "message",
+            "observation_state_revision": "1"
+          },
+          "operation_hash_profile": "frozen-request-bytes-sha256-v1",
+          "event_identity": {
+            "observation": {
+              "platform": "whatsapp",
+              "archive_namespace": "00000000-0000-4000-8000-000000000001",
+              "session_id": "fixture-session",
+              "source_chat_id": "fictional-group",
+              "source_message_id": "fictional-message"
+            },
+            "event_key": "fbb73664e4d481789c4efc2dabd45b33ec3b9aeac7df3cd81aff507176796edc"
+          }
+        },
+        "idempotency_key": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "kind": "message",
+          "sent_at": null,
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    },
+    "description": "message requires proven sent_at"
+  },
+  {
+    "definition": "request_wa-source-event-register-v2",
+    "valid": false,
+    "value": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "fictional-group",
+          "source_message_id": "fictional-message"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "fixture": "unverified"
+          },
+          "raw_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "kind": "edit",
+          "sent_at": null,
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": null,
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    },
+    "description": "edit requires proven sent_at"
+  },
+  {
+    "definition": "response_wa-source-operation-get-v2",
+    "valid": false,
+    "description": "missing echoed idempotency key",
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "status": "committed",
+          "command": "wa-source-event-register-v2",
+          "result": {
+            "observation_id": "00000000-0000-4000-8000-000000000004",
+            "event_id": "00000000-0000-4000-8000-000000000003",
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+            "mapping": {
+              "chat_id": 1,
+              "revision": "r1"
+            },
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "event_revision": "1",
+            "kind": "message",
+            "observation_state_revision": "1"
+          },
+          "operation_sha256": "f97cdb59a9a2103a55f4431672e18e103c2718ab483d7cad623c34c78e3e06ac",
+          "operation_hash_profile": "frozen-request-bytes-sha256-v1",
+          "event_identity": {
+            "observation": {
+              "platform": "whatsapp",
+              "archive_namespace": "00000000-0000-4000-8000-000000000001",
+              "session_id": "fixture-session",
+              "source_chat_id": "123456789@g.us",
+              "source_message_id": "false_123456789@g.us_A1_999999@lid"
+            },
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0"
+          }
+        }
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-operation-get-v2",
+    "valid": false,
+    "description": "non-v4 echoed idempotency key",
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "status": "committed",
+          "command": "wa-source-event-register-v2",
+          "result": {
+            "observation_id": "00000000-0000-4000-8000-000000000004",
+            "event_id": "00000000-0000-4000-8000-000000000003",
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+            "mapping": {
+              "chat_id": 1,
+              "revision": "r1"
+            },
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "event_revision": "1",
+            "kind": "message",
+            "observation_state_revision": "1"
+          },
+          "operation_sha256": "f97cdb59a9a2103a55f4431672e18e103c2718ab483d7cad623c34c78e3e06ac",
+          "operation_hash_profile": "frozen-request-bytes-sha256-v1",
+          "event_identity": {
+            "observation": {
+              "platform": "whatsapp",
+              "archive_namespace": "00000000-0000-4000-8000-000000000001",
+              "session_id": "fixture-session",
+              "source_chat_id": "123456789@g.us",
+              "source_message_id": "false_123456789@g.us_A1_999999@lid"
+            },
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0"
+          }
+        },
+        "idempotency_key": "00000000-0000-1000-8000-000000000001"
+      }
+    }
+  },
+  {
+    "definition": "response_wa-source-operation-get-v2",
+    "valid": false,
+    "description": "uppercase echoed idempotency key",
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "status": "committed",
+          "command": "wa-source-event-register-v2",
+          "result": {
+            "observation_id": "00000000-0000-4000-8000-000000000004",
+            "event_id": "00000000-0000-4000-8000-000000000003",
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+            "mapping": {
+              "chat_id": 1,
+              "revision": "r1"
+            },
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "event_revision": "1",
+            "kind": "message",
+            "observation_state_revision": "1"
+          },
+          "operation_sha256": "f97cdb59a9a2103a55f4431672e18e103c2718ab483d7cad623c34c78e3e06ac",
+          "operation_hash_profile": "frozen-request-bytes-sha256-v1",
+          "event_identity": {
+            "observation": {
+              "platform": "whatsapp",
+              "archive_namespace": "00000000-0000-4000-8000-000000000001",
+              "session_id": "fixture-session",
+              "source_chat_id": "123456789@g.us",
+              "source_message_id": "false_123456789@g.us_A1_999999@lid"
+            },
+            "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0"
+          }
+        },
+        "idempotency_key": "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"
+      }
+    }
+  },
+  {
+    "definition": "request_wa-source-operation-get-v2",
+    "valid": false,
+    "value": {
+      "command": "wa-source-operation-get-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-1000-8000-000000000001"
+      }
+    },
+    "description": "non-v4 operation key"
+  },
+  {
+    "definition": "capabilities_request",
+    "valid": true,
+    "value": {
+      "command": "capabilities",
+      "payload": {
+        "schema_version": 4
+      }
+    }
+  },
+  {
+    "definition": "capabilities_response",
+    "valid": true,
+    "value": {
+      "schema_version": 4,
+      "instance_ref": "00000000-0000-4000-8000-000000000002",
+      "commands": [
+        {
+          "command": "wa-source-mapping-set-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-mapping-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-operation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-observation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-find-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-history-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-attachment-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-stage-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-publish-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-read-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "position-confirm",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-show",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-links-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-text-save",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "wa-position-operation-get-v4",
+          "versions": [
+            4
+          ]
+        }
+      ],
+      "max_upload_bytes": 20971520,
+      "max_download_bytes": 20971520,
+      "max_file_json_bytes": 29360128,
+      "max_json_bytes": 1000000,
+      "max_page_items": 100,
+      "max_attachments_per_event": 20,
+      "max_links_per_position": 100,
+      "features": [
+        "wa-source-v2",
+        "wa-file-v2",
+        "wa-position-v4",
+        "waha-event-v1"
+      ]
+    }
+  },
+  {
+    "definition": "capabilities_response",
+    "valid": false,
+    "description": "missing required source command",
+    "value": {
+      "schema_version": 4,
+      "instance_ref": "00000000-0000-4000-8000-000000000002",
+      "commands": [
+        {
+          "command": "wa-source-mapping-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-operation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-observation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-find-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-history-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-attachment-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-stage-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-publish-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-read-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "position-confirm",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-show",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-links-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-text-save",
+          "versions": [
+            4
+          ]
+        }
+      ],
+      "max_upload_bytes": 20971520,
+      "max_download_bytes": 20971520,
+      "max_file_json_bytes": 29360128,
+      "max_json_bytes": 1000000,
+      "max_page_items": 100,
+      "max_attachments_per_event": 20,
+      "max_links_per_position": 100,
+      "features": [
+        "wa-source-v2",
+        "wa-file-v2",
+        "wa-position-v4",
+        "waha-event-v1"
+      ]
+    }
+  },
+  {
+    "definition": "capabilities_response",
+    "valid": false,
+    "description": "missing hash profile feature",
+    "value": {
+      "schema_version": 4,
+      "instance_ref": "00000000-0000-4000-8000-000000000002",
+      "commands": [
+        {
+          "command": "wa-source-mapping-set-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-mapping-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-operation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-observation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-find-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-history-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-attachment-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-stage-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-publish-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-read-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "position-confirm",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-show",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-links-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-text-save",
+          "versions": [
+            4
+          ]
+        }
+      ],
+      "max_upload_bytes": 20971520,
+      "max_download_bytes": 20971520,
+      "max_file_json_bytes": 29360128,
+      "max_json_bytes": 1000000,
+      "max_page_items": 100,
+      "max_attachments_per_event": 20,
+      "max_links_per_position": 100,
+      "features": [
+        "wa-source-v2",
+        "wa-file-v2",
+        "wa-position-v4"
+      ]
+    }
+  },
+  {
+    "definition": "capabilities_response",
+    "valid": false,
+    "description": "old response version",
+    "value": {
+      "schema_version": 3,
+      "instance_ref": "00000000-0000-4000-8000-000000000002",
+      "commands": [
+        {
+          "command": "wa-source-mapping-set-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-mapping-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-operation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-observation-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-event-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-find-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-history-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-get-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-attachment-register-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-stage-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-publish-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "wa-source-file-read-v2",
+          "versions": [
+            2
+          ]
+        },
+        {
+          "command": "position-confirm",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-show",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-links-update",
+          "versions": [
+            4
+          ]
+        },
+        {
+          "command": "position-text-save",
+          "versions": [
+            4
+          ]
+        }
+      ],
+      "max_upload_bytes": 20971520,
+      "max_download_bytes": 20971520,
+      "max_file_json_bytes": 29360128,
+      "max_json_bytes": 1000000,
+      "max_page_items": 100,
+      "max_attachments_per_event": 20,
+      "max_links_per_position": 100,
+      "features": [
+        "wa-source-v2",
+        "wa-file-v2",
+        "wa-position-v4",
+        "waha-event-v1"
+      ]
+    }
+  },
+  {
+    "definition": "error",
+    "valid": true,
+    "value": {
+      "schema_version": 2,
+      "error": {
+        "code": "idempotency_conflict",
+        "message": "Конфликт ключа",
+        "fields": null,
+        "request_id": "00000000-0000-4000-8000-000000000099"
+      }
+    }
+  },
+  {
+    "definition": "error",
+    "valid": false,
+    "description": "legacy retryable field forbidden",
+    "value": {
+      "schema_version": 2,
+      "error": {
+        "code": "idempotency_conflict",
+        "message": "Конфликт ключа",
+        "fields": null,
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "retryable": true
+      }
+    }
+  },
+  {
+    "definition": "error",
+    "valid": false,
+    "description": "uppercase code forbidden",
+    "value": {
+      "schema_version": 2,
+      "error": {
+        "code": "IDEMPOTENCY_CONFLICT",
+        "message": "Конфликт ключа",
+        "fields": null,
+        "request_id": "00000000-0000-4000-8000-000000000099"
+      }
+    }
+  },
+  {
+    "definition": "project_waha_resource_limits",
+    "valid": true,
+    "description": "agreed design bounds, not parser acceptance",
+    "value": {
+      "profile": "waha-event-v1",
+      "max_raw_bytes": 900000,
+      "max_canonical_bytes": 900000,
+      "max_depth": 64,
+      "max_values": 100000,
+      "max_number_token_bytes": 4096,
+      "max_abs_exponent": 4096,
+      "max_expanded_digits": 4096
+    }
+  },
+  {
+    "definition": "project_waha_resource_limits",
+    "valid": false,
+    "description": "inconsistent design bound",
+    "value": {
+      "profile": "waha-event-v1",
+      "max_raw_bytes": 900000,
+      "max_canonical_bytes": 900000,
+      "max_depth": 65,
+      "max_values": 100000,
+      "max_number_token_bytes": 4096,
+      "max_abs_exponent": 4096,
+      "max_expanded_digits": 4096
+    }
+  },
+  {
+    "definition": "error",
+    "valid": true,
+    "value": {
+      "schema_version": 2,
+      "error": {
+        "code": "write_gateway_busy",
+        "message": "Шлюз записи занят",
+        "fields": null,
+        "request_id": "00000000-0000-4000-8000-000000000099"
+      }
+    },
+    "description": "definite gateway timeout"
+  }
+]

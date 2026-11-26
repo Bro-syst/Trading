@@ -1,0 +1,22 @@
+'use strict';
+const crypto = require('crypto');
+const Ajv = require('../Проект-локального-разбора/схемы/node_modules/ajv/dist/2020');
+const dir = '../Проект-локального-разбора/схемы/';
+const ajv = new Ajv({allErrors:true, strict:false}); require(dir+'форматы.cjs').addFormats(ajv);
+const legacy = require(dir+'серверный-api.schema.json');
+for (const s of [legacy, require(dir+'ocr-dadata-v3.schema.json'),require(dir+'серверный-api-v3.schema.json'),require('./source-v2.schema.json'),require('./position-v4.schema.json')]) ajv.addSchema(s);
+const paths=require('./structural-paths.json'); let errors=[];
+function check(id,v){const val=ajv.getSchema(id); if (!val(v)) errors.push([id,val.errors]);}
+const wa=paths.whatsapp, tg=paths.telegram, s=require('./source-v2.schema.json').$id, p=require('./position-v4.schema.json').$id, v3=require(dir+'серверный-api-v3.schema.json').$id;
+check(s+'#/$defs/request_wa-source-event-register-v2',wa.registration_request);
+check(s+'#/$defs/response_wa-source-event-register-v2',wa.hypothetical_registration_response);
+check(p+'#/$defs/request_position-confirm-v3',wa.position_confirm_request);
+check(legacy.$id, tg.registration_request);
+check(v3+'#/$defs/request_position-confirm-v3',tg.position_confirm_request);
+const ev=wa.registration_request.payload.event, result=wa.hypothetical_registration_response.payload.result;
+const digest=require('./event-vectors.json').message.event_sha256;
+if (ev.raw_sha256!==digest||ev.event_key!==digest||result.event_key!==digest) errors.push('WA hash; see check-events.py for independent computation');
+if (result.source_version_id!==wa.position_confirm_request.payload.source_links[0].source_version_id) errors.push('WA link');
+const tdigest=crypto.createHash('sha256').update('{"update_id":7}').digest('hex');
+if(tg.registration_request.payload.event.raw_sha256!==tdigest||tg.hypothetical_source_version_id!==tg.position_confirm_request.payload.source_links[0].source_version_id) errors.push('Telegram link or hash');
+if(errors.length){console.error(errors);process.exitCode=1;} else console.log('2/2 структурных пути: схемы, выбранные ссылки и хеши совпадают');

@@ -1,0 +1,400 @@
+{
+  "whatsapp": {
+    "registration_request": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "idempotency_key": "00000000-0000-4000-8000-000000000001",
+        "observation": {
+          "platform": "whatsapp",
+          "archive_namespace": "00000000-0000-4000-8000-000000000001",
+          "session_id": "fixture-session",
+          "source_chat_id": "123456789@g.us",
+          "source_message_id": "false_123456789@g.us_A1_999999@lid"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+          "hash_profile": "waha-event-v1",
+          "raw_event": {
+            "event": "message.any",
+            "session": "fixture-session",
+            "engine": "WEBJS",
+            "payload": {
+              "id": "false_123456789@g.us_A1_999999@lid",
+              "timestamp": 1795687200,
+              "from": "123456789@g.us",
+              "participant": "999999@lid",
+              "fromMe": false,
+              "body": "Вымышленный текст",
+              "hasMedia": false,
+              "media": null,
+              "replyTo": null
+            }
+          },
+          "raw_sha256": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+          "kind": "message",
+          "sent_at": "2026-11-26T10:00:00Z",
+          "edited_at": null,
+          "received_at": "2026-11-26T10:00:01Z",
+          "author": "999999@lid",
+          "text": "Вымышленный текст",
+          "relations": [],
+          "attachments": []
+        }
+      }
+    },
+    "hypothetical_registration_response": {
+      "command": "wa-source-event-register-v2",
+      "payload": {
+        "schema_version": 2,
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "result": {
+          "observation_id": "00000000-0000-4000-8000-000000000004",
+          "event_id": "00000000-0000-4000-8000-000000000003",
+          "event_key": "e9d2fcb592d598efb8c7c5f22342da0e62046c1670fd03e4e4aec46fbd5a96c0",
+          "mapping": {
+            "chat_id": 1,
+            "revision": "r1"
+          },
+          "source_version_id": "00000000-0000-4000-8000-000000000001",
+          "event_revision": "1",
+          "kind": "message",
+          "observation_state_revision": "1"
+        }
+      }
+    },
+    "position_confirm_request": {
+      "command": "position-confirm",
+      "payload": {
+        "schema_version": 4,
+        "installation_namespace": "11111111-1111-4111-8111-111111111111",
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "target": {
+          "chat_id": 1,
+          "mapping_revision": "r1"
+        },
+        "confirmation": {
+          "snapshot_id": "11111111-1111-4111-8111-111111111111",
+          "snapshot_hash": "e52189eccbd31e79fc982fe5629912c88638333fa2223171db181c1fd62db98d",
+          "confirmed_at": "2026-11-21T10:00:00+01:00",
+          "actor_ref": "operator"
+        },
+        "source_links": [
+          {
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "role": "primary",
+            "basis": "whatsapp",
+            "decision_id": null,
+            "expected_revision": "r1"
+          }
+        ],
+        "card": {
+          "kind": "company",
+          "company": {
+            "existing_id": null,
+            "expected_version": null,
+            "name": "Пример",
+            "inn": null,
+            "inn_status": "missing",
+            "confirmation_kind": null,
+            "confirmation_source": null
+          },
+          "bank": {
+            "bik": "123456789",
+            "account": "12345678901234567890",
+            "check": "valid",
+            "decision": null
+          },
+          "terms": {
+            "source_rate": null,
+            "source_rate_original": null,
+            "markup_pp": null,
+            "final_rate": null,
+            "subject": null,
+            "payment_purpose": null,
+            "delivery_original": null,
+            "delivery_days_min": null,
+            "delivery_days_max": null,
+            "delivery_day_type": null,
+            "vat_condition": null,
+            "company_vat": null,
+            "restrictions": null,
+            "amount": null,
+            "minimum": null,
+            "currency": null,
+            "color": null,
+            "conditions": null,
+            "groups": []
+          },
+          "invoice": null,
+          "provenance": [
+            {
+              "assertion_id": "11111111-1111-4111-8111-111111111111",
+              "field": "subject",
+              "value": "пример",
+              "source": {
+                "type": "message",
+                "reference_id": "22222222-2222-4222-8222-222222222222",
+                "quote": "пример",
+                "start": 0,
+                "end": 6,
+                "page": null,
+                "region": null,
+                "decision_id": null,
+                "scope": [],
+                "decided_at": null
+              },
+              "item_id": null
+            }
+          ],
+          "issues": [],
+          "group_items": []
+        },
+        "documents": [],
+        "client_text": null,
+        "decisions": [
+          {
+            "decision_id": "33333333-3333-4333-8333-333333333333",
+            "position_id": "22222222-2222-4222-8222-222222222222",
+            "draft_revision": "r1",
+            "actor_ref": "local-operator",
+            "decided_at": "2026-11-21T10:00:00+01:00",
+            "supersedes": null,
+            "reason": "Сверено",
+            "subject": {
+              "field": "terms.subject",
+              "value": "пример",
+              "type": "field",
+              "item_id": null,
+              "outcome": "set"
+            }
+          }
+        ],
+        "enrichment": {
+          "kind": "position_enrichment",
+          "schema_version": 3,
+          "position_id": "22222222-2222-4222-8222-222222222222",
+          "position_revision": "7",
+          "company": {
+            "kind": "company_identity",
+            "name": "Пример",
+            "inn": null,
+            "kpp": null,
+            "ogrn": null
+          },
+          "provenance": [],
+          "company_resolution": {
+            "action": "create",
+            "existing_company_id": null,
+            "existing_company_revision": null,
+            "reason": null
+          },
+          "dadata_assessment": null
+        },
+        "instance_ref": "00000000-0000-4000-8000-000000000002",
+        "source_state_preconditions": [
+          {
+            "source_version_id": "00000000-0000-4000-8000-000000000001",
+            "observation_id": "00000000-0000-4000-8000-000000000004",
+            "observation_state_revision": "1",
+            "event_revision": "1",
+            "mapping": {
+              "key": {
+                "platform": "whatsapp",
+                "archive_namespace": "00000000-0000-4000-8000-000000000001",
+                "session_id": "fixture-session",
+                "source_chat_id": "123456789@g.us"
+              },
+              "chat_id": 1,
+              "revision": "r1"
+            },
+            "attachments": []
+          }
+        ],
+        "affected_position_preconditions": []
+      }
+    }
+  },
+  "telegram": {
+    "registration_request": {
+      "command": "source-event-register",
+      "payload": {
+        "schema_version": 1,
+        "observation": {
+          "archive_namespace": "11111111-1111-4111-8111-111111111111",
+          "telegram_chat_id": "-100001",
+          "message_id": "42"
+        },
+        "mapping": {
+          "chat_id": 1,
+          "revision": "r1"
+        },
+        "event": {
+          "update_id": "7",
+          "raw_event": {
+            "update_id": 7
+          },
+          "raw_sha256": "0fccef7a7d1cbbac2f03a2bcb65e6808b4041207d3ea6330fbf52c3a812c661c",
+          "relations": {
+            "album_id": null,
+            "forward": null,
+            "channel_post": false,
+            "replies": []
+          },
+          "kind": "message",
+          "sent_at": "2026-11-21T10:00:00+01:00",
+          "edited_at": null,
+          "received_at": "2026-11-21T10:00:00+01:00",
+          "author": null,
+          "text": null,
+          "attachments": [
+            {
+              "attachment_id": "11111111-1111-4111-8111-111111111111",
+              "attachment_version_id": "22222222-2222-4222-8222-222222222222",
+              "name": "example.pdf",
+              "mime": null,
+              "size": null,
+              "sha256": null
+            }
+          ]
+        }
+      }
+    },
+    "hypothetical_source_version_id": "22222222-2222-4222-8222-222222222222",
+    "position_confirm_request": {
+      "command": "position-confirm",
+      "payload": {
+        "schema_version": 3,
+        "installation_namespace": "11111111-1111-4111-8111-111111111111",
+        "position_id": "22222222-2222-4222-8222-222222222222",
+        "target": {
+          "chat_id": 1,
+          "mapping_revision": "r1"
+        },
+        "confirmation": {
+          "snapshot_id": "11111111-1111-4111-8111-111111111111",
+          "snapshot_hash": "e52189eccbd31e79fc982fe5629912c88638333fa2223171db181c1fd62db98d",
+          "confirmed_at": "2026-11-21T10:00:00+01:00",
+          "actor_ref": "operator"
+        },
+        "source_links": [
+          {
+            "source_version_id": "22222222-2222-4222-8222-222222222222",
+            "role": "primary",
+            "basis": "telegram",
+            "decision_id": null,
+            "expected_revision": "r1"
+          }
+        ],
+        "card": {
+          "kind": "company",
+          "company": {
+            "existing_id": null,
+            "expected_version": null,
+            "name": "Пример",
+            "inn": null,
+            "inn_status": "missing",
+            "confirmation_kind": null,
+            "confirmation_source": null
+          },
+          "bank": {
+            "bik": "123456789",
+            "account": "12345678901234567890",
+            "check": "valid",
+            "decision": null
+          },
+          "terms": {
+            "source_rate": null,
+            "source_rate_original": null,
+            "markup_pp": null,
+            "final_rate": null,
+            "subject": null,
+            "payment_purpose": null,
+            "delivery_original": null,
+            "delivery_days_min": null,
+            "delivery_days_max": null,
+            "delivery_day_type": null,
+            "vat_condition": null,
+            "company_vat": null,
+            "restrictions": null,
+            "amount": null,
+            "minimum": null,
+            "currency": null,
+            "color": null,
+            "conditions": null,
+            "groups": []
+          },
+          "invoice": null,
+          "provenance": [
+            {
+              "assertion_id": "11111111-1111-4111-8111-111111111111",
+              "field": "subject",
+              "value": "пример",
+              "source": {
+                "type": "message",
+                "reference_id": "22222222-2222-4222-8222-222222222222",
+                "quote": "пример",
+                "start": 0,
+                "end": 6,
+                "page": null,
+                "region": null,
+                "decision_id": null,
+                "scope": [],
+                "decided_at": null
+              },
+              "item_id": null
+            }
+          ],
+          "issues": [],
+          "group_items": []
+        },
+        "documents": [],
+        "client_text": null,
+        "decisions": [
+          {
+            "decision_id": "33333333-3333-4333-8333-333333333333",
+            "position_id": "22222222-2222-4222-8222-222222222222",
+            "draft_revision": "r1",
+            "actor_ref": "local-operator",
+            "decided_at": "2026-11-21T10:00:00+01:00",
+            "supersedes": null,
+            "reason": "Сверено",
+            "subject": {
+              "field": "terms.subject",
+              "value": "пример",
+              "type": "field",
+              "item_id": null,
+              "outcome": "set"
+            }
+          }
+        ],
+        "enrichment": {
+          "kind": "position_enrichment",
+          "schema_version": 3,
+          "position_id": "22222222-2222-4222-8222-222222222222",
+          "position_revision": "7",
+          "company": {
+            "kind": "company_identity",
+            "name": "Пример",
+            "inn": null,
+            "kpp": null,
+            "ogrn": null
+          },
+          "provenance": [],
+          "company_resolution": {
+            "action": "create",
+            "existing_company_id": null,
+            "existing_company_revision": null,
+            "reason": null
+          },
+          "dadata_assessment": null
+        }
+      }
+    }
+  }
+}
